@@ -1,0 +1,8 @@
+law m0 : Path (I -> I) (fun (i : I) => meet i 0) (fun (i : I) => 0) := refl
+law m1 : Path (I -> I) (fun (i : I) => meet 1 i) (fun (i : I) => i) := refl
+law j0 : Path (I -> I) (fun (i : I) => join 0 i) (fun (i : I) => i) := refl
+law j1 : Path (I -> I) (fun (i : I) => join i 1) (fun (i : I) => 1) := refl
+law comm : Path (I -> I -> I) (fun (i : I) => fun (j : I) => meet i j) (fun (i : I) => fun (j : I) => meet j i) := refl
+law absorb : Path (I -> I -> I) (fun (i : I) => fun (j : I) => join i (meet i j)) (fun (i : I) => fun (j : I) => i) := refl
+law dist : Path (I -> I -> I -> I) (fun (i : I) => fun (j : I) => fun (k : I) => meet i (join j k)) (fun (i : I) => fun (j : I) => fun (k : I) => join (meet i j) (meet i k)) := refl
+law ends : Path I 0 1 := line (i : I) => i

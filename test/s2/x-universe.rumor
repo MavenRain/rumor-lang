@@ -1,0 +1,2 @@
+def U : Type 1 := Type
+def bad : U := U

@@ -1,0 +1,2 @@
+law bad : Path (I -> I) (fun (i : I) => i) (fun (i : I) => 0) :=
+line (t : I) => fun (i : I) => meet i t

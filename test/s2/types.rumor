@@ -1,0 +1,3 @@
+def bad : (A : Type) -> (B : Type) -> A -> B -> Type :=
+fun (A : Type) => fun (B : Type) => fun (a : A) => fun (b : B) =>
+Path A a b

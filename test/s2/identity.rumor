@@ -1,0 +1,4 @@
+def id : (A : Type) -> A -> A := fun (A : Type) => fun (x : A) => x
+law id_eta : Path ((A : Type) -> A -> A) (fun (A : Type) => fun (x : A) => id A x) id := refl
+def use : (A : Type) -> (a : A) -> Path A (id A a) a := fun (A : Type) => fun (a : A) => refl
+law applied : Path I (id I 0) 0 := refl

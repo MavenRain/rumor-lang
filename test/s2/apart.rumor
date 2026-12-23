@@ -1,0 +1,2 @@
+law bad : Path Type I (I -> I) :=
+refl

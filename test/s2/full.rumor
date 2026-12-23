@@ -1,0 +1,4 @@
+def full : (A : Type) -> (a : A) -> (b : A) -> (p : Path A a b) -> A := fun (A : Type) => fun (a : A) => fun (b : A) => fun (p : Path A a b) => hcomp A a {1 = 1 => fun (t : I) => at p t}
+law top : Path ((A : Type) -> (a : A) -> (b : A) -> Path A a b -> A) full (fun (A : Type) => fun (a : A) => fun (b : A) => fun (p : Path A a b) => b) := refl
+law boxed : Path (I -> I -> I) (fun (i : I) => fun (j : I) => hcomp I i {j = 1 => fun (t : I) => join i t}) (fun (i : I) => fun (j : I) => join i j) := refl
+law empty : Path ((A : Type) -> A -> A) (fun (A : Type) => fun (a : A) => hcomp A a {}) (fun (A : Type) => fun (a : A) => a) := refl

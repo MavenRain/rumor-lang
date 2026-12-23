@@ -1,0 +1,2 @@
+def first : I := second
+def second : I := 0

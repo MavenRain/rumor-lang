@@ -1,0 +1,4 @@
+def low : I := (fun (x : I) => 00) 1
+def high : I := (fun (x : I) => 0001) 0
+law least : Path I low 0 := refl
+law most : Path I high 1 := refl

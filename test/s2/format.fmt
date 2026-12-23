@@ -1,0 +1,46 @@
+-- Each form.
+def points : Path A a b := line (i : I) => at p i
+
+def named : A := let x : A := a in f x
+
+def moved : F 1 := transport F 0 1 u
+
+def filled : A := hcomp A u {i = 0 => t, i = 1 => t}
+
+def empty : A := hcomp A u {}
+
+def dimensions : A := hcomp A u {std.i = 0 => t, 1 = 1 => t, #abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789 = 1 => t}
+
+law start : Path A (at p 0) a := refl
+
+-- These parentheses go.
+def heads : A := at p i x (transport F r s u y) (hcomp A u {} z)
+
+def arrows : Type := at P i -> hcomp Type A {} -> transport F r s B
+
+def bodies : A := line (i : I) => line (j : I) => at q i
+
+def lets : A := let x : A -> A := fun (y : A) => y in let z : A := x a in z
+
+def parts : A := let x : let T : Type := A in T := let y : A := a in y in x
+
+def tubes : A := hcomp A u {i = 0 => line (j : I) => t, i = 1 => let x : A := t in x, j = 0 => A -> A}
+
+-- These parentheses stay.
+def arguments : A := f (line (i : I) => a) (let x : A := a in x) (at p i) (transport F r s u) (hcomp A u {})
+
+def callee : A := (line (i : I) => a) i
+
+def called : B := (let x : A := a in f x) b
+
+def domains : Type := (let T : Type := A in T) -> (line (i : I) => A) -> B
+
+def nested : A := at (at q i) (meet i j)
+
+def carried : A := transport (line (i : I) => F i) 0 1 (transport G 1 0 u)
+
+def boxes : A := hcomp (at P i) (hcomp A u {}) {i = 0 => hcomp A u {}}
+
+-- value
+-- after
+def noted : A := let x : A := a in x

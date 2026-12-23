@@ -2,8 +2,8 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES := src/main.c src/lex.c src/parse.c src/print.c
-HEADERS := src/syntax.h
+SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c
+HEADERS := src/syntax.h src/kernel.h
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -11,7 +11,18 @@ S1_FAULTS := $(patsubst test/s1/%.bad,$(S1)/%.refusal,$(wildcard test/s1/*.bad))
 S1_LIMITS := $(patsubst %,$(S1)/%.refusal,depth name size arena)
 STATUS := 1
 
-.PHONY: build check s0 s1 clean
+# A .rumor file with a .stderr file is refused. Each other one is valid. A
+# .bad file is a parser refusal. The two arena inputs are made by a rule.
+S2 := $(BUILD)/s2
+S2_NAMES := $(patsubst test/s2/%.rumor,%,$(wildcard test/s2/*.rumor))
+S2_ERRORS := $(patsubst test/s2/%.stderr,%,$(wildcard test/s2/*.stderr))
+S2_VALID := $(patsubst %,$(S2)/%.valid,$(filter-out $(S2_ERRORS),$(S2_NAMES)))
+S2_REFUSED := $(patsubst %,$(S2)/%.refused,$(filter $(S2_ERRORS),$(S2_NAMES)))
+S2_FAULTS := $(patsubst test/s2/%.bad,$(S2)/%.refusal,$(wildcard test/s2/*.bad))
+S2_FULL := $(S2)/arena-full.valid
+S2_OVER := $(S2)/arena-over.refused
+
+.PHONY: build check s0 s1 s2 clean
 
 build: $(LANGC)
 
@@ -19,7 +30,7 @@ $(LANGC): $(SOURCES) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES)
 
-check: s0 s1
+check: s0 s1 s2
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -27,7 +38,8 @@ s0: $(LANGC)
 	: > $(BUILD)/empty.rumor
 	$(LANGC) check --json $(BUILD)/empty.rumor > $(BUILD)/empty.out
 	cmp $(BUILD)/empty.out test/s0/empty.expected
-	$(LANGC) check --json test/s0/one.rumor > $(BUILD)/one.out 2> $(BUILD)/one.err; test $$? -eq 1
+	$(LANGC) check --json test/s0/one.rumor > $(BUILD)/one.out 2> $(BUILD)/one.err
+	test ! -s $(BUILD)/one.err
 	cmp $(BUILD)/one.out test/s0/one.expected
 	! $(LANGC) check --json test/s0 > $(BUILD)/io.out 2> $(BUILD)/io.err
 	cmp $(BUILD)/io.out test/s0/io.expected
@@ -47,8 +59,8 @@ $(S1)/cli.ok: test/s1/cli.c test/s1/cli.expected $(LANGC) Makefile | $(S1)
 	cmp $@.err test/s1/cli.expected
 	touch $@
 
-# A valid file: the check line, the canonical text and the fmt law. Until
-# S2, a valid file with content gives NOT_YET and status 1.
+# A file that parses: the check line, the canonical text and the fmt law. The
+# checker refuses each form with content at its first fault, with status 1.
 $(S1)/only-comments.form: STATUS := 0
 $(S1_FORMS): $(S1)/%.form: test/s1/%.rumor test/s1/%.expected test/s1/%.fmt $(LANGC) Makefile | $(S1)
 	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq $(STATUS)
@@ -107,6 +119,87 @@ $(S1)/edges.ok: $(LANGC) Makefile test/s1/fmt-diff.expected test/s1/fmt-io.expec
 	cmp $(S1)/diff.err test/s1/fmt-diff.expected
 	$(LANGC) fmt test/s1 > $(S1)/io.out 2> $(S1)/io.err; test $$? -eq 2
 	cmp $(S1)/io.err test/s1/fmt-io.expected
+	touch $@
+
+s2: $(S2_VALID) $(S2_REFUSED) $(S2_FAULTS) $(S2_FULL) $(S2_OVER) $(S2)/format.ok $(S2)/recheck.ok
+	@echo "s2 gate: ok"
+
+$(S2):
+	mkdir -p $(S2)
+
+$(S2)/recheck.ok: test/s2/recheck.c $(SOURCES) $(HEADERS) Makefile | $(S2)
+	$(TCC) $(CFLAGS) -Isrc -o $(S2)/recheck $< $(filter-out src/main.c,$(SOURCES))
+	$(S2)/recheck
+	touch $@
+
+# A valid file: status 0, the check line, no stderr text and the fmt law.
+# The canonical text gives the same check line.
+define s2_valid
+$(LANGC) check --json $< > $@.json 2> $@.err
+cmp $@.json test/s2/$*.expected
+test ! -s $@.err
+$(LANGC) fmt $< > $@.once
+$(LANGC) fmt $@.once > $@.twice
+cmp $@.once $@.twice
+$(LANGC) check --json $@.once > $@.again
+cmp $@.again test/s2/$*.expected
+touch $@
+endef
+
+$(S2_VALID): $(S2)/%.valid: test/s2/%.rumor test/s2/%.expected $(LANGC) Makefile | $(S2)
+	$(s2_valid)
+
+$(S2_FULL): $(S2)/%.valid: $(S2)/%.input test/s2/%.expected $(LANGC) Makefile
+	$(s2_valid)
+
+# A refused file: status 1, the check line and the stderr text.
+define s2_refusal
+$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+cmp $@.json test/s2/$*.expected
+cmp $@.err test/s2/$*.stderr
+endef
+
+# The canonical text gets the same code and message. Its positions can change.
+define s2_same
+$(LANGC) fmt $< > $@.once
+$(LANGC) check --json $@.once > $@.again 2> $@.why; test $$? -eq 1
+cut -d: -f1,2,5- $@.err > $@.want
+cut -d: -f1,2,5- $@.why > $@.got
+cmp $@.got $@.want
+touch $@
+endef
+
+$(S2_REFUSED): $(S2)/%.refused: test/s2/%.rumor test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile | $(S2)
+	$(s2_refusal)
+	$(s2_same)
+
+$(S2_OVER): $(S2)/%.refused: $(S2)/%.input test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile
+	$(s2_refusal)
+	$(s2_same)
+
+# Each run takes about 4100 cells. The file has 524288 cells, so 126 runs
+# fit and run 127 does not.
+$(S2)/arena-full.input: test/s2/arena.rumor Makefile | $(S2)
+	{ cat $<; seq -f 'def run%g : I := step 0' 126; } > $@
+
+$(S2)/arena-over.input: test/s2/arena.rumor Makefile | $(S2)
+	{ cat $<; seq -f 'def run%g : I := step 0' 127; } > $@
+
+# The parser refuses these files, so fmt prints nothing.
+$(S2_FAULTS): $(S2)/%.refusal: test/s2/%.bad test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile | $(S2)
+	$(s2_refusal)
+	$(LANGC) fmt $< > $@.fmt 2> $@.err; test $$? -eq 1
+	test ! -s $@.fmt
+	cmp $@.err test/s2/$*.stderr
+	touch $@
+
+# The names in format.rumor are undefined, but its canonical text is fixed.
+$(S2)/format.ok: test/s2/format.rumor test/s2/format.fmt $(LANGC) Makefile | $(S2)
+	$(LANGC) fmt $< > $@.once
+	cmp $@.once test/s2/format.fmt
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) fmt --check $@.once
 	touch $@
 
 clean:

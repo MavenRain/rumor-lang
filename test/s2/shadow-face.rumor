@@ -1,0 +1,1 @@
+def bad : I -> Type -> Type := fun (i : I) => fun (i : Type) => hcomp Type i {i = 0 => fun (t : I) => i}

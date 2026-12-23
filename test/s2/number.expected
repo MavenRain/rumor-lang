@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"NOT_YET","def":"n","line":1,"col":17,"message":"this number has no type","hint":"elements of finite types arrive in S3; an interval end is 0 or 1"}]}

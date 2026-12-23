@@ -1,0 +1,1 @@
+law bad : Path I 0 0 := transport (fun (t : I) => Path I 0 t) 0 1 (line (i : I) => 0)

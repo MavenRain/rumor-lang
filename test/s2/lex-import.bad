@@ -1,0 +1,4 @@
+import A
+import B
+-- A fault after both imports.
+#abc

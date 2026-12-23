@@ -1,0 +1,1 @@
+contract c : Path I 0 0 := refl

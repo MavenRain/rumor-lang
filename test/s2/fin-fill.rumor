@@ -1,0 +1,3 @@
+def bad : (x : Fin 4) -> (y : Fin 4) -> Path (Fin 4) x y -> I -> Fin 4 :=
+fun (x : Fin 4) => fun (y : Fin 4) => fun (p : Path (Fin 4) x y) => fun (i : I) =>
+hcomp (Fin 4) x {i = 0 => fun (t : I) => at p t}

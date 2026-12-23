@@ -1,0 +1,1 @@
+def a : T := hcomp A u {i = j => t}

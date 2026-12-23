@@ -1,0 +1,1 @@
+def a : T := (let x : A := v) x

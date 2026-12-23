@@ -1,0 +1,1 @@
+langc: PARSE_EXPECT: 1:25: expected a face dimension (write a face as i = 0 => term)

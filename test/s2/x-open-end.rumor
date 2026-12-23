@@ -1,0 +1,1 @@
+def bad : (i : I) -> (p : Path I 0 i) -> Path I (at p 1) 0 := fun (i : I) => fun (p : Path I 0 i) => refl

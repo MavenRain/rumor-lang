@@ -1,0 +1,3 @@
+def bad : I -> I :=
+fun (i : I) =>
+at i 0

@@ -1,0 +1,1 @@
+langc: PARSE_DEPTH: 17:100: the term nests more than 128 levels (move an inner term to its own def)

@@ -4,14 +4,13 @@
 #include <string.h>
 #include "syntax.h"
 
-#define VERSION "rumor-lang 0.0.1 (S1 parser)"
+#define VERSION "rumor-lang 0.1.0 (S2 checker)"
 
 enum { ACCEPTED = 0, REFUSED = 1, IO_FAULT = 2 };
 
 static const Fault cannot_read = {"IO", "cannot read the file", "give the path of a readable file"};
 static const Fault cannot_write = {"IO", "cannot write the output", "check the disk and the reader of stdout"};
 static const Fault not_canonical = {"FMT_DIFF", "the file is not in canonical form", "run langc fmt FILE and save the output"};
-static const Fault kernel_later = {"NOT_YET", "the file parses, but there is no checker yet", "the kernel arrives in S2; see docs/PLAN.md"};
 
 /* One byte more than the limit shows that a file is too large. */
 static char source[MAX_BYTES + 1];
@@ -86,26 +85,14 @@ static void json_diagnostic(const Diagnostic *d)
     printf("}");
 }
 
-/* The refusal of a parsed file, at its first item. An import has no def. */
-static Diagnostic unchecked(const Item *first)
-{
-    Diagnostic d = whole_file(&kernel_later);
-    d.at = first->start.at;
-    if (first->start.kind != IMPORT)
-        d.def = first->name;
-    return d;
-}
-
 static int check_json(const char *path)
 {
     static File file;
     int status = load(&file, path);
-    if (status == ACCEPTED && file.items != NULL) {
-        file.error = unchecked(file.items);
+    if (status == ACCEPTED && !check_file(&file))
         status = REFUSED;
-    }
-    printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":0,\"laws_discharged\":0,\"tests_passed\":0,\"circuit_rows\":0},\"diagnostics\":[",
-        status == ACCEPTED ? "true" : "false", file.parsed);
+    printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":%u,\"laws_discharged\":%u,\"tests_passed\":0,\"circuit_rows\":0},\"diagnostics\":[",
+        status == ACCEPTED ? "true" : "false", file.parsed, file.typed, file.laws);
     if (status != ACCEPTED) {
         json_diagnostic(&file.error);
         complain(&file.error);

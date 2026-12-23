@@ -1,0 +1,3 @@
+def a : I := 0
+def b : I := (a
+$

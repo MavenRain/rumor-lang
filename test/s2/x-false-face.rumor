@@ -1,0 +1,1 @@
+def bad : (A : Type) -> (a : A) -> (b : A) -> Path A (hcomp A a {0 = 1 => fun (t : I) => b}) b := fun (A : Type) => fun (a : A) => fun (b : A) => refl

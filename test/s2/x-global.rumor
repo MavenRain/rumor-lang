@@ -1,0 +1,3 @@
+def f : I -> I := fun (x : I) => x
+def g : I -> I := fun (x : I) => 0
+law bad : Path (I -> I) f g := refl

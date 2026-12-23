@@ -1,0 +1,4 @@
+def low : I := 00
+def high : I := 01
+law ends : Path I 00 0 := refl
+law point : Path (Path I 0 1 -> I) (fun (p : Path I 0 1) => at p 01) (fun (p : Path I 0 1) => 1) := refl

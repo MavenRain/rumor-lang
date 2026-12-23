@@ -1,0 +1,3 @@
+def bad : Path Type (Fin 2) (Fin 3) -> Fin 2 -> Fin 3 :=
+fun (p : Path Type (Fin 2) (Fin 3)) => fun (x : Fin 2) =>
+transport (fun (i : I) => at p i) 0 1 x

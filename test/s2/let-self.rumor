@@ -1,0 +1,1 @@
+def f : I := let x : I := x in x

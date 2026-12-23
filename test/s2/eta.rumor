@@ -1,0 +1,3 @@
+def eta : (A : Type) -> (a : A) -> (b : A) -> (p : Path A a b) -> Path (Path A a b) p (line (i : I) => at p i) := fun (A : Type) => fun (a : A) => fun (b : A) => fun (p : Path A a b) => refl
+def cong : (A : Type) -> (B : Type) -> (f : A -> B) -> (a : A) -> (b : A) -> Path A a b -> Path B (f a) (f b) := fun (A : Type) => fun (B : Type) => fun (f : A -> B) => fun (a : A) => fun (b : A) => fun (p : Path A a b) => line (i : I) => f (at p i)
+def funext : (A : Type) -> (B : Type) -> (f : A -> B) -> (g : A -> B) -> ((x : A) -> Path B (f x) (g x)) -> Path (A -> B) f g := fun (A : Type) => fun (B : Type) => fun (f : A -> B) => fun (g : A -> B) => fun (h : (x : A) -> Path B (f x) (g x)) => line (i : I) => fun (x : A) => at (h x) i

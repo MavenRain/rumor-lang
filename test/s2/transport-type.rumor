@@ -1,0 +1,2 @@
+law good : Path Type (transport (fun (i : I) => Type) 0 1 (Fin 2)) (Fin 2) := refl
+law bad : Path Type (transport (fun (i : I) => Type) 0 1 (Fin 2)) (Fin 3) := refl

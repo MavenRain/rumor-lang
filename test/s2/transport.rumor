@@ -1,0 +1,5 @@
+def still : (A : Type) -> A -> A := fun (A : Type) => fun (a : A) => transport (fun (i : I) => A) 0 1 a
+law same : Path ((A : Type) -> A -> A) still (fun (A : Type) => fun (a : A) => a) := refl
+def moved : (A : I -> Type) -> (i : I) -> A i -> A i := fun (A : I -> Type) => fun (i : I) => fun (a : A i) => transport A i i a
+law slide : Path I 0 1 := transport (fun (t : I) => Path I 0 t) 0 1 (line (i : I) => 0)
+law slid : Path (Path I 0 1) slide (line (i : I) => i) := refl

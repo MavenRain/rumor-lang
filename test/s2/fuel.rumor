@@ -1,0 +1,6 @@
+def a1 : (I -> I) -> I -> I := fun (f : I -> I) => fun (x : I) => f (f x)
+def a2 : (I -> I) -> I -> I := fun (f : I -> I) => a1 (a1 f)
+def a3 : (I -> I) -> I -> I := fun (f : I -> I) => a2 (a2 f)
+def a4 : (I -> I) -> I -> I := fun (f : I -> I) => a3 (a3 f)
+def a5 : (I -> I) -> I -> I := fun (f : I -> I) => a4 (a4 f)
+law big : Path I (a5 (fun (x : I) => x) 0) 0 := refl

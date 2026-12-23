@@ -1,0 +1,3 @@
+def bad : (A : Type) -> (a : A) -> (b : A) -> (c : A) -> Path A a b -> Path A b c -> Path A a c :=
+fun (A : Type) => fun (a : A) => fun (b : A) => fun (c : A) => fun (p : Path A a b) => fun (q : Path A b c) => line (i : I) =>
+hcomp A (at p i) {i = 0 => fun (t : I) => a, i = 1 => fun (t : I) => at q t}

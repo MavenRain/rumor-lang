@@ -1,0 +1,5 @@
+def const : I -> I -> I := fun (i : I) => fun (j : I) => i
+law beta : Path (I -> I) (fun (i : I) => const i 1) (fun (i : I) => i) := refl
+law eta : Path (I -> I) (fun (i : I) => const 0 i) (const 0) := refl
+law let_beta : Path I (let x : I := 0 in const x 1) 0 := refl
+law capture : Path (I -> I -> I) (fun (b : I) => (fun (a : I) => fun (b : I) => a) b) (fun (b : I) => fun (c : I) => b) := refl

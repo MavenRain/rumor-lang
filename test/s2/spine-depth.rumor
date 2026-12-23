@@ -1,0 +1,6 @@
+def Num : Type := (I -> I) -> I -> I
+def two : Num := fun (f : I -> I) => fun (x : I) => f (f x)
+def square : Num -> Num := fun (n : Num) => fun (f : I -> I) => n (n f)
+def many : Num := square (square (square two))
+law wide : Path ((I -> I -> I) -> Num) (fun (h : I -> I -> I) => fun (f : I -> I) => fun (x : I) => h (many f x) (many f x)) (fun (h : I -> I -> I) => fun (f : I -> I) => fun (x : I) => h (many f x) (many f x)) := refl
+law deep : Path Num (fun (f : I -> I) => fun (x : I) => many f (many f x)) (fun (f : I -> I) => fun (x : I) => many f (many f x)) := refl

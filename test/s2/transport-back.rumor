@@ -1,0 +1,1 @@
+def bad : Path I 1 0 := transport (fun (i : I) => Path I i 0) 0 1 refl

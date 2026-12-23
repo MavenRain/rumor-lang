@@ -1,0 +1,1 @@
+def bad : Type := Fin 4294967296

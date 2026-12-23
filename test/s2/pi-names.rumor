@@ -1,0 +1,2 @@
+law alpha : Path (Type 1) ((A : Type) -> (B : Type) -> A) ((B : Type) -> (A : Type) -> B) := refl
+law bad : Path (Type 1) ((A : Type) -> (B : Type) -> A) ((B : Type) -> (A : Type) -> A) := refl

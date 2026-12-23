@@ -1,0 +1,3 @@
+def bad : (A : I -> Type) -> A 0 -> A 1 :=
+fun (A : I -> Type) => fun (a : A 0) =>
+transport A 0 1 a

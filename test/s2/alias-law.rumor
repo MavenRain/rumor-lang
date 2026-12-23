@@ -1,0 +1,3 @@
+def P : Type := Path I 0 0
+law alias : P := refl
+law inLet : let Q : Type := P in Q := refl

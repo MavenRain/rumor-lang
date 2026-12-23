@@ -1,0 +1,1 @@
+law bad : Path Type (Fin 2) (Fin 3) := refl

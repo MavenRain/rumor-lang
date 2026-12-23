@@ -1,10 +1,10 @@
-# Rumor syntax (S1)
+# Rumor syntax (S2)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
-not load imports, resolve names or check types. For a parsed file with
-content, `langc check` gives `NOT_YET`, because the kernel arrives in S2.
-`langc fmt` uses only the parser.
+not load imports, resolve names or check types. `langc check` then
+resolves the names and checks the types. The section [Checks](#checks)
+gives its rules. `langc fmt` uses only the parser.
 
 ## Tokens
 
@@ -74,7 +74,7 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   start, an end and a value. `hcomp A u {i = 0 => t}` has a type, a base
   and a list of faces, which can be empty.
 - A face has a dimension, an end and a tube. The parser accepts each
-  number as an end. S2 accepts only 0 and 1.
+  number as an end. The checker accepts only 0 and 1.
 - More atoms after `at`, `transport` or `hcomp` are arguments, so
   `at p i x` is `(at p i) x`.
 - `Type` is level zero. At the head of an application it takes the next
@@ -106,12 +106,72 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
 The fmt law: if `fmt` prints a file, then `fmt` prints the same bytes
 from that output. The gate checks this for each valid fixture.
 
+## Checks
+
+`langc check` reads the declarations in order and stops at the first
+refusal. A name is in scope only after its own declaration. The kernel
+has these parts:
+
+- Universes. `Type` has the type `Type 1`. A level is a number from 0 to
+  65535. A type in one universe is not also in the next one.
+- Functions with dependent types, and `let`. The body of a `let` can use
+  the value of the name.
+- `Fin n`, a type in `Type` for each size `n` from 0 to 4294967295. Two
+  of these types are equal only when their sizes are equal. S3 adds the
+  elements.
+- The interval `I` with the ends 0 and 1, `meet` and `join`. There is no
+  reversal.
+- `Path A x y` in one type, and `PathP F x y` in a family `F` from `I`
+  to a universe. A `line` makes a path and `at` uses one. `refl` needs an
+  expected path with a constant family and equal ends.
+- `transport` and `hcomp` in the finite fragment below.
+
+The kernel evaluates two terms and then compares them. Functions and
+paths have eta.
+
+The type of a `law` must evaluate to a `Path` or `PathP` type. Put each
+binder of a law inside the path, as in `Path (A -> A) f g`. A `def` can
+also have a path type, but it does not count as a law.
+
+`transport F r s u` is accepted in three cases:
+
+- `r` and `s` are equal. The result is `u`.
+- `F` is constant, as in `fun (i : I) => Fin 3`. The result is `u`.
+- `r` is 0, each `F i` is a path type over `I`, and the filler square
+  agrees with `u` and with the two ends of `F i`.
+
+In `hcomp A u {i = 0 => t}` each tube is a function from `I` to `A`. On
+its face it must start at `u`. Two tubes must agree on the part that
+their faces share. Then `hcomp` is accepted in three cases:
+
+- A face is full, as in `0 = 0 => t`. The result is its tube at 1.
+- No tube moves. The result is `u`. An empty list of faces is in this
+  case.
+- `A` is `I`, and the lattice extension of `u` and the tubes agrees with
+  `u` and with each face. The result is the extension at 1.
+
+Thus an `hcomp` in `Fin n` needs a full face or tubes that do not move.
+
+All other cases give `TRANSPORT_FILL` or `HCOMP_FILL`. Two examples are a
+transport along a family of abstract types, and a composition over an
+abstract type with a tube that moves. These codes are limits of S2, which
+covers only the finite fragment. They are not type errors, and they do
+not mean that a law is false. There is no proof that the kernel is sound
+and no proof of canonicity. Both are open. They are risk K1 of the
+[design](DESIGN.md).
+
 ## Limits and codes
 
 A file and its canonical text each have at most 1048576 bytes. A file
 has at most 65536 syntax parts and a term nests at most 128 levels. Each
 arrow, `fun` or `line` body, part of a `let`, tube, field type and pair
 of parentheses adds a level.
+
+The checker gives each declaration 65536 units of fuel and at most 384
+nested steps. It uses at most 524288 cells for one file. Fuel is a count
+and not a clock. One unit is about one step of the kernel, one cell, or
+one step of a loop over names or digits. Above a limit the checker gives
+`CHECK_FUEL` at the start of the declaration.
 
 | Code | Meaning |
 | --- | --- |
@@ -122,6 +182,25 @@ of parentheses adds a level.
 | `PARSE_DEPTH` | A term above the depth limit. |
 | `IMPORT_ORDER` | An import after a declaration. |
 | `LIMIT_SIZE` | A file, canonical text, name or number of parts above its limit. |
+| `NAME_UNKNOWN` | No local name and no earlier declaration has this name. |
+| `NAME_DUPLICATE` | An earlier declaration has the same name. |
+| `TYPE_MISMATCH` | A term does not have the necessary type. |
+| `TYPE_EXPECT` | A type was necessary, but the term is not a type. |
+| `NOT_FUNCTION` | An application of a term that is not a function. |
+| `LEVEL_RANGE` | A universe level above 65535. |
+| `FIN_SIZE` | A `Fin` size above 4294967295. The position is that of `Fin`. |
+| `INTERVAL_END` | A number other than 0 or 1 where an interval end is necessary. |
+| `LAW_TYPE` | A law whose type is not a `Path` or `PathP` type. |
+| `CHECK_FUEL` | A declaration above a limit of the checker. |
+| `PATH_FAMILY` | The family of `PathP` or `transport` is not a function from `I` to a universe. |
+| `PATH_BOUNDARY` | A path does not have the stated end. The message names 0 or 1. |
+| `PATH_EXPECT` | The first argument of `at` is not a path. |
+| `REFL_EXPECT` | `refl` without an expected path, or with a family that is not constant. |
+| `TRANSPORT_FILL` | A `transport` outside the fragment. |
+| `FACE_DIM` | A face dimension that is not an interval variable or an end. |
+| `FACE_BASE` | A tube that does not start at the base on its face. |
+| `FACE_OVERLAP` | Two tubes that do not agree on the part that their faces share. |
+| `HCOMP_FILL` | An `hcomp` outside the fragment. |
 | `NOT_YET` | A part of the language that a later slice adds. The hint names the slice. |
 | `FMT_DIFF` | `fmt --check` found a file that is not canonical. It gives the first difference. |
 | `IO` | The file cannot be read or the output cannot be written. |
@@ -130,9 +209,14 @@ These parts give `NOT_YET`:
 
 | Slice | Parts |
 | --- | --- |
-| S2 | Each parsed file with content. The position is that of its first item. |
+| S3 | `quot` with its `cell` or `cocell` signature. A number where an element of `Fin` is necessary. A number other than 0 and 1 where no interval end is necessary. |
+| S4 | Imports, contracts, qualified names and hashes. |
+| S5 | Strings. |
 | S7 | `topology` and `peer`. |
 | S13 | `prove`. |
+
+A name that a later slice adds is not in scope yet, so it gives
+`NAME_UNKNOWN`. Examples are `trunc` (S3) and the base types (S5).
 
 Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault.
 `fmt --check` needs a file argument. To format a file named `--check`
@@ -141,4 +225,8 @@ in the current directory, write `fmt ./--check`.
 writes it to stderr. After a refusal `fmt` writes nothing to stdout.
 `counts.parsed` is the number of imports and declarations read before the
 end or the first refusal of the parser. A bad byte after a complete
-item leaves that item in the count. The other counts are 0 until S2.
+item leaves that item in the count. `counts.typed` is the number of
+accepted `def` and `law` declarations. `counts.laws_discharged` is the
+number of accepted laws. After a refusal by the checker, these two counts
+are for the declarations before the refused one. After a refusal by the
+parser they are 0.

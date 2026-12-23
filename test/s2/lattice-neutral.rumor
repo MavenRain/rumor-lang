@@ -1,0 +1,2 @@
+def median : (f : I -> I) -> (i : I) -> (j : I) -> Path I (join (meet (f i) (f j)) (join (meet (f j) i) (meet i (f i)))) (meet (join (f i) (f j)) (meet (join (f j) i) (join i (f i)))) := fun (f : I -> I) => fun (i : I) => fun (j : I) => refl
+def inside : (f : I -> I) -> (i : I) -> (j : I) -> Path I (f (join i (meet i j))) (f i) := fun (f : I -> I) => fun (i : I) => fun (j : I) => refl

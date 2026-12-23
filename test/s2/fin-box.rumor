@@ -1,0 +1,3 @@
+def close : (x : Fin 4) -> (y : Fin 4) -> Path (Fin 4) x y -> Fin 4 := fun (x : Fin 4) => fun (y : Fin 4) => fun (p : Path (Fin 4) x y) => hcomp (Fin 4) x {0 = 0 => fun (t : I) => at p t}
+law closed : Path ((x : Fin 4) -> (y : Fin 4) -> Path (Fin 4) x y -> Fin 4) close (fun (x : Fin 4) => fun (y : Fin 4) => fun (p : Path (Fin 4) x y) => y) := refl
+law still : Path (I -> Fin 4 -> Fin 4) (fun (i : I) => fun (x : Fin 4) => hcomp (Fin 4) x {i = 0 => fun (t : I) => x}) (fun (i : I) => fun (x : Fin 4) => x) := refl

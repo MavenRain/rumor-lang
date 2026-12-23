@@ -1,0 +1,1 @@
+def bad : (A : Type) -> (x : A) -> (y : A) -> (p : Path A x y) -> PathP (fun (i : I) => Path A x (at p i)) refl refl := fun (A : Type) => fun (x : A) => fun (y : A) => fun (p : Path A x y) => line (i : I) => line (j : I) => at p (meet i j)

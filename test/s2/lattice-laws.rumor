@@ -1,0 +1,8 @@
+def T : Type := I -> I -> I -> I
+law meetIdem : Path (I -> I) (fun (i : I) => meet i i) (fun (i : I) => i) := refl
+law joinIdem : Path (I -> I) (fun (i : I) => join i i) (fun (i : I) => i) := refl
+law joinComm : Path (I -> I -> I) (fun (i : I) => fun (j : I) => join i j) (fun (i : I) => fun (j : I) => join j i) := refl
+law meetAbsorb : Path (I -> I -> I) (fun (i : I) => fun (j : I) => meet i (join i j)) (fun (i : I) => fun (j : I) => i) := refl
+law meetAssoc : Path T (fun (i : I) => fun (j : I) => fun (k : I) => meet i (meet j k)) (fun (i : I) => fun (j : I) => fun (k : I) => meet (meet i j) k) := refl
+law joinAssoc : Path T (fun (i : I) => fun (j : I) => fun (k : I) => join i (join j k)) (fun (i : I) => fun (j : I) => fun (k : I) => join (join i j) k) := refl
+law joinDist : Path T (fun (i : I) => fun (j : I) => fun (k : I) => join i (meet j k)) (fun (i : I) => fun (j : I) => fun (k : I) => meet (join i j) (join i k)) := refl

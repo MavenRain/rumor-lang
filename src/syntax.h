@@ -142,7 +142,7 @@ typedef struct {
     size_t used;
     Item *items;
     Comment *comments;
-    unsigned parsed;
+    unsigned parsed, typed, laws;
     Diagnostic error;
 } File;
 
@@ -160,6 +160,10 @@ Token lex(Lexer *lexer);
 
 /* Returns 1, or 0 with file->error set. */
 int parse_file(File *file);
+
+/* Checks a parsed file and replaces the typed and laws counts on each
+   call. Returns 1, or 0 with file->error set. */
+int check_file(File *file);
 
 /* Prints the canonical text. Sets out->full above MAX_BYTES. */
 void print_file(Output *out, const File *file);

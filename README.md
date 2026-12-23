@@ -6,10 +6,12 @@ checker that refuses each program that could fail at run time, and a
 compiler that writes one artifact for each peer: a WASM module, a Solo5
 unikernel or a microcontroller image.
 
-**S1 is a parser and a formatter.** TinyCC builds `langc`. It parses the
-[syntax](docs/SYNTAX.md) and prints one canonical form. `langc check`
-refuses each parsed file with content with `NOT_YET`. There is no
-checker, coder or network yet.
+**S2 adds a checker to the parser and the formatter.** TinyCC builds
+`langc`. It parses the [syntax](docs/SYNTAX.md) and prints one canonical
+form. `langc check` checks universes, dependent functions, `let`, the
+interval and paths. It accepts `transport` and `hcomp` only in a finite
+fragment. It refuses a part of the language from a later slice with
+`NOT_YET`. There is no coder or network yet.
 
 ## When to use Rumor
 
@@ -26,7 +28,7 @@ checker, coder or network yet.
 | Reduce bandwidth with rational coefficients | Not expected. The numbers grow at each recoding. The plan measures this. |
 | Write a general network service | No. Use a general language. |
 
-## Build and try S1
+## Build and try S2
 
 Run these commands from the repository root with TinyCC on the search
 path.
@@ -35,12 +37,14 @@ path.
 make check TCC=tcc
 build/langc --version
 build/langc fmt test/s1/gossip.rumor
+build/langc check --json test/s2/lattice.rumor
 build/langc check --json test/s1/gossip.rumor
 ```
 
-The gate prints `s0 gate: ok` and `s1 gate: ok`. The version line is
-`rumor-lang 0.0.1 (S1 parser)`. The last command gives `NOT_YET` and
-exit 1.
+The gate prints `s0 gate: ok`, `s1 gate: ok` and `s2 gate: ok`. The
+version line is `rumor-lang 0.1.0 (S2 checker)`. The checker accepts the
+laws in `lattice.rumor`. The last command gives `NOT_YET` and exit 1,
+because S4 adds imports.
 
 ## Design and limits
 

@@ -1,0 +1,11 @@
+def Key : Type := Fin 1024
+def Empty : Type := Fin 0
+def Widest : Type := Fin 4294967295
+def Four : Type := Fin 4
+def keep : Fin 4 -> Fin 4 := fun (x : Fin 4) => x
+def named : Fin 4 -> Four := fun (x : Fin 4) => x
+def same : (x : Fin 4) -> Path (Fin 4) x x := fun (x : Fin 4) => refl
+law digits : Path Type (Fin 007) (Fin 7) := refl
+law kept : Path (Fin 4 -> Fin 4) (fun (x : Fin 4) => keep x) (fun (x : Fin 4) => x) := refl
+law fixed : Path (Fin 4 -> Fin 4) (fun (x : Fin 4) => transport (fun (i : I) => Fin 4) 0 1 x) (fun (x : Fin 4) => x) := refl
+law still : Path (I -> Fin 4 -> Fin 4) (fun (i : I) => fun (x : Fin 4) => transport (fun (j : I) => Fin 4) 0 i x) (fun (i : I) => fun (x : Fin 4) => x) := refl

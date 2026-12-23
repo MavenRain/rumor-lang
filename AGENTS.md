@@ -6,24 +6,34 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## S1 interface
+## S2 interface
 
-- `build/langc --version` prints `rumor-lang 0.0.1 (S1 parser)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S2 checker)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
-  empty file or a file with only comments passes with zero counts. A
-  parsed file with content gives `NOT_YET` and `counts.parsed`.
+  empty file or a file with only comments passes with zero counts. The
+  checker stops at the first refusal. `counts.typed` is the number of
+  accepted definitions and laws. An accepted `law` also adds one to
+  `counts.laws_discharged`.
+- `NOT_YET` marks a part of the language that a later slice adds.
+  `CHECK_FUEL`, `TRANSPORT_FILL` and `HCOMP_FILL` are limits of the
+  checker. They do not mean that a law is false.
 - `build/langc fmt FILE` prints the canonical form. `build/langc fmt
   --check FILE` gives `FMT_DIFF` and exit 1 on a difference.
 - Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault. The
-  grammar, the limits and the codes are in [SYNTAX.md](docs/SYNTAX.md).
-- There is no kernel, store, coder or network yet. S2 adds the kernel.
+  grammar, the checker rules, the limits and the codes are in
+  [SYNTAX.md](docs/SYNTAX.md).
+- There is no store, coder or network yet. S3 adds the quotients and the
+  elements of `Fin`.
 
 ## Gate
 
-Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok` and
-`s1 gate: ok`. The gate builds C99 with TinyCC and `-Wall -Werror`. Each
-test is an input file and an expected-output file. In `test/s1/`, a
-`.rumor` file is valid and a `.bad` file is refused by the parser.
+Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`
+and `s2 gate: ok`. The gate builds C99 with TinyCC and `-Wall -Werror`.
+Each fixture pairs an input with its expected output. The parser
+accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`, the
+checker can refuse a `.rumor` file. The expected output gives the
+result. The C test in `test/s2/recheck.c` checks the counts on two
+calls with the same parsed file, both for success and for refusal.
 
 ## Changes
 

@@ -1,0 +1,2 @@
+law bad : Path (I -> I -> I) (fun (b : I) => (fun (a : I) => fun (b : I) => a) b) (fun (b : I) => fun (c : I) => c) :=
+refl
