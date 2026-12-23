@@ -1,13 +1,14 @@
 # Rumor store (S4)
 
-S4 is not complete. Two of its units are ready: the content hash of each
-item (unit A) and imports of files (unit B). The command `langc hash`
-shows the hashes. The section [Not in this version](#not-in-this-version)
-lists the parts that are open.
+S4 is not complete. Three of its units are ready: the content hash of
+each item (unit A), imports of files (unit B), and the database with the
+command `langc add` and imports from it (unit C). The command
+`langc hash` shows the hashes. The section
+[Not in this version](#not-in-this-version) lists the parts that are open.
 
 ## Command
 
-`langc hash FILE` runs the same checks as `langc check --json FILE`.
+`langc [--db DB] hash FILE` runs the same checks as `langc check --json FILE`.
 It then prints one line for each `def` and `law` of FILE, in file order.
 It prints no line for an imported item.
 
@@ -94,6 +95,8 @@ hash.
 | The content hash of a used item | New | New only if the type uses that item |
 
 A changed number or field name is a change of the body or of the type.
+Leading zeros and parentheses that `langc fmt` removes do not change a
+hash. Thus `Fin 02` and `Fin 2` have the same content hash.
 
 The hash is of the text, not of its value. The checker does not unfold a
 definition for the hash. In the example, `Set 2 Bool` and the name `Two`
@@ -137,12 +140,142 @@ These rules apply:
 [SYNTAX.md](SYNTAX.md#limits-and-codes) gives the codes, the limits and
 the form of a diagnostic in an imported file.
 
+### Imports from the store
+
+`import Module` brings all current names of one module of the store into
+scope. `import #HASH as name` brings one definition or law into scope.
+The commands `check`, `hash` and `add` read the store that `--db DB`
+gives. The default is `rumor.db` in the working folder. These rules
+apply:
+
+- A stored text is input, not proof. For each stored item the check
+  compares the content hash, checks the text again, and then compares the
+  type hash. It does the same for each item that the text uses.
+- A stored text can use only hashes, its own bound names and the built-in
+  names. It cannot use a name of the importing file.
+- The check opens the store at the first import that needs it. It only
+  reads, and it does not make a store. `add` reads its imports from the
+  store that it writes. Before that, it rolls back a write that stopped
+  in the middle. See [The journal file](#the-journal-file).
+- A module without names gives nothing. This is not a fault.
+- A file does not pass on the items that it imports from the store.
+- The rules above for two imports of one name apply to files and to the
+  store together.
+- The hash can have upper-case digits.
+- The counts of the check do not include stored items.
+- One check reads at most 4096 stored definitions and 32 MiB of their
+  text. Above that it gives `IMPORT_LIMIT`.
+- Each stored item can use the fuel of one declaration. This fuel counts in
+  the total of the check, one time for each item. Each import from the
+  store also uses 8192 units, as an import of a file does.
+
+The diagnostic points to the module or the hash in the import:
+
+| Code | Cause | Exit |
+| --- | --- | --- |
+| `IMPORT_MISSING` | There is no store, or it has no such module or hash | 1 |
+| `STORE_INVALID` | DB is not a Rumor store, or a stored item is damaged or not correct | 1 |
+| `CHECK_FUEL` | A stored item needs more than the limits of the checker, or the check needs more than its total of fuel | 1 |
+| `IO` | The command cannot read DB, DB is not a regular file, or an earlier write to DB stopped in the middle | 2 |
+
+## Database
+
+`langc [--db DB] add FILE` checks FILE and adds the items of FILE and of
+all files that it imports. The default DB is `rumor.db` in the working
+folder. The command makes a new store if DB does not exist or is empty.
+An SQLite database with no tables must also have a zero application ID
+and a zero user version before Rumor can use it as a new store. A file of
+one byte is not empty. It gives `STORE_INVALID`.
+
+DB must be a regular file or a link to one. All other kinds of file give
+`IO`. If DB is a link to an absent file, `add` makes the store at the
+target of the link. `add` needs write permission on the store file, also
+when the store has all the items.
+
+Each file is one module. The module name is the file name without
+`.rumor`. It must be a name or a name with dots, and not a reserved word.
+It has the spelling of the given path, also on a disk that ignores case.
+Two files of one `add` must have different module names.
+
+| Table | One row for each |
+| --- | --- |
+| `definitions` | Content hash, with the type hash and the resolved text |
+| `dependencies` | Item and item that it uses, both by content hash |
+| `modules` | Module |
+| `names` | Module and item name, with the current content hash |
+| `history` | Hash that a name got, in order |
+
+These rules apply:
+
+- First, `add` rolls back a write that stopped in the middle, also when it
+  refuses FILE later. Then the check comes. It can read the database, but
+  it does not write it. After the check, `add` tests the module names. A
+  file that the parser or the checker refuses, or a bad module name, adds
+  nothing and does not make a database.
+- One transaction contains all rows of one `add`. After a refusal the
+  store has the same rows as before.
+- A name with the same content hash is known. It gives no new row.
+- A name with a different content hash gives `STORE_CONFLICT`. The names
+  of other modules have no effect.
+- `add` does not remove a name that the file no longer has.
+- Two names with one content hash share one definition.
+
+Before it adds rows, `add` checks the store ID, the version and the
+schema. The definition of each table in the list above must be the one
+that Rumor makes, and the store must have no trigger and no view. An
+additional table is permitted. `check` and `hash` do the same test when
+they open the store.
+
+For a definition that it uses again, `add` compares the type hash, the
+resolved text and the set of dependencies. For an existing name, the last
+hash in its history must match the name row. The command does not scan
+other definitions.
+
+A store file that is cut in the middle is damaged. It gives
+`STORE_INVALID`, and neither `check` nor `add` changes it.
+
+### The journal file
+
+During a write, SQLite keeps the old pages of the store in the file
+`DB-journal`, in the folder of the store file. At the end of the write it
+removes the journal. If the write stops in the middle, the two files stay.
+The next `add` rolls back, also when it refuses FILE: it gives the old
+rows back and removes the journal. Until then, `check` and `hash` give
+`IO` when they open the store. They change neither file.
+
+If `add` can write the store file but not its folder, it gives the old
+rows back but cannot remove the journal. Then it gives `IO` and adds
+nothing. Permit writes in the folder and run `add` again.
+
+Do not delete `DB-journal`, and copy it together with DB. Without the
+journal, a store with only a part of a write can look good.
+
+### Result of add
+
+The command prints one JSON line. `added` counts the items with a new
+name row, and `known` counts the items that had one. After a refusal both
+are 0.
+
+```text
+{"schema":"rumor-add-v1","ok":true,"counts":{"added":3,"known":0},"diagnostics":[]}
+```
+
+A diagnostic has the form that `langc check --json` uses, and stderr has
+the same text. The codes of the parser and the checker stay the same.
+
+| Code | Cause | Exit |
+| --- | --- | --- |
+| `STORE_NAME` | A file name gives no module name, or two files give the same one | 1 |
+| `STORE_CONFLICT` | The store has another definition with this module and name | 1 |
+| `STORE_INVALID` | DB is not a Rumor store, has another version, or is damaged | 1 |
+| `LIMIT_SIZE` | The resolved text of one item has more than 1048576 bytes | 1 |
+| `IO` | The command cannot read FILE or DB, cannot write DB, or DB is not a regular file | 2 |
+
 ## Not in this version
 
 These parts of S4 are open:
 
-- The database, and the reuse of its typing results.
-- An import from the store. `import std.gossip` and `import #HASH as name`
-  parse, but the checker gives `NOT_YET` at the start of the import.
-- The commands `add`, `update`, `rename` and `export`, and the queries.
+- The reuse of typing results. Each check does all its work again.
+- The commands `update`, `rename` and `export`, and the queries.
 - Contracts. The checker gives `NOT_YET` for a `contract`.
+- The tables for obligations and results.

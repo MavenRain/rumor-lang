@@ -1,0 +1,4 @@
+import #cbd983e1161104c3b77be4002a767edd116dc9989d721845c578f22d00c05b21 as raise
+import #e2d69c2029229f72400f825d680d8f0e6e33620cafa717bb9272a7fba3ddc57d as every
+law late : Path (Set 2 Bool) (raise over) over := refl
+law all : Path (Set 1 Bool) every (union (only false) (only true)) := refl

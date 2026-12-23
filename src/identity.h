@@ -3,13 +3,11 @@
 
 #include "syntax.h"
 
-typedef struct Identity Identity;
-
-/* The hashes of one item. The older item is in the same bucket. */
+/* The hashes of one item. The newer item is in the same bucket. */
 struct Identity {
     char hash[HASH_LEN + 1], type_hash[HASH_LEN + 1];
     Text name;
-    const Identity *older;
+    Identity *newer;
 };
 
 /* An item uses at least 3 arena slots: the item, its type and its body.
@@ -17,12 +15,20 @@ struct Identity {
    are for imported names. */
 enum { MAX_ITEMS = MAX_SLOTS / 3, MAX_ROWS = MAX_SLOTS };
 
-/* The rows are last: check_file clears only the part before them. */
+/* The rows are last: check_file clears only the part before them. Each
+   bucket has the names of the same bucket in the scope of the file, one time
+   each and in the same order. Thus the fuel for a name in the scope also
+   covers a search for it here. */
 struct Identities {
     size_t used;
-    const Identity *names[NAME_BUCKETS];
+    Identity *names[NAME_BUCKETS], *newest[NAME_BUCKETS];
+    /* Imported names also get rows here. Thus the order of the rows is the
+       order in which the names came into the scope of the file. */
     Identity rows[MAX_ROWS];
 };
+
+/* Gives both hashes of a checked item and does not add it. */
+void hash_item(Identity *row, const Identities *known, const Item *item);
 
 /* Hashes a checked def or law and adds it. The caller gives the items in
    file order, so a use resolves only to an earlier item. */

@@ -1,0 +1,1 @@
+UPDATE definitions SET type_hash=hash

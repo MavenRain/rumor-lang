@@ -1,0 +1,3 @@
+def two : Type := Fin 2
+def extra : two := 1
+def flip : two -> two := fun (x : two) => 1

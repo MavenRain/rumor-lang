@@ -1,0 +1,2 @@
+import "base.rumor" (extra)
+def more : Fin 2 := extra

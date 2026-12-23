@@ -1,0 +1,2 @@
+import #e756551f009bc7c4d1500756bed110ed52d74f00011bf185843d376e0ed44de4 as turn
+def two : Type := Fin 3

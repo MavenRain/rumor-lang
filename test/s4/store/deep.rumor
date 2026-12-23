@@ -1,0 +1,2 @@
+import many
+def one : d4095 := 1

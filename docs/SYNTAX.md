@@ -1,11 +1,13 @@
-# Rumor syntax (S3 and S4 units A and B)
+# Rumor syntax (S3 and S4 units A to C)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
 not load imports, resolve names or check types. `langc check` then loads
-the imported files, resolves the names and checks the types. The section
+the imports, resolves the names and checks the types. The section
 [Checks](#checks) gives its rules. `langc hash` runs the same checks and
-prints the [hashes](STORE.md). `langc fmt` uses only the parser.
+prints the [hashes](STORE.md). `langc add` runs the same checks and adds
+the items to the [store](STORE.md#database). `langc fmt` uses only the
+parser.
 
 ## Tokens
 
@@ -108,9 +110,10 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   each index of the finite type of x.
 - `trunc -1 A` has a level and a type. The `-` touches its digits.
 - An import path has content. The four import forms are in
-  [design section 10](DESIGN.md#10-modules-and-imports). `langc check`
-  and `langc hash` load the two forms with a path. The forms with a module
-  or a hash give `NOT_YET`. See [imports](STORE.md#imports).
+  [design section 10](DESIGN.md#10-modules-and-imports). The two forms
+  with a path load a file. See [imports](STORE.md#imports). The forms with
+  a module or a hash load items from the store. See
+  [imports from the store](STORE.md#imports-from-the-store).
 
 ## Canonical form
 
@@ -458,14 +461,18 @@ arrow, `fun` or `line` body, part of a `let`, tube, field type and pair
 of parentheses adds a level.
 
 The checker gives each declaration 65536 units of fuel and at most 384
-nested steps. One check, with its imported files, uses at most 524288
-cells, at most 8388608 bytes for the sizes, numbers and tables of its
-finite types, and at most 32 files. The imports of one file bring at most
-43691 names into its scope. Fuel is a count and not a clock. One unit is
-about one step of the kernel, one cell, or one step of a loop over names
-or digits. Above the file limit the checker gives `IMPORT_LIMIT`. Above
-another limit it gives `CHECK_FUEL` at the start of the declaration or of
-the import.
+nested steps. One check, with its imported files and stored items, uses at
+most 640000000 units in total, at most 524288 cells, at most 8388608 bytes
+for the sizes, numbers and tables of its finite types, and at most 32
+files. The imports of one file bring at most 43691 names into its scope.
+Fuel is a count and not a clock. One unit is about one step of the kernel,
+one cell, or one step of a loop over names or digits. Each import uses
+8192 units to open its file or the store, also when the check has read
+that file or module before. Above the file limit the checker gives
+`IMPORT_LIMIT`. Above another limit it gives `CHECK_FUEL` at the start of
+the declaration or of the import. For an import from the store it points
+to the module or the hash. The message is `fuel for the whole check used`
+for the total and `kernel limit reached` for each other limit.
 
 | Code | Meaning |
 | --- | --- |
@@ -475,11 +482,14 @@ the import.
 | `PARSE_EXPECT` | Another token was necessary. The message names it. |
 | `PARSE_DEPTH` | A term above the depth limit. |
 | `IMPORT_ORDER` | An import after a declaration. |
-| `IMPORT_MISSING` | The path is absolute, the path does not name a regular file that the checker can read, or the file does not declare a selected name. |
+| `IMPORT_MISSING` | The path is absolute, the path does not name a regular file that the checker can read, or the file does not declare a selected name. For the store: there is no store, or it has no such module or hash. |
 | `IMPORT_CYCLE` | A file imports itself, directly or through other files. |
 | `IMPORT_AMBIGUOUS` | Two imports give one name different definitions. |
-| `IMPORT_LIMIT` | A check reads more than 32 files. The root file is one of them. |
-| `LIMIT_SIZE` | A file, canonical text, name or number of parts above its limit. |
+| `IMPORT_LIMIT` | A check reads more than 32 files, 4096 stored definitions or 32 MiB of their text. The root file is one of the files. |
+| `STORE_NAME` | `add` cannot make a module name from a file name, or two files give the same one. |
+| `STORE_CONFLICT` | The store has a different definition with this module and name. |
+| `STORE_INVALID` | DB is not a Rumor store, has a different version or is damaged. |
+| `LIMIT_SIZE` | A file, canonical text, name or number of parts above its limit. For `add`: a resolved text above 1048576 bytes. |
 | `NAME_UNKNOWN` | No local name, no earlier declaration and no built-in has this name. |
 | `NAME_DUPLICATE` | An earlier declaration or an imported item has the same name. |
 | `TYPE_MISMATCH` | A term does not have the necessary type. |
@@ -515,7 +525,7 @@ the import.
 | `TW_LIMIT` | A twist of a monoid with more than 16 elements. |
 | `OBS_DEPTH` | A depth outside 1 to 16. |
 | `LAW_TYPE` | A law whose type is not a `Path` or `PathP` type. |
-| `CHECK_FUEL` | A declaration or an import above a limit of the checker. |
+| `CHECK_FUEL` | A declaration or an import above a limit of the checker, or a check above its total of fuel. The message tells which. |
 | `PATH_FAMILY` | The family of `PathP` or `transport` is not a function from `I` to a universe. |
 | `PATH_BOUNDARY` | A path does not have the stated end. The message names 0 or 1. |
 | `PATH_EXPECT` | The first argument of `at` is not a path. |
@@ -527,13 +537,16 @@ the import.
 | `HCOMP_FILL` | An `hcomp` outside the fragment. |
 | `NOT_YET` | A part of the language that a later slice adds. The hint names the slice. |
 | `FMT_DIFF` | `fmt --check` found a file that is not canonical. It gives the first difference. |
-| `IO` | The file cannot be read or the output cannot be written. |
+| `IO` | The command cannot read FILE or DB, or cannot write DB or the output. |
+
+DB is the file of the store. The [store text](STORE.md#database) gives
+more about its codes.
 
 These parts give `NOT_YET`:
 
 | Slice | Parts |
 | --- | --- |
-| S4 | Imports of a module or a hash, contracts, qualified names and hashes. |
+| S4 | Contracts, and a qualified name or a hash in a term. |
 | S5 | Strings. |
 | S7 | `topology` and `peer`. |
 | S13 | `prove`. |
@@ -549,19 +562,19 @@ A diagnostic of an import has one of these positions:
 | `IMPORT_MISSING` for a file, `IMPORT_CYCLE`, `IMPORT_LIMIT` | The path. |
 | `IMPORT_MISSING` for a name | The name in the selection. |
 | `IMPORT_AMBIGUOUS` | The name in the selection, or the path if there is no selection. |
-| `NOT_YET` for a module or a hash | The start of the import. |
+| Each fault of an import from the store | The module or the hash. |
 
 A wrong command line gives this usage line on stderr:
 
 ```text
-usage: langc --version | langc check --json FILE | langc fmt [--check] FILE | langc hash FILE
+usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE
 ```
 
 Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault.
 `fmt --check` needs a file argument. To format a file named `--check`
 in the current directory, write `fmt ./--check`.
-`check --json` writes the diagnostic in its JSON line. Each command also
-writes it to stderr. After a refusal `fmt` and `hash` write nothing to
+`check --json` and `add` write the diagnostic in their JSON line. Each
+command also writes it to stderr. After a refusal `fmt` and `hash` write nothing to
 stdout.
 `counts.parsed` is the number of imports and declarations read before the
 end or the first refusal of the parser. A bad byte after a complete
@@ -575,4 +588,5 @@ that the command names. They do not include imported items.
 A diagnostic in an imported file has the path of that file, relative to
 the folder of the root file. The JSON has it in `file`, and stderr has it
 before the line number. A diagnostic in the root file has no path. A JSON
-string has a control byte as `\u00XX`.
+string has a control byte as `\u00XX`. On stderr, a path has a control
+byte or DEL as `\u00XX` and a backslash as `\\`.

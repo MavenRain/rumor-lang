@@ -3,14 +3,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sqlite3.h>
 #include "identity.h"
 #include "load.h"
+#include "store.h"
 
 static char source[SOURCE_BYTES];
 static Slot arena[MAX_SLOTS];
 static File file;
 
-/* The test build routes the allocations of import.c through these calls. */
+/* The test build routes the allocations of import.c, stored.c and store.c
+   through these calls. SQLite keeps its own memory, which is not counted. */
 static size_t live;
 
 void *import_malloc(size_t bytes)
@@ -156,6 +159,180 @@ static int lifetime(void)
     return ok;
 }
 
+/* A second call uses the same process and result, including after a
+   rollback and a refusal that comes before opening the store. */
+static int store_reuse(void)
+{
+    const char *path = "reuse.rumor", *db = "reuse.db";
+    AddCounts counts = {0, 0};
+    return put(db, "") && put(path, "def answer : Bool := true\n")
+        && load(path) && check_file(&file)
+        && store_add(db, &file, &counts) == ACCEPTED
+        && counts.added == 1 && counts.known == 0
+        && store_add(db, &file, &counts) == ACCEPTED
+        && counts.added == 0 && counts.known == 1
+        && put(path, "def extra : Bool := true\ndef answer : Bool := false\n")
+        && load(path) && check_file(&file)
+        && store_add(db, &file, &counts) == REFUSED
+        && counts.added == 0 && counts.known == 0
+        && load(path) && (file.path = "bad name.rumor", check_file(&file))
+        && store_add(db, &file, &counts) == REFUSED
+        && file.error.fault != NULL && strcmp(file.error.fault->code, "STORE_NAME") == 0
+        && counts.added == 0 && counts.known == 0
+        && put(path, "def extra : Bool := true\ndef answer : Bool := true\n")
+        && load(path) && check_file(&file)
+        && store_add(db, &file, &counts) == ACCEPTED
+        && counts.added == 1 && counts.known == 1;
+}
+
+static int change_store(const char *db, const char *sql)
+{
+    sqlite3 *handle = NULL;
+    int ok = sqlite3_open(db, &handle) == SQLITE_OK
+        && sqlite3_exec(handle, sql, NULL, NULL, NULL) == SQLITE_OK;
+    return sqlite3_close(handle) == SQLITE_OK && ok;
+}
+
+/* The items of the last check are allocated now. An empty check must free
+   them all. */
+static int freed_after(const char *step)
+{
+    const char *path = "stored-empty.rumor";
+    size_t held = live;
+    if (!put(path, "") || !load(path) || !check_file(&file))
+        return 0;
+    if (held == 0 || live != 0)
+        fprintf(stderr, "%s: %lu import allocations, then %lu\n", step,
+                (unsigned long)held, (unsigned long)live);
+    return held != 0 && live == 0;
+}
+
+/* Start each case with its own valid store. */
+static int seed(const char *db, const char *base)
+{
+    AddCounts counts = {0, 0};
+    return put(db, "") && load(base) && check_file(&file)
+        && store_add(db, &file, &counts) == ACCEPTED && counts.added == 2;
+}
+
+/* A module with no rows is valid. A row with no name is not. */
+static int empty_module(void)
+{
+    const char *db = "vacant.db";
+    AddCounts counts = {0, 0};
+    if (!put(db, "") || !put("vacant.rumor", "")
+        || !load("vacant.rumor") || !check_file(&file)
+        || store_add(db, &file, &counts) != ACCEPTED || counts.added || counts.known
+        || !put("usevacant.rumor", "import vacant\n") || !load("usevacant.rumor"))
+        return 0;
+    file.store = db;
+    return check_file(&file) && file.typed == 0 && file.laws == 0;
+}
+
+/* A blob sorts after every text cursor. Check the first row directly before
+   asking the loader to walk the module, so a regression cannot loop. */
+static int bad_first_name(const char *db)
+{
+    Text module = {"base", 4}, first = {"", 0};
+    StoredName row = {0};
+    int ok = store_read(db) == NULL && store_name(module, first, &row) == &store_invalid;
+    import_free((char *)row.name.data);
+    store_done();
+    return ok;
+}
+
+/* The names and hashes of stored items must last until the next check. An
+   empty check after them must leave nothing allocated. The same is true for
+   the diagnostic of a stored item that is refused. */
+static int stored(void)
+{
+    const char *base = "base.rumor", *user = "user.rumor", *db = "stored.db";
+    static const char blob_name[] = "UPDATE names SET name=CAST(name AS BLOB)";
+    static const char *const damage[] = {
+        "UPDATE definitions SET text='def _ : Bool := false'",
+        "UPDATE names SET name=name||' x'",
+        "UPDATE names SET name='' WHERE name='sure'",
+        "UPDATE names SET hash=CAST(hash AS BLOB)",
+        "UPDATE definitions SET type_hash=CAST(type_hash AS BLOB)",
+        "UPDATE definitions SET text=CAST(text AS BLOB)",
+        blob_name
+    };
+    Text name = {"answer", 6};
+    char hash[HASH_LEN + 1];
+    const Identity *id;
+    size_t i;
+    int ok = 1;
+    if (!empty_module())
+        return 0;
+    if (!put(base, "def answer : Bool := true\nlaw sure : Path Bool answer true := refl\n")
+        || !put(user, "import base\nlaw last : Path Bool answer true := refl\n")
+        || !seed(db, base))
+        return 0;
+    id = identity_of(file.known, name);
+    if (id == NULL)
+        return 0;
+    memcpy(hash, id->hash, sizeof hash);
+    for (i = 0; i < 2; i++) {
+        if (!load(user))
+            return 0;
+        file.store = db;
+        if (!check_file(&file) || file.typed != 1 || file.laws != 1)
+            return 0;
+        id = identity_of(file.known, name);
+        if (id == NULL || !same_text(id->name, name) || strcmp(id->hash, hash) != 0)
+            return 0;
+    }
+    if (!freed_after("stored items"))
+        return 0;
+    for (i = 0; i < sizeof damage / sizeof damage[0]; i++) {
+        if (!seed(db, base) || !load(user))
+            return 0;
+        file.store = db;
+        if (!check_file(&file) || file.typed != 1 || file.laws != 1) {
+            fprintf(stderr, "bad store before %s\n", damage[i]);
+            return 0;
+        }
+        if (!change_store(db, damage[i]) || !load(user))
+            return 0;
+        if (damage[i] == blob_name && !bad_first_name(db)) {
+            fprintf(stderr, "expected STORE_INVALID on the first blob name\n");
+            return 0;
+        }
+        file.store = db;
+        if (check_file(&file) || file.error.fault == NULL || file.error.path != NULL
+            || strcmp(file.error.fault->code, "STORE_INVALID") != 0
+            || file.error.at.line != 1 || file.error.at.col != 8) {
+            fprintf(stderr, "expected STORE_INVALID for %s\n", damage[i]);
+            ok = 0;
+        }
+        if (!freed_after(damage[i]))
+            return 0;
+    }
+    return ok;
+}
+
+/* A recovery attempt on one store must not change the diagnostic for a
+   later read of another store that has a hot journal. */
+static int hot_reader(void)
+{
+    const char *path = "reader.rumor";
+    if (!put(path, "import base\n") || !load(path))
+        return 0;
+    file.store = "hot.db";
+    if (check_file(&file) || file.error.fault != &store_hot)
+        return 0;
+    store_roll_back("from.db");
+    return !check_file(&file) && file.error.fault == &store_hot;
+}
+
+/* A check that uses its total of fuel leaves a full total to the next one. */
+static int again(void)
+{
+    return load("total/over.rumor") && !check_file(&file) && file.error.fault != NULL
+        && strcmp(file.error.fault->code, "CHECK_FUEL") == 0
+        && load("total/alone.rumor") && check_file(&file) && file.laws == 24;
+}
+
 int main(int argc, char **argv)
 {
     int ok;
@@ -171,6 +348,14 @@ int main(int argc, char **argv)
         ok = relative();
     else if (strcmp(argv[2], "lifetime") == 0)
         ok = lifetime();
+    else if (strcmp(argv[2], "store-reuse") == 0)
+        ok = store_reuse();
+    else if (strcmp(argv[2], "stored") == 0)
+        ok = stored();
+    else if (strcmp(argv[2], "hot-reader") == 0)
+        ok = hot_reader();
+    else if (strcmp(argv[2], "again") == 0)
+        ok = again();
     else
         return 2;
     if (!ok)

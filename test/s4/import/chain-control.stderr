@@ -1,2 +1,1 @@
-langc: NAME_UNKNOWN: a
-b.rumor:1:17: unknown name (use a local name or an earlier declaration)
+langc: NAME_UNKNOWN: a\u000ab.rumor:1:17: unknown name (use a local name or an earlier declaration)

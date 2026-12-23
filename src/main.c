@@ -1,9 +1,10 @@
-/* The langc commands: --version, check --json, fmt and hash. */
+/* The langc commands: --version, check --json, fmt, hash and add. */
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include "identity.h"
 #include "load.h"
+#include "store.h"
 
 #define VERSION "rumor-lang 0.1.0 (S3 checker)"
 
@@ -14,10 +15,26 @@ static char source[SOURCE_BYTES];
 static char printed[MAX_BYTES];
 static Slot arena[MAX_SLOTS];
 
+/* A control byte as \u00XX and a backslash as two. Each other byte stays.
+   JSON permits DEL in a string, so the caller selects the control bytes. */
+static void put_escaped(FILE *out, unsigned char byte, int control)
+{
+    if (control)
+        fprintf(out, "\\u%04x", (unsigned)byte);
+    else if (byte == '\\')
+        fputs("\\\\", out);
+    else
+        putc(byte, out);
+}
+
+/* The path is a text from the user. The other texts are constants. */
 static void complain(const Diagnostic *d)
 {
-    const char *path = d->path != NULL ? d->path : "";
-    fprintf(stderr, "langc: %s: %s%s%u:%u: %s (%s)\n", d->fault->code, path, d->path != NULL ? ":" : "", d->at.line, d->at.col, d->fault->message, d->fault->hint);
+    const char *path;
+    fprintf(stderr, "langc: %s: ", d->fault->code);
+    for (path = d->path; path != NULL && *path != '\0'; path++)
+        put_escaped(stderr, (unsigned char)*path, (unsigned char)*path < ' ' || *path == 127);
+    fprintf(stderr, "%s%u:%u: %s (%s)\n", d->path != NULL ? ":" : "", d->at.line, d->at.col, d->fault->message, d->fault->hint);
 }
 
 /* Flushes stdout. A failed write changes the status to an IO fault. */
@@ -36,22 +53,23 @@ static Status load(File *file, const char *path)
     return load_file(file, source, path);
 }
 
-static Status load_checked(File *file, const char *path)
+/* A store that cannot be read is not a refusal of the file. */
+static Status load_checked(File *file, const char *store, const char *path)
 {
     Status status = load(file, path);
-    return status == ACCEPTED && !check_file(file) ? REFUSED : status;
+    file->store = store;
+    if (status != ACCEPTED || check_file(file))
+        return status;
+    return file->error.fault == &store_io || file->error.fault == &store_hot ? IO_FAULT : REFUSED;
 }
 
 static void json_string(const char *text)
 {
     putchar('"');
     for (; *text != '\0'; text++) {
-        if (*text == '"' || *text == '\\')
+        if (*text == '"')
             putchar('\\');
-        if ((unsigned char)*text < ' ')
-            printf("\\u%04x", (unsigned)*text);
-        else
-            putchar(*text);
+        put_escaped(stdout, (unsigned char)*text, (unsigned char)*text < ' ');
     }
     putchar('"');
 }
@@ -70,10 +88,10 @@ static void json_diagnostic(const Diagnostic *d)
     printf("}");
 }
 
-static int check_json(const char *path)
+static int check_json(const char *store, const char *path)
 {
     static File file;
-    int status = load_checked(&file, path);
+    int status = load_checked(&file, store, path);
     printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":%u,\"laws_discharged\":%u,\"tests_passed\":0,\"circuit_rows\":0},\"diagnostics\":[",
         status == ACCEPTED ? "true" : "false", file.parsed, file.typed, file.laws);
     if (status != ACCEPTED) {
@@ -122,11 +140,11 @@ static int fmt(const char *path, int compare)
 }
 
 /* Prints HASH TYPEHASH NAME for each def and law of the file. */
-static int hash(const char *path)
+static int hash(const char *store, const char *path)
 {
     static File file;
     const Item *item;
-    int status = load_checked(&file, path);
+    int status = load_checked(&file, store, path);
     if (status != ACCEPTED) {
         complain(&file.error);
         return status;
@@ -139,14 +157,38 @@ static int hash(const char *path)
     return finish(ACCEPTED);
 }
 
+static int add(const char *store, const char *path)
+{
+    static File file;
+    AddCounts counts = {0, 0};
+    int status;
+    store_roll_back(store);
+    status = load_checked(&file, store, path);
+    if (status == ACCEPTED)
+        status = store_add(store, &file, &counts);
+    /* Only this command has already tried recovery. A reader can still
+       advise running add, even after an earlier add in this process. */
+    if (status == IO_FAULT && file.error.fault == &store_hot)
+        file.error.fault = &store_io;
+    printf("{\"schema\":\"rumor-add-v1\",\"ok\":%s,\"counts\":{\"added\":%u,\"known\":%u},\"diagnostics\":[",
+        status == ACCEPTED ? "true" : "false", counts.added, counts.known);
+    if (status != ACCEPTED) {
+        json_diagnostic(&file.error);
+        complain(&file.error);
+    }
+    printf("]}\n");
+    return finish(status);
+}
+
 static int usage(void)
 {
-    fputs("usage: langc --version | langc check --json FILE | langc fmt [--check] FILE | langc hash FILE\n", stderr);
+    fputs("usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE\n", stderr);
     return IO_FAULT;
 }
 
 int main(int argc, char **argv)
 {
+    const char *store = "rumor.db";
 #ifdef SIGPIPE
     /* Let finish report a failed write when the reader goes away. */
     signal(SIGPIPE, SIG_IGN);
@@ -155,13 +197,22 @@ int main(int argc, char **argv)
         puts(VERSION);
         return finish(ACCEPTED);
     }
+    if (argc >= 5 && strcmp(argv[1], "--db") == 0) {
+        store = argv[2];
+        argv += 2;
+        argc -= 2;
+        if (strcmp(argv[1], "check") != 0 && strcmp(argv[1], "hash") != 0 && strcmp(argv[1], "add") != 0)
+            return usage();
+    }
     if (argc == 4 && strcmp(argv[1], "check") == 0 && strcmp(argv[2], "--json") == 0)
-        return check_json(argv[3]);
+        return check_json(store, argv[3]);
     if (argc == 4 && strcmp(argv[1], "fmt") == 0 && strcmp(argv[2], "--check") == 0)
         return fmt(argv[3], 1);
     if (argc == 3 && strcmp(argv[1], "fmt") == 0 && strcmp(argv[2], "--check") != 0)
         return fmt(argv[2], 0);
     if (argc == 3 && strcmp(argv[1], "hash") == 0)
-        return hash(argv[2]);
+        return hash(store, argv[2]);
+    if (argc == 3 && strcmp(argv[1], "add") == 0)
+        return add(store, argv[2]);
     return usage();
 }

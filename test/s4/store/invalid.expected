@@ -1,0 +1,1 @@
+{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"STORE_INVALID","def":"","line":0,"col":0,"message":"the file is not a Rumor store or it is damaged","hint":"give the path of an intact rumor.db"}]}

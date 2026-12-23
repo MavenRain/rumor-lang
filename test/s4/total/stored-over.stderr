@@ -1,0 +1,1 @@
+langc: CHECK_FUEL: 1:8: fuel for the whole check used (check fewer or smaller declarations; imported files count too)

@@ -6,7 +6,7 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3 and S4 units A and B)
+## Interface (S3 and S4 units A to C)
 
 - `build/langc --version` prints `rumor-lang 0.1.0 (S3 checker)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
@@ -28,9 +28,13 @@ Rumor targets gossip networks that send coded packets. See the
   accepted file. `check` and `hash` load imports of files. A diagnostic in
   an imported file has a `file` field. [STORE.md](docs/STORE.md) gives the
   rules.
-- S4 is not complete. Units A (hashes) and B (imports of files) are done.
-  The database, typing reuse, contracts, `update`, `rename`, the queries
-  and `export` are open. An import of a module or a hash gives `NOT_YET`.
+- `build/langc [--db DB] add FILE` checks FILE and adds its items to the
+  store. It writes one `rumor-add-v1` line. The default DB is `rumor.db`
+  in the working folder. `check` and `hash` also take `--db DB`, for
+  imports from the store.
+- S4 is not complete. Units A (hashes), B (file imports) and C (store,
+  `add`, store imports) are ready. Units D to H are open. They include
+  typing reuse, contracts, `update`, `rename`, the queries and `export`.
   There is no coder or network yet.
 
 ## Gate

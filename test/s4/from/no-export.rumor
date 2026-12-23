@@ -1,0 +1,2 @@
+import "lib/through.rumor"
+def one : two := 1

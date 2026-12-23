@@ -1,0 +1,1 @@
+{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"STORE_NAME","def":"","line":0,"col":0,"message":"two files give one module name","hint":"rename one of the files","file":"base.rumor"}]}

@@ -1,0 +1,2 @@
+import "../import/lib/base.rumor" (two)
+import "base.rumor" (extra)

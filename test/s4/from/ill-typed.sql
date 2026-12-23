@@ -1,0 +1,1 @@
+INSERT INTO definitions(hash,type_hash,text) VALUES('335e5dea2269769e4b7814cee28098c505070fa3425a2e5ad3b0098546dbc6a5','4080d5640d93a0cafa744cec497214b907f0438d5794f44c51ef03ab55e0c9f3','def _ : Bool := Bool'||char(10))

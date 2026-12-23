@@ -1,0 +1,1 @@
+def other : Type := Fin 2

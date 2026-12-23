@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":17,"typed":13,"laws_discharged":9,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"CHECK_FUEL","def":"root10","line":15,"col":1,"message":"fuel for the whole check used","hint":"check fewer or smaller declarations; imported files count too"}]}

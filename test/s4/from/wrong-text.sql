@@ -1,0 +1,1 @@
+UPDATE definitions SET text=replace(text,'Fin 2','Fin 3')

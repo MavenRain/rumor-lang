@@ -6,7 +6,7 @@ const Identity *identity_of(const Identities *known, Text name)
 {
     const Identity *row = known->names[name_bucket(name)];
     while (row != NULL && !same_text(row->name, name))
-        row = row->older;
+        row = row->newer;
     return row;
 }
 
@@ -19,12 +19,14 @@ static void hash_text(char hash[HASH_LEN + 1], const char *prefix, void (*print)
     sha3_finish(&digest, hash);
 }
 
-/* The newest item of a bucket is first. */
+/* The newest item of a bucket is last, as in the scope of the kernel. */
 static const Identity *publish(Identities *known, Identity *row)
 {
-    const Identity **newest = &known->names[name_bucket(row->name)];
-    row->older = *newest;
-    *newest = row;
+    size_t bucket = name_bucket(row->name);
+    Identity *newest = known->newest[bucket];
+    row->newer = NULL;
+    *(newest != NULL ? &newest->newer : &known->names[bucket]) = row;
+    known->newest[bucket] = row;
     return row;
 }
 
@@ -38,11 +40,16 @@ const Identity *adopt(Identities *known, const Identity *item)
     return publish(known, row);
 }
 
+void hash_item(Identity *row, const Identities *known, const Item *item)
+{
+    hash_text(row->hash, "rumor-v1\n", print_resolved_item, known, item);
+    hash_text(row->type_hash, "rumor-type-v1\n", print_resolved_type, known, item);
+}
+
 const Identity *identify(Identities *known, const Item *item)
 {
     Identity *row = &known->rows[known->used++];
-    hash_text(row->hash, "rumor-v1\n", print_resolved_item, known, item);
-    hash_text(row->type_hash, "rumor-type-v1\n", print_resolved_type, known, item);
+    hash_item(row, known, item);
     row->name = item->name;
     return publish(known, row);
 }

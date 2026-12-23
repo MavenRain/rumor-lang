@@ -7,7 +7,6 @@
 #include "kernel.h"
 #include "load.h"
 
-static const Fault later_store = {"NOT_YET", "an import from the store has no checker", "import a file; the store arrives later in S4; see docs/PLAN.md"};
 static const Fault no_file = {"IMPORT_MISSING", "cannot read the imported file", "give a path relative to the importing file"};
 static const Fault no_member = {"IMPORT_MISSING", "the file does not declare this name", "select a def or a law of that file"};
 static const Fault cycle = {"IMPORT_CYCLE", "the file imports itself", "move the shared items to a file without this import"};
@@ -110,6 +109,7 @@ static Unit *unit_of(Kernel *k, Token source)
     Unit *unit;
     if (source.text.data[1] == '/')
         fault(k, source.at, &no_file);
+    charge(k, IMPORT_FUEL);
     path = path_of(k, source.text);
     input = open_input(path, IMPORT_SOURCE);
     if (input.stream == NULL) {
@@ -131,10 +131,10 @@ static Unit *unit_of(Kernel *k, Token source)
 }
 
 /* Two equal hashes are one definition, so a repeated import is harmless. */
-static void bring(Kernel *k, Position at, const Global *member)
+void bring(Kernel *k, Position at, const Global *member)
 {
     Global **slot, *g;
-    k->fuel = ITEM_FUEL;
+    refuel(k);
     slot = global_slot(k, k->unit, member->name);
     if (*slot != NULL) {
         if (strcmp((*slot)->identity->hash, member->identity->hash) != 0)
@@ -154,7 +154,7 @@ static void bring(Kernel *k, Position at, const Global *member)
 static const Global *member(Kernel *k, Unit *unit, Text name)
 {
     const Global *g;
-    k->fuel = ITEM_FUEL;
+    refuel(k);
     g = *global_slot(k, unit, name);
     return g != NULL && g->home == unit ? g : NULL;
 }
@@ -165,8 +165,10 @@ void import_item(Kernel *k, const Item *item)
     const Selection *name = item->as.import.names;
     const Item *each;
     Unit *unit;
-    if (source.kind != STRING)
-        fault(k, item->start.at, &later_store);
+    if (source.kind != STRING) {
+        import_stored(k, item);
+        return;
+    }
     unit = unit_of(k, source);
     k->start = item->start.at;
     k->item.len = 0;

@@ -1,0 +1,5 @@
+import "lib/forms.rumor" (Two)
+import forms
+import #36236ab8c828a28dc7dc7f98377270759629c86edf69f43cf3113a48887eb725 as Two
+def copy : Two := both
+law same : Path Two (grow (only false)) copy := refl

@@ -1,0 +1,1 @@
+{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"NAME_UNKNOWN","def":"one","line":2,"col":11,"message":"unknown name","hint":"use a local name or an earlier declaration"}]}

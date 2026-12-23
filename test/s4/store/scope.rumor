@@ -1,0 +1,3 @@
+def earlier : Bool := true
+def true : Bool := true
+def later : Bool := true

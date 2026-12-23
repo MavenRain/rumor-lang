@@ -1,1 +1,1 @@
-langc: NOT_YET: 2:1: an import from the store has no checker (import a file; the store arrives later in S4; see docs/PLAN.md)
+langc: IMPORT_MISSING: 2:8: there is no store (add the file of the definition, or give the store with --db)

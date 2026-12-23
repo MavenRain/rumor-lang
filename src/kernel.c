@@ -3,10 +3,12 @@
    item is checked and evaluated. */
 #include "finite.h"
 #include <string.h>
+#include "store.h"
 
 const Fault unknown_name = {"NAME_UNKNOWN", "unknown name", "use a local name or an earlier declaration"};
 static const Fault duplicate_name = {"NAME_DUPLICATE", "duplicate declaration", "choose a new top level name"};
 static const Fault kernel_limit = {"CHECK_FUEL", "kernel limit reached", "simplify the item or split the work"};
+static const Fault total_limit = {"CHECK_FUEL", "fuel for the whole check used", "check fewer or smaller declarations; imported files count too"};
 static const Fault level_range = {"LEVEL_RANGE", "universe level exceeds 65535", "use a level from 0 to 65535"};
 static const Fault interval_end = {"INTERVAL_END", "invalid interval end", "use 0 or 1"};
 const Fault type_mismatch = {"TYPE_MISMATCH", "type mismatch", "check the annotation and the argument types"};
@@ -17,7 +19,7 @@ static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected
 static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
 static const Fault later_string = {"NOT_YET", "a string has no type", "the base types arrive in S5; see docs/PLAN.md"};
 static const Fault later_contract = {"NOT_YET", "a contract has no checker", "contracts arrive in S4; see docs/PLAN.md"};
-static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "references to other files arrive in S4; see docs/PLAN.md"};
+static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "import the item and use its name"};
 
 void fault(Kernel *k, Position at, const Fault *why)
 {
@@ -32,11 +34,26 @@ void exhausted(Kernel *k)
     fault(k, k->start, &kernel_limit);
 }
 
+/* Only this function gives fuel. What the last item left goes back first,
+   so fuel and rest are together the part of the total that is not spent. */
+void refuel(Kernel *k)
+{
+    k->rest += k->fuel;
+    k->empty = k->rest < ITEM_FUEL ? &total_limit : &kernel_limit;
+    k->fuel = k->rest < ITEM_FUEL ? k->rest : ITEM_FUEL;
+    k->rest -= k->fuel;
+}
+
+void charge(Kernel *k, unsigned units)
+{
+    if (units > k->fuel)
+        fault(k, k->start, k->empty);
+    k->fuel -= units;
+}
+
 void spend(Kernel *k)
 {
-    if (k->fuel == 0)
-        exhausted(k);
-    k->fuel--;
+    charge(k, 1);
 }
 
 void enter(Kernel *k)
@@ -95,9 +112,7 @@ Global **global_slot(Kernel *k, Unit *unit, Text name)
 {
     Global **slot;
     /* Charge one unit per byte before choosing the bucket. */
-    if (name.len > k->fuel)
-        exhausted(k);
-    k->fuel -= (unsigned)name.len;
+    charge(k, (unsigned)name.len);
     slot = &unit->names[name_bucket(name)];
     while (*slot != NULL && !same_text((*slot)->name, name)) {
         spend(k);
@@ -109,8 +124,12 @@ Global **global_slot(Kernel *k, Unit *unit, Text name)
 /* The code is NULL for a name that is neither local nor declared. */
 static Judgement resolve(Kernel *k, Scope *s, Token name)
 {
-    Global *g;
+    const Global *g;
     Judgement j = {NULL, NULL};
+    if (name.kind == HASH && (g = stored_global(k, name.text)) != NULL) {
+        spend(k);
+        return known(k, g->value, g->type);
+    }
     if (name.kind != NAME)
         fault(k, name.at, &later_reference);
     for (; s != NULL; s = s->outer) {
@@ -441,17 +460,29 @@ Code *check(Kernel *k, Scope *s, Term *t, Value *expected)
     return j.code;
 }
 
+Global *checked_item(Kernel *k, const Item *item)
+{
+    Value *type = eval(k, formation(k, NULL, item->as.decl.type).code, NULL);
+    Code *body;
+    Global *g;
+    if (item->start.kind == LAW && type->op != K_PATH)
+        fault(k, item->as.decl.type->at, &law_type);
+    body = check(k, NULL, item->as.decl.body, type);
+    g = &cell(k)->global;
+    g->type = type;
+    g->value = eval(k, body, NULL);
+    return g;
+}
+
 /* An import, a def or a law. The name of a def or a law is not in scope in its own type and body. */
 static void declaration(Kernel *k, Item *item)
 {
     Kind kind = item->start.kind;
     Text none = {"", 0};
     Global **slot, *g;
-    Value *type;
-    Code *body;
     k->start = item->start.at;
     k->item = none;
-    k->fuel = ITEM_FUEL;
+    refuel(k);
     if (kind == IMPORT) {
         import_item(k, item);
         return;
@@ -462,14 +493,8 @@ static void declaration(Kernel *k, Item *item)
     slot = global_slot(k, k->unit, item->name);
     if (*slot != NULL)
         fault(k, k->start, &duplicate_name);
-    type = eval(k, formation(k, NULL, item->as.decl.type).code, NULL);
-    if (kind == LAW && type->op != K_PATH)
-        fault(k, item->as.decl.type->at, &law_type);
-    body = check(k, NULL, item->as.decl.body, type);
-    g = &cell(k)->global;
+    g = checked_item(k, item);
     g->name = item->name;
-    g->type = type;
-    g->value = eval(k, body, NULL);
     g->identity = identify(k->unit->known, item);
     g->home = k->unit;
     *slot = g;
@@ -490,27 +515,40 @@ void check_items(Kernel *k, Unit *unit)
     k->unit = outer;
 }
 
-/* The path of a fault in an import is relative to the folder of the root. */
+const char *reported_path(const Unit *root, const Unit *unit)
+{
+    return unit == root ? NULL : unit->path + folder_length(root->path);
+}
+
 static void report_import(const Unit *root, const Unit *unit)
 {
     if (unit == root)
         return;
     root->file->error = unit->file->error;
-    root->file->error.path = unit->path + folder_length(root->path);
+    root->file->error.path = reported_path(root, unit);
+}
+
+static Kernel kernel;
+
+/* A fault leaves the root open. Its units stay for the diagnostic. */
+const Unit *checked_units(void)
+{
+    return kernel.root.open ? NULL : kernel.units;
 }
 
 int check_file(File *file)
 {
-    static Kernel kernel;
     static Identities known;
     Kernel *k = &kernel;
     release_imports(k);
+    release_stored();
     memset(k, 0, offsetof(Kernel, cells));
     memset(&known, 0, offsetof(Identities, rows));
     file->typed = 0;
     file->laws = 0;
     file->known = &known;
     file->error = (Diagnostic){0};
+    k->rest = TOTAL_FUEL;
     k->units = &k->root;
     k->root.file = file;
     k->root.path = file->path != NULL ? file->path : "";
@@ -520,10 +558,13 @@ int check_file(File *file)
     k->one.op = K_ONE;
     if (setjmp(k->stop) != 0) {
         release_finite(k);
+        store_done();
+        report_stored(k);
         report_import(&k->root, k->unit);
         return 0;
     }
     check_items(k, &k->root);
     release_finite(k);
+    store_done();
     return 1;
 }

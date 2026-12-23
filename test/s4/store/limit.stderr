@@ -1,0 +1,1 @@
+langc: IMPORT_LIMIT: 2:8: a check reads more than 4096 stored definitions or 32 MiB of them (import fewer modules)

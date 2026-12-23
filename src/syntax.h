@@ -177,14 +177,17 @@ typedef struct {
 
 typedef struct Bound Bound;
 typedef struct Identities Identities;
+typedef struct Identity Identity;
 
 /* The caller gives a zeroed arena of MAX_SLOTS slots. Imports are relative
-   to the folder of the path, and a NULL path means the current folder. A
+   to the folder of the path, and a NULL path means the current folder. The
+   store is the path of the database for imports from the store, and NULL
+   means that there is none. Only the store of the root file is read. A
    check gives the known items and any diagnostic. Both stay valid until
    the next call to check_file. */
 typedef struct {
     SourceId id;
-    const char *path;
+    const char *path, *store;
     const Identities *known;
     Text source;
     Slot *arena;
@@ -212,6 +215,8 @@ typedef struct {
     Sha3 *digest;
     const Identities *known;
     const Bound *bound;
+    /* Only earlier rows are in scope when printing a checked item. */
+    const Identity *before;
 } Output;
 
 extern const Fault limit_size, limit_print, limit_parts;

@@ -81,7 +81,7 @@ static void reference(Output *out, const Token *value)
         return;
     }
     item = identity_of(out->known, value->text);
-    if (item == NULL) {
+    if (item == NULL || (out->before != NULL && item >= out->before)) {
         token(out, value);
         return;
     }

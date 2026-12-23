@@ -1,0 +1,4 @@
+import forms
+law seen : Path Two (grow (only false)) both := refl
+law kept : Path Table seats (put true 1 (put false 2 blank)) := refl
+law late : Path Two (grow over) over := refl

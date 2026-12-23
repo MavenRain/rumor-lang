@@ -16,11 +16,13 @@ of cells and of cocells. The finite types `Fin n`, `Option A`, `List n A`,
 level -1. It refuses a part of the language from a later slice with
 `NOT_YET`. There is no coder or network yet.
 
-**S4 is not complete.** Units A and B are done. `langc hash FILE` prints
-the SHA3-256 content hash and type hash of each item, and `langc check`
-loads imports of files. The [store text](docs/STORE.md) gives the rules.
-The database, typing reuse, contracts, `update`, `rename`, the queries and
-`export` are open.
+**S4 is not complete.** Units A (hashes), B (file imports) and C (store,
+`add`, store imports) are ready. `langc hash FILE` prints the SHA3-256
+content hash and type hash of each item. `langc add FILE` adds the items
+to an SQLite store, and a file can import items from it. The
+[store text](docs/STORE.md) gives the rules. Units D to H are open. They
+include typing reuse, contracts, `update`, `rename`, the queries and
+`export`.
 
 ## When to use Rumor
 
@@ -40,7 +42,8 @@ The database, typing reuse, contracts, `update`, `rename`, the queries and
 ## Build and try
 
 Run these commands from the repository root with TinyCC on the search
-path.
+path. The build needs the SQLite library and its header `sqlite3.h`. The
+tests also need the command line tool `sqlite3`.
 
 ```text
 make check TCC=tcc
@@ -50,15 +53,21 @@ build/langc check --json test/s2/lattice.rumor
 build/langc check --json test/s3/set-table.rumor
 build/langc hash test/s4/sets.rumor
 build/langc check --json test/s4/import/all.rumor
-build/langc check --json test/s4/import/module.rumor
+build/langc --db build/try.db add test/s4/store/base.rumor
+build/langc --db build/try.db check --json test/s4/from/module.rumor
 ```
 
 The gate prints one `gate: ok` line for each of s0, s1, s2, s3 and s4. The
 version line is `rumor-lang 0.1.0 (S3 checker)`. The checker accepts the
 laws in `lattice.rumor` and the 9 laws about sets and maps in
 `set-table.rumor`. The command `hash` prints one line for each item. The
-checker accepts `all.rumor`, which imports a file. The last command gives
-`NOT_YET` and exit 1, because imports from the store are open.
+checker accepts `all.rumor`, which imports a file.
+
+The command `add` checks `base.rumor` and puts its 3 items in the store
+`build/try.db`. It makes the store if there is none. A second run adds
+nothing and counts the 3 items as `known`. The last command accepts
+`module.rumor`, which imports the module `base` from that store. Without
+`--db`, the store is `rumor.db` in the working folder.
 
 ## Design and limits
 

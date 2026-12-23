@@ -1,0 +1,5 @@
+langc: IO: a\u000ab\u000dc\u0009d\u007fe\\f"g\u001fh.rumor:2:3: message (hint)
+langc: NAME_UNKNOWN: a\u000ab\u000dc\u0009d\\e.rumor:1:17: unknown name (use a local name or an earlier declaration)
+langc: IMPORT_MISSING: f\u000ag\u000dh\u0009i\\j.rumor:1:8: cannot read the imported file (give a path relative to the importing file)
+langc: IO: 0:0: cannot read the file (give the path of a readable file)
+langc: IO: 0:0: cannot read or write the store (check the path, the permissions and other writers)

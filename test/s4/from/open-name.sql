@@ -1,0 +1,1 @@
+INSERT INTO definitions(hash,type_hash,text) VALUES(substr('e7acaad0584dfc24aa906d43b968f3bf79c5a654e6b2d8699a954caf90fc110c 5c439b23834e407be655b84e5b0b01128df2f80e84d40fba020c2f0505a6efef ',1,64),substr('e7acaad0584dfc24aa906d43b968f3bf79c5a654e6b2d8699a954caf90fc110c 5c439b23834e407be655b84e5b0b01128df2f80e84d40fba020c2f0505a6efef ',66,64),'def _ : Type := two'||char(10))

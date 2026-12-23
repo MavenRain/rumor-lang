@@ -1,0 +1,8 @@
+-- Items with the finite sets and maps of Rumor.
+def Two : Type := Set 2 Bool
+def Table : Type := Map 2 Bool (Fin 3)
+def both : Two := union (only false) (only true)
+def full : Set 1 Bool := over
+def seats : Table := put true 1 (put false 2 blank)
+def grow : Two -> Two := fun (s : Two) => union s (only true)
+law above : Path (Set 1 Bool) (union (only false) (only true)) over := refl

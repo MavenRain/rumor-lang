@@ -1,0 +1,1 @@
+DELETE FROM definitions WHERE text LIKE 'def _ : Type %'

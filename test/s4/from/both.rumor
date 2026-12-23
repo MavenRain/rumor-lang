@@ -1,0 +1,4 @@
+import "../import/lib/base.rumor"
+import base
+import base
+def one : two := 1

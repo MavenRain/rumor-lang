@@ -112,21 +112,31 @@ typedef union {
     Tube tube;
 } Cell;
 
-/* Fuel is for one item. Cells and files are for one check. */
+/* The fuel that all items of one check can use. A test sets a small total. */
+#ifndef TOTAL_FUEL
+#define TOTAL_FUEL 640000000u
+#endif
+
+/* Item fuel is for one item. Cells and files are for one check. An import
+   uses fuel for the system calls that open its file. */
 enum {
+    IMPORT_FUEL = 8192,
     ITEM_FUEL = 65536,
     CHECK_DEPTH = 384,
     FILE_CELLS = 524288
 };
 
-/* The cells are last: check_file clears only the part before them. */
+/* The cells are last: check_file clears only the part before them. The rest
+   is the part of the total that no item has. Empty is the fault for an item
+   without fuel. */
 typedef struct {
     Unit root;
     Unit *unit, *units;
     unsigned unit_count;
     Position start;
     Text item;
-    unsigned fuel, depth, used, fresh;
+    unsigned fuel, rest, depth, used, fresh;
+    const Fault *empty;
     FiniteBlock *blocks;
     size_t finite_bytes;
     Value interval, zero, one;
@@ -141,9 +151,18 @@ typedef struct {
 
 extern const Fault unknown_name, type_mismatch;
 
+/* A successful check_file leaves the root last. The next call invalidates
+   the list. After a failed check the result is NULL. */
+const Unit *checked_units(void);
+
+/* The path of an imported file from the folder of the root. NULL for the root. */
+const char *reported_path(const Unit *root, const Unit *unit);
+
 /* fault and exhausted do not return. */
 void fault(Kernel *k, Position at, const Fault *why);
 void exhausted(Kernel *k);
+void refuel(Kernel *k);
+void charge(Kernel *k, unsigned units);
 void spend(Kernel *k);
 void enter(Kernel *k);
 void leave(Kernel *k);
@@ -169,7 +188,19 @@ int equal(Kernel *k, Value *a, Value *b);
 Global **global_slot(Kernel *k, Unit *unit, Text name);
 void check_items(Kernel *k, Unit *unit);
 void import_item(Kernel *k, const Item *item);
+void bring(Kernel *k, Position at, const Global *member);
 void release_imports(Kernel *k);
+
+/* The type and body of a def or law. The result has no name yet. */
+Global *checked_item(Kernel *k, const Item *item);
+
+/* Imports from the store. A hash in a term has a value only in a stored
+   item. report_stored moves a fault in one to its import. release_stored
+   frees the texts and names of the previous check. */
+void release_stored(void);
+void import_stored(Kernel *k, const Item *item);
+const Global *stored_global(Kernel *k, Text token);
+void report_stored(Kernel *k);
 size_t folder_length(const char *path);
 
 Judgement infer(Kernel *k, Scope *s, Term *t);
