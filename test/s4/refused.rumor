@@ -1,0 +1,2 @@
+def ok : Type := Fin 2
+def bad : ok := missing

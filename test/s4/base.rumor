@@ -1,0 +1,16 @@
+def two : Type := Fin 2
+def id : (A : Type) -> A -> A := fun (A : Type) => fun (x : A) => x
+def hide : (two : Type) -> two -> two := fun (two : Type) => fun (x : two) => x
+def dom : two -> two := fun (two : two) => two
+def rebind : two -> two := fun (x : two) => let two : two := x in two
+def redo : two -> two := fun (x : two) => let x : two := x in x
+def use : two -> two := id two
+def truth : Bool -> Bool := fun (true : Bool) => true
+def yes : Bool := true
+def box : I -> I := fun (i : I) => hcomp I i {i = 0 => fun (t : I) => 0}
+def still : Path two 1 1 := line (i : I) => 1
+def react : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+def done : react := push react 0 empty
+def see : Presentation := present (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law look : Path (Fin 2) (observe (unfold see 0) {see 0}) 0 := refl
+law same : Path two (use 1) 1 := refl

@@ -1,0 +1,1 @@
+langc: IMPORT_CYCLE: lib/loop.rumor:1:8: the file imports itself (move the shared items to a file without this import)

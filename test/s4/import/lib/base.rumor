@@ -1,0 +1,3 @@
+def two : Type := Fin 2
+def flip : two -> two := fun (x : two) => x
+law keep : Path two (flip 1) 1 := refl

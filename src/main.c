@@ -1,32 +1,23 @@
-/* The langc commands: --version, check --json and fmt. */
+/* The langc commands: --version, check --json, fmt and hash. */
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
-#include "syntax.h"
+#include "identity.h"
+#include "load.h"
 
 #define VERSION "rumor-lang 0.1.0 (S3 checker)"
 
-enum { ACCEPTED = 0, REFUSED = 1, IO_FAULT = 2 };
-
-static const Fault cannot_read = {"IO", "cannot read the file", "give the path of a readable file"};
 static const Fault cannot_write = {"IO", "cannot write the output", "check the disk and the reader of stdout"};
 static const Fault not_canonical = {"FMT_DIFF", "the file is not in canonical form", "run langc fmt FILE and save the output"};
 
-/* One byte more than the limit shows that a file is too large. */
-static char source[MAX_BYTES + 1];
+static char source[SOURCE_BYTES];
 static char printed[MAX_BYTES];
 static Slot arena[MAX_SLOTS];
 
 static void complain(const Diagnostic *d)
 {
-    fprintf(stderr, "langc: %s: %u:%u: %s (%s)\n", d->fault->code, d->at.line, d->at.col, d->fault->message, d->fault->hint);
-}
-
-static Diagnostic whole_file(const Fault *fault)
-{
-    Diagnostic d = {NULL, {"", 0}, {0, 0}};
-    d.fault = fault;
-    return d;
+    const char *path = d->path != NULL ? d->path : "";
+    fprintf(stderr, "langc: %s: %s%s%u:%u: %s (%s)\n", d->fault->code, path, d->path != NULL ? ":" : "", d->at.line, d->at.col, d->fault->message, d->fault->hint);
 }
 
 /* Flushes stdout. A failed write changes the status to an IO fault. */
@@ -39,29 +30,16 @@ static int finish(int status)
     return IO_FAULT;
 }
 
-/* Reads and parses a file. A refusal is in file->error. */
-static int load(File *file, const char *path)
+static Status load(File *file, const char *path)
 {
-    FILE *f = fopen(path, "rb");
-    size_t len;
-    int failed;
-    file->error = whole_file(&cannot_read);
-    if (f == NULL)
-        return IO_FAULT;
-    len = fread(source, 1, sizeof source, f);
-    failed = ferror(f);
-    failed = fclose(f) != 0 || failed;
-    if (failed)
-        return IO_FAULT;
-    if (len > MAX_BYTES) {
-        file->error = whole_file(&limit_size);
-        return REFUSED;
-    }
-    file->error = whole_file(NULL);
     file->arena = arena;
-    file->source.data = source;
-    file->source.len = len;
-    return parse_file(file) ? ACCEPTED : REFUSED;
+    return load_file(file, source, path);
+}
+
+static Status load_checked(File *file, const char *path)
+{
+    Status status = load(file, path);
+    return status == ACCEPTED && !check_file(file) ? REFUSED : status;
 }
 
 static void json_string(const char *text)
@@ -70,7 +48,10 @@ static void json_string(const char *text)
     for (; *text != '\0'; text++) {
         if (*text == '"' || *text == '\\')
             putchar('\\');
-        putchar(*text);
+        if ((unsigned char)*text < ' ')
+            printf("\\u%04x", (unsigned)*text);
+        else
+            putchar(*text);
     }
     putchar('"');
 }
@@ -82,15 +63,17 @@ static void json_diagnostic(const Diagnostic *d)
     json_string(d->fault->message);
     printf(",\"hint\":");
     json_string(d->fault->hint);
+    if (d->path != NULL) {
+        printf(",\"file\":");
+        json_string(d->path);
+    }
     printf("}");
 }
 
 static int check_json(const char *path)
 {
     static File file;
-    int status = load(&file, path);
-    if (status == ACCEPTED && !check_file(&file))
-        status = REFUSED;
+    int status = load_checked(&file, path);
     printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":%u,\"laws_discharged\":%u,\"tests_passed\":0,\"circuit_rows\":0},\"diagnostics\":[",
         status == ACCEPTED ? "true" : "false", file.parsed, file.typed, file.laws);
     if (status != ACCEPTED) {
@@ -138,9 +121,27 @@ static int fmt(const char *path, int compare)
     return finish(ACCEPTED);
 }
 
+/* Prints HASH TYPEHASH NAME for each def and law of the file. */
+static int hash(const char *path)
+{
+    static File file;
+    const Item *item;
+    int status = load_checked(&file, path);
+    if (status != ACCEPTED) {
+        complain(&file.error);
+        return status;
+    }
+    for (item = file.items; item != NULL; item = item->next) {
+        const Identity *row = item->start.kind != IMPORT ? identity_of(file.known, item->name) : NULL;
+        if (row != NULL)
+            printf("%s %s %.*s\n", row->hash, row->type_hash, (int)row->name.len, row->name.data);
+    }
+    return finish(ACCEPTED);
+}
+
 static int usage(void)
 {
-    fputs("usage: langc --version | langc check --json FILE | langc fmt [--check] FILE\n", stderr);
+    fputs("usage: langc --version | langc check --json FILE | langc fmt [--check] FILE | langc hash FILE\n", stderr);
     return IO_FAULT;
 }
 
@@ -160,5 +161,7 @@ int main(int argc, char **argv)
         return fmt(argv[3], 1);
     if (argc == 3 && strcmp(argv[1], "fmt") == 0 && strcmp(argv[2], "--check") != 0)
         return fmt(argv[2], 0);
+    if (argc == 3 && strcmp(argv[1], "hash") == 0)
+        return hash(argv[2]);
     return usage();
 }

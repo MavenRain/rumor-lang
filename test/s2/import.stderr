@@ -1,1 +1,1 @@
-langc: NOT_YET: 1:1: an import has no checker (imports arrive in S4; see docs/PLAN.md)
+langc: IMPORT_MISSING: 1:8: cannot read the imported file (give a path relative to the importing file)

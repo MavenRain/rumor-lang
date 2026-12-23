@@ -1,0 +1,2 @@
+import "lib/sets.rumor" (full)
+def wide : Set 3 Bool := full

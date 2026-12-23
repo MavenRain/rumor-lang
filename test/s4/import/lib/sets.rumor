@@ -1,0 +1,4 @@
+def Tags : Type := Set 2 Bool
+def full : Tags := union (only false) (only true)
+def add : Tags -> Tags := fun (s : Tags) => union s (only true)
+law above : Path Tags (add over) over := refl

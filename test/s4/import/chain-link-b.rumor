@@ -1,0 +1,2 @@
+import "b/link.rumor"
+law one : Path (Fin 2) u 1 := refl

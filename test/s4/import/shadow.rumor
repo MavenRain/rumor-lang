@@ -1,0 +1,3 @@
+import "lib/base.rumor" (flip)
+def two : Type := Fin 3
+law kept : Path (Fin 2) (flip 1) 1 := refl

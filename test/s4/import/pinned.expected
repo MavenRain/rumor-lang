@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":2,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"NOT_YET","def":"","line":2,"col":1,"message":"an import from the store has no checker","hint":"import a file; the store arrives later in S4; see docs/PLAN.md"}]}

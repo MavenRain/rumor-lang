@@ -1,11 +1,16 @@
 /* The canonical printer keeps its output within the parser depth limit. */
+#include <stdio.h>
 #include <string.h>
-#include "syntax.h"
+#include "identity.h"
 
 typedef enum { ANY, APPLIED, ATOMIC } Rank;
 
 static void put(Output *out, const char *data, size_t len)
 {
+    if (out->digest != NULL) {
+        sha3_feed(out->digest, data, len);
+        return;
+    }
     out->full = out->full || len > MAX_BYTES - out->len;
     if (!out->full) {
         memcpy(out->data + out->len, data, len);
@@ -39,6 +44,49 @@ static void token(Output *out, const Token *value)
         lower(out, value->text);
     else
         text(out, value->text);
+}
+
+/* The index of the next binder. */
+static unsigned next_index(const Output *out)
+{
+    return out->bound == NULL ? 0 : out->bound->index + 1;
+}
+
+/* A resolved text has an index in place of a bound name. */
+static void bound_name(Output *out, Text name, unsigned index)
+{
+    char indexed[16];
+    if (out->known == NULL) {
+        text(out, name);
+        return;
+    }
+    snprintf(indexed, sizeof indexed, "_v%u", index);
+    word(out, indexed);
+}
+
+/* A name in a resolved text is the innermost bound name, then an earlier
+   item, then a built-in name. */
+static void reference(Output *out, const Token *value)
+{
+    const Bound *bound = out->bound;
+    const Identity *item;
+    if (out->known == NULL || value->kind != NAME) {
+        token(out, value);
+        return;
+    }
+    while (bound != NULL && !same_text(bound->name, value->text))
+        bound = bound->outer;
+    if (bound != NULL) {
+        bound_name(out, value->text, bound->index);
+        return;
+    }
+    item = identity_of(out->known, value->text);
+    if (item == NULL) {
+        token(out, value);
+        return;
+    }
+    word(out, "#");
+    word(out, item->hash);
 }
 
 static int is_zero(Text number)
@@ -84,10 +132,19 @@ static void operand(Output *out, const Term *t)
     term(out, t, ATOMIC);
 }
 
+/* Prints the body of a binder with its name in scope. */
+static void scope(Output *out, Text name, const Term *t)
+{
+    Bound inner = {name, next_index(out), out->bound};
+    out->bound = &inner;
+    term(out, t, ANY);
+    out->bound = inner.outer;
+}
+
 static void binder(Output *out, const Term *t)
 {
     word(out, "(");
-    text(out, t->as.binder.name);
+    bound_name(out, t->as.binder.name, next_index(out));
     word(out, " : ");
     term(out, t->as.binder.domain, ANY);
     word(out, ")");
@@ -211,19 +268,19 @@ static void lambda(Output *out, const char *name, const Term *t)
     word(out, name);
     binder(out, t);
     word(out, " => ");
-    term(out, t->as.binder.body, ANY);
+    scope(out, t->as.binder.name, t->as.binder.body);
 }
 
 static void local(Output *out, const Term *t)
 {
     word(out, "let ");
-    text(out, t->as.local.name);
+    bound_name(out, t->as.local.name, next_index(out));
     word(out, " : ");
     term(out, t->as.local.type, ANY);
     word(out, " := ");
     term(out, t->as.local.value, ANY);
     word(out, " in ");
-    term(out, t->as.local.body, ANY);
+    scope(out, t->as.local.name, t->as.local.body);
 }
 
 static void use(Output *out, const Term *t)
@@ -250,7 +307,7 @@ static void box(Output *out, const Term *t)
     operand(out, t->as.box.base);
     word(out, " {");
     for (face = t->as.box.faces; face != NULL; face = face->next) {
-        token(out, &face->dimension);
+        reference(out, &face->dimension);
         word(out, " = ");
         token(out, &face->end);
         word(out, " => ");
@@ -265,7 +322,7 @@ static void body(Output *out, const Term *t)
 {
     switch (t->form) {
     case ATOM:
-        token(out, &t->as.atom);
+        reference(out, &t->as.atom);
         break;
     case UNIVERSE:
         word(out, is_zero(t->as.number) ? "Type" : "Type ");
@@ -285,7 +342,7 @@ static void body(Output *out, const Term *t)
     case PI:
         binder(out, t);
         word(out, " -> ");
-        term(out, t->as.binder.body, ANY);
+        scope(out, t->as.binder.name, t->as.binder.body);
         break;
     case FUNCTION:
         term(out, t->as.pair.left, APPLIED);
@@ -346,6 +403,7 @@ static void body(Output *out, const Term *t)
 static void import(Output *out, const Item *item)
 {
     const Selection *name;
+    text(out, item->start.text);
     word(out, " ");
     token(out, &item->as.import.source);
     if (item->as.import.source.kind == HASH) {
@@ -358,16 +416,31 @@ static void import(Output *out, const Item *item)
         if (name->next == NULL)
             word(out, ")");
     }
+    word(out, "\n");
 }
 
-static void declaration(Output *out, const Item *item)
+static void declaration(Output *out, const Item *item, Text name)
 {
+    text(out, item->start.text);
     word(out, " ");
-    text(out, item->name);
+    text(out, name);
     word(out, " : ");
     term(out, item->as.decl.type, ANY);
     word(out, " := ");
     term(out, item->as.decl.body, ANY);
+    word(out, "\n");
+}
+
+void print_resolved_item(Output *out, const Item *item)
+{
+    static const Text hidden = {"_", 1};
+    declaration(out, item, hidden);
+}
+
+void print_resolved_type(Output *out, const Item *item)
+{
+    term(out, item->as.decl.type, ANY);
+    word(out, "\n");
 }
 
 /* A comment belongs to an item when it is above it, inside it, or after
@@ -394,12 +467,10 @@ void print_file(Output *out, const File *file)
             word(out, "\n");
         while (comment != NULL && belongs(comment, item))
             comment = comment_line(out, comment);
-        text(out, item->start.text);
         if (item->start.kind == IMPORT)
             import(out, item);
         else
-            declaration(out, item);
-        word(out, "\n");
+            declaration(out, item, item->name);
     }
     if (comment != NULL && file->items != NULL)
         word(out, "\n");

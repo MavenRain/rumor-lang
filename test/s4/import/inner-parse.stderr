@@ -1,0 +1,1 @@
+langc: IMPORT_ORDER: lib/broken.rumor:2:1: an import comes after another item (move each import above the first def, law or contract)

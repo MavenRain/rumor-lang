@@ -1,0 +1,1 @@
+langc: TYPE_MISMATCH: lib/typed.rumor:3:48: type mismatch (check the annotation and the argument types)

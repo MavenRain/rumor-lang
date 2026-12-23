@@ -1,0 +1,2 @@
+import "lib/left.rumor"
+def one : two := a

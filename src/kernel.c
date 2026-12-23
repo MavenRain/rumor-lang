@@ -16,15 +16,14 @@ static const Fault law_type = {"LAW_TYPE", "expected a path for a law", "give a 
 static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected type", "use it where Fin n is expected; 0 and 1 are also the ends of I"};
 static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
 static const Fault later_string = {"NOT_YET", "a string has no type", "the base types arrive in S5; see docs/PLAN.md"};
-static const Fault later_import = {"NOT_YET", "an import has no checker", "imports arrive in S4; see docs/PLAN.md"};
 static const Fault later_contract = {"NOT_YET", "a contract has no checker", "contracts arrive in S4; see docs/PLAN.md"};
 static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "references to other files arrive in S4; see docs/PLAN.md"};
 
 void fault(Kernel *k, Position at, const Fault *why)
 {
-    k->file->error.fault = why;
-    k->file->error.def = k->item;
-    k->file->error.at = at;
+    k->unit->file->error.fault = why;
+    k->unit->file->error.def = k->item;
+    k->unit->file->error.at = at;
     longjmp(k->stop, 1);
 }
 
@@ -83,17 +82,23 @@ int same_text(Text a, Text b)
     return a.len == b.len && memcmp(a.data, b.data, a.len) == 0;
 }
 
-/* The slot of a declared name, or the empty slot for a new one. */
-static Global **global_slot(Kernel *k, Text name)
+size_t name_bucket(Text name)
 {
     size_t i;
     unsigned hash = 0;
-    Global **slot;
-    for (i = 0; i < name.len; i++) {
-        spend(k);
+    for (i = 0; i < name.len; i++)
         hash = hash * 33u + (unsigned char)name.data[i];
-    }
-    slot = &k->names[hash % BUCKETS];
+    return hash % NAME_BUCKETS;
+}
+
+Global **global_slot(Kernel *k, Unit *unit, Text name)
+{
+    Global **slot;
+    /* Charge one unit per byte before choosing the bucket. */
+    if (name.len > k->fuel)
+        exhausted(k);
+    k->fuel -= (unsigned)name.len;
+    slot = &unit->names[name_bucket(name)];
     while (*slot != NULL && !same_text((*slot)->name, name)) {
         spend(k);
         slot = &(*slot)->next;
@@ -116,7 +121,7 @@ static Judgement resolve(Kernel *k, Scope *s, Token name)
             return j;
         }
     }
-    g = *global_slot(k, name.text);
+    g = *global_slot(k, k->unit, name.text);
     return g != NULL ? known(k, g->value, g->type) : j;
 }
 
@@ -436,7 +441,7 @@ Code *check(Kernel *k, Scope *s, Term *t, Value *expected)
     return j.code;
 }
 
-/* A def or a law. The name is not in scope in its own type and body. */
+/* An import, a def or a law. The name of a def or a law is not in scope in its own type and body. */
 static void declaration(Kernel *k, Item *item)
 {
     Kind kind = item->start.kind;
@@ -447,12 +452,14 @@ static void declaration(Kernel *k, Item *item)
     k->start = item->start.at;
     k->item = none;
     k->fuel = ITEM_FUEL;
-    if (kind == IMPORT)
-        fault(k, k->start, &later_import);
+    if (kind == IMPORT) {
+        import_item(k, item);
+        return;
+    }
     k->item = item->name;
     if (kind != DEF && kind != LAW)
         fault(k, k->start, &later_contract);
-    slot = global_slot(k, item->name);
+    slot = global_slot(k, k->unit, item->name);
     if (*slot != NULL)
         fault(k, k->start, &duplicate_name);
     type = eval(k, formation(k, NULL, item->as.decl.type).code, NULL);
@@ -463,29 +470,60 @@ static void declaration(Kernel *k, Item *item)
     g->name = item->name;
     g->type = type;
     g->value = eval(k, body, NULL);
+    g->identity = identify(k->unit->known, item);
+    g->home = k->unit;
     *slot = g;
-    k->file->typed++;
-    k->file->laws += kind == LAW;
+    k->unit->file->typed++;
+    k->unit->file->laws += kind == LAW;
+}
+
+void check_items(Kernel *k, Unit *unit)
+{
+    Unit *outer = k->unit;
+    Item *item;
+    unit->index = k->unit_count++;
+    k->unit = unit;
+    unit->open = 1;
+    for (item = unit->file->items; item != NULL; item = item->next)
+        declaration(k, item);
+    unit->open = 0;
+    k->unit = outer;
+}
+
+/* The path of a fault in an import is relative to the folder of the root. */
+static void report_import(const Unit *root, const Unit *unit)
+{
+    if (unit == root)
+        return;
+    root->file->error = unit->file->error;
+    root->file->error.path = unit->path + folder_length(root->path);
 }
 
 int check_file(File *file)
 {
     static Kernel kernel;
+    static Identities known;
     Kernel *k = &kernel;
-    Item *item;
+    release_imports(k);
     memset(k, 0, offsetof(Kernel, cells));
+    memset(&known, 0, offsetof(Identities, rows));
     file->typed = 0;
     file->laws = 0;
-    k->file = file;
+    file->known = &known;
+    file->error = (Diagnostic){0};
+    k->units = &k->root;
+    k->root.file = file;
+    k->root.path = file->path != NULL ? file->path : "";
+    k->root.known = &known;
     k->interval.op = K_I;
     k->zero.op = K_ZERO;
     k->one.op = K_ONE;
     if (setjmp(k->stop) != 0) {
         release_finite(k);
+        report_import(&k->root, k->unit);
         return 0;
     }
-    for (item = file->items; item != NULL; item = item->next)
-        declaration(k, item);
+    check_items(k, &k->root);
     release_finite(k);
     return 1;
 }

@@ -1,7 +1,10 @@
 # rumor-lang plan (updated in S3, 2026-12-23)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
-seed. S0 to S3 exist. The other rows describe future work.
+seed. S0 to S3 exist. S4 is not complete: units A (hashes) and B (imports
+of files) are done. Its database, typing reuse, contracts, `update`,
+`rename`, queries and `export` are open. The other rows describe future
+work.
 
 ## Rules for each slice and handoff
 

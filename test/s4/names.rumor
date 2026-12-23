@@ -1,0 +1,8 @@
+-- The names ab and bA have the same bucket. The item true hides a
+-- built-in name, but only after its own body.
+def ab : Type := Fin 2
+def bA : Type := Fin 3
+def older : ab := 1
+def newer : bA := 2
+def true : Bool := true
+def later : Bool := true

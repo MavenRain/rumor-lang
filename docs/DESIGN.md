@@ -4,8 +4,9 @@ Claude chose the working name. A rumor spreads by gossip and each teller
 retells it. The owner can change the name (NAME in section 14). Source
 files use `.rumor`. This draft states the intended language. S0 to S3
 exist: the parser, the canonical printer, the kernel, the finite types and
-the quotients. The rest is intended. Statements about outside systems come
-from memory unless section 16 names a source. The slice that uses each one
+the quotients. S4 is not complete: only the hashes (unit A) and the
+imports of files (unit B) exist. The rest is intended. Statements about
+outside systems come from memory unless section 16 names a source. The slice that uses each one
 starts with a check of the source.
 
 ## 1. Summary

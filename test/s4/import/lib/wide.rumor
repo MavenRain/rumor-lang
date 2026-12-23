@@ -1,0 +1,1 @@
+def Tags : Type := Set 3 Bool

@@ -1,0 +1,2 @@
+def x : Bool := true
+import "base.rumor"

@@ -576,7 +576,10 @@ static int selection(Parser *p, Selection **end)
         if (!advance(p))
             return 0;
         made = slot(p);
-        if (made == NULL || !take(p, NAME, &want_name, &made->selection.name))
+        if (made == NULL)
+            return 0;
+        made->selection.at = p->token.at;
+        if (!take(p, NAME, &want_name, &made->selection.name))
             return 0;
         *end = &made->selection;
         end = &made->selection.next;

@@ -2,7 +2,7 @@
 #define RUMOR_KERNEL_H
 
 #include <setjmp.h>
-#include "syntax.h"
+#include "identity.h"
 
 /* The evaluator sees checked code only. Binder keys are fresh in the
    file. A global is closed, so each use shares its value. */
@@ -16,6 +16,7 @@ typedef struct Value Value;
 typedef struct Env Env;
 typedef struct Scope Scope;
 typedef struct Global Global;
+typedef struct Unit Unit;
 typedef struct Tube Tube;
 typedef struct Schema Schema;
 typedef struct Count Count;
@@ -71,10 +72,28 @@ struct Scope {
     Env *env;
 };
 
+/* The home is the file that declares the item. */
 struct Global {
     Global *next;
     Text name;
     Value *type, *value;
+    const Identity *identity;
+    const Unit *home;
+};
+
+enum { MAX_FILES = 32 };
+
+/* One file and its scope. It is open while its items are checked.
+   all_from records whole imports by the source file's index. */
+struct Unit {
+    Unit *next;
+    unsigned index;
+    unsigned char all_from[MAX_FILES];
+    int open;
+    const char *path;
+    File *file;
+    Identities *known;
+    Global *names[NAME_BUCKETS];
 };
 
 struct Tube {
@@ -93,24 +112,24 @@ typedef union {
     Tube tube;
 } Cell;
 
-/* Fuel is for one item. Cells are for one file. */
+/* Fuel is for one item. Cells and files are for one check. */
 enum {
     ITEM_FUEL = 65536,
     CHECK_DEPTH = 384,
-    FILE_CELLS = 524288,
-    BUCKETS = 4096
+    FILE_CELLS = 524288
 };
 
 /* The cells are last: check_file clears only the part before them. */
 typedef struct {
-    File *file;
+    Unit root;
+    Unit *unit, *units;
+    unsigned unit_count;
     Position start;
     Text item;
     unsigned fuel, depth, used, fresh;
     FiniteBlock *blocks;
     size_t finite_bytes;
     Value interval, zero, one;
-    Global *names[BUCKETS];
     jmp_buf stop;
     Cell cells[FILE_CELLS];
 } Kernel;
@@ -129,7 +148,6 @@ void spend(Kernel *k);
 void enter(Kernel *k);
 void leave(Kernel *k);
 Cell *cell(Kernel *k);
-int same_text(Text a, Text b);
 
 Code *code(Kernel *k, Op op, Code *a, Code *b);
 Code *binder_code(Kernel *k, Op op, unsigned key, Code *domain, Code *body);
@@ -146,6 +164,13 @@ Value *apply(Kernel *k, Value *fn, Value *arg);
 Value *project(Kernel *k, Value *path, Value *index);
 Code *quote(Kernel *k, Value *v);
 int equal(Kernel *k, Value *a, Value *b);
+
+/* The slot of a declared name, or the empty slot for a new one. */
+Global **global_slot(Kernel *k, Unit *unit, Text name);
+void check_items(Kernel *k, Unit *unit);
+void import_item(Kernel *k, const Item *item);
+void release_imports(Kernel *k);
+size_t folder_length(const char *path);
 
 Judgement infer(Kernel *k, Scope *s, Term *t);
 Code *check(Kernel *k, Scope *s, Term *t, Value *expected);

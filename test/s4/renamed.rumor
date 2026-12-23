@@ -1,0 +1,19 @@
+-- The items of base.rumor with other names, spaces and comments.
+def duo   :   Type := (Fin 2)
+def self : (T : Type) -> T -> T := fun (T : Type) => fun (it : T) => it -- a note
+def cover : (duo : Type) -> duo -> duo := fun (T : Type) => fun (duo : T) => duo
+def range : duo -> duo := fun (_ : duo) => _
+def again : duo -> duo :=
+  fun (it : duo) =>
+    let _v0 : duo := it in _v0
+def anew : duo -> duo := fun (_v1 : duo) => let _v1 : duo := _v1 in _v1
+def call : duo -> duo := (self duo)
+def fact : Bool -> Bool := fun (false : Bool) => false
+def on : Bool := true
+def lid : I -> I := fun (self : I) => hcomp I self {self = 0 => fun (self : I) => 0}
+def rest : Path duo 1 1 := line (duo : I) => 1
+def Mark : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+def unreact : Mark := push react 0 empty
+def view : Presentation := present (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law seen : Path (Fin 2) (observe (unfold view 0) {see 0}) 0 := refl
+law equal : Path duo (call 1) 1 := refl

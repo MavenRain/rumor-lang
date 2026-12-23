@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"IMPORT_ORDER","def":"","line":2,"col":1,"message":"an import comes after another item","hint":"move each import above the first def, law or contract","file":"lib/broken.rumor"}]}

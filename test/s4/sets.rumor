@@ -1,0 +1,13 @@
+-- A capacity is a part of the hash. The binder over hides the element.
+def Two : Type := Set 2 Bool
+def Three : Type := Set 3 Bool
+def Table : Type := Map 2 Bool (Fin 3)
+def both : Two := union (only false) (only true)
+def three : Three := union (only false) (only true)
+def full : Set 1 Bool := over
+def lost : Table := over
+def grow : Two -> Two := fun (s : Two) => union s (only true)
+def hide : Two -> Two := fun (over : Two) => union over (only true)
+law above : Path (Set 1 Bool) (union (only false) (only true)) over := refl
+law spill : Path (Map 1 Bool (Fin 3)) (put true 1 (put false 2 blank)) over := refl
+law late : Path Two (grow over) over := refl

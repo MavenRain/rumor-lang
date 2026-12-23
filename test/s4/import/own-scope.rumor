@@ -1,0 +1,3 @@
+import "lib/own-bool.rumor"
+import "lib/own-unit.rumor" (same)
+def z : Unit := same

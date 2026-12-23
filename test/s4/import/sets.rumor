@@ -1,0 +1,3 @@
+import "lib/sets.rumor" (Tags, add)
+def seen : Tags := add (only false)
+law lost : Path Tags (add over) over := refl

@@ -2,6 +2,8 @@
 #define RUMOR_SYNTAX_H
 
 #include <stddef.h>
+#include <sys/types.h>
+#include "sha3.h"
 
 enum {
     MAX_BYTES = 1048576,
@@ -121,6 +123,7 @@ struct Term {
 
 struct Selection {
     Text name;
+    Position at;
     Selection *next;
 };
 
@@ -152,14 +155,37 @@ typedef union {
     Comment comment;
 } Slot;
 
+/* The path is NULL for a fault in the file that the command names. */
 typedef struct {
     const Fault *fault;
     Text def;
     Position at;
+    const char *path;
 } Diagnostic;
 
-/* The caller gives a zeroed arena of MAX_SLOTS slots. */
+/* Identity of an open file or of a folder. */
 typedef struct {
+    dev_t device;
+    ino_t inode;
+} FileId;
+
+/* The open file that supplied the source bytes, and the folder in its path
+   as it was written. The imports of the file are relative to that folder. */
+typedef struct {
+    FileId file, folder;
+} SourceId;
+
+typedef struct Bound Bound;
+typedef struct Identities Identities;
+
+/* The caller gives a zeroed arena of MAX_SLOTS slots. Imports are relative
+   to the folder of the path, and a NULL path means the current folder. A
+   check gives the known items and any diagnostic. Both stay valid until
+   the next call to check_file. */
+typedef struct {
+    SourceId id;
+    const char *path;
+    const Identities *known;
     Text source;
     Slot *arena;
     size_t used;
@@ -169,14 +195,31 @@ typedef struct {
     Diagnostic error;
 } File;
 
+/* A bound name in scope. The index is the number of binders around it. */
+struct Bound {
+    Text name;
+    unsigned index;
+    const Bound *outer;
+};
+
+/* With a digest, the text goes into it and not into data. With known
+   items, the text is the resolved text. */
 typedef struct {
     char *data;
     size_t len;
     int full;
     unsigned depth;
+    Sha3 *digest;
+    const Identities *known;
+    const Bound *bound;
 } Output;
 
 extern const Fault limit_size, limit_print, limit_parts;
+
+/* The checker and the hash command use the same name table layout. */
+enum { NAME_BUCKETS = 4096 };
+size_t name_bucket(Text name);
+int same_text(Text a, Text b);
 
 Lexer lexer_of(Text source);
 Token lex(Lexer *lexer);
@@ -184,11 +227,17 @@ Token lex(Lexer *lexer);
 /* Returns 1, or 0 with file->error set. */
 int parse_file(File *file);
 
-/* Checks a parsed file and replaces the typed and laws counts on each
-   call. Returns 1, or 0 with file->error set. */
+/* Checks a parsed file and its imports. Each call replaces the typed and laws
+   counts, which count only this file, and the known items. Returns 1, or 0
+   with file->error set. */
 int check_file(File *file);
 
 /* Prints the canonical text. Sets out->full above MAX_BYTES. */
 void print_file(Output *out, const File *file);
+
+/* Print a def or a law, or only its type, and one LF. The name of the item
+   is _ and there are no comments. */
+void print_resolved_item(Output *out, const Item *item);
+void print_resolved_type(Output *out, const Item *item);
 
 #endif

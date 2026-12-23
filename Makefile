@@ -2,8 +2,8 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c
-HEADERS := src/syntax.h src/kernel.h src/finite.h
+SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c
+HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -32,7 +32,25 @@ S3_VALID := $(patsubst %,$(S3)/%.valid,$(filter-out $(S3_ERRORS),$(S3_NAMES)))
 S3_REFUSED := $(patsubst %,$(S3)/%.refused,$(filter $(S3_ERRORS),$(S3_NAMES)))
 S3_FAULTS := $(patsubst test/s3/%.bad,$(S3)/%.refusal,$(wildcard test/s3/*.bad))
 
-.PHONY: build check s0 s1 s2 s3 clean
+# A .hashes file has one row for each item: hash, type hash and name.
+S4 := $(BUILD)/s4
+# Require both files even when a previous run left a .hashed stamp.
+S4_INPUTS := $(filter-out test/s4/refused.rumor,$(wildcard test/s4/*.rumor))
+S4_CASES := $(sort $(basename $(S4_INPUTS) $(wildcard test/s4/*.hashes)))
+S4_HASHED := $(patsubst test/s4/%,$(S4)/%.hashed,$(S4_CASES))
+
+# The roots of the import tests. The files in lib are only imported. Each
+# chain needs generated files. A root with a .stderr file is refused.
+S4_ROOTS := $(patsubst test/s4/import/%.rumor,%,$(wildcard test/s4/import/*.rumor))
+S4_ERRORS := $(patsubst test/s4/import/%.stderr,%,$(wildcard test/s4/import/*.stderr))
+S4_VALID := $(patsubst %,$(S4)/%.valid,$(filter-out $(S4_ERRORS),$(S4_ROOTS)))
+S4_REFUSED := $(patsubst %,$(S4)/%.refused,$(filter $(S4_ERRORS),$(S4_ROOTS)))
+S4_LINKED := $(patsubst test/s4/import/%.hashes,$(S4)/%.linked,$(wildcard test/s4/import/*.hashes))
+S4_LIB := $(wildcard test/s4/import/lib/*.rumor)
+S4_CHAIN := $(wildcard test/s4/import/chain-*.rumor)
+S4_CHECKS := $(addprefix $(S4)/,scopes.ok replaced.ok repeated.ok relative.ok lifetime.ok)
+
+.PHONY: build check s0 s1 s2 s3 s4 clean
 
 build: $(LANGC)
 
@@ -40,7 +58,7 @@ $(LANGC): $(SOURCES) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES)
 
-check: s0 s1 s2 s3
+check: s0 s1 s2 s3 s4
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -252,6 +270,118 @@ $(S3_FAULTS): $(S3)/%.refusal: test/s3/%.bad test/s3/%.expected test/s3/%.stderr
 	$(LANGC) fmt $< > $@.fmt 2> $@.err; test $$? -eq 1
 	test ! -s $@.fmt
 	cmp $@.err test/s3/$*.stderr
+	touch $@
+
+s4: $(S4_HASHED) $(S4_VALID) $(S4_REFUSED) $(S4_LINKED) $(S4)/sha3.ok $(S4)/refused.ok $(S4)/bare.ok $(S4)/names-full.valid $(S4_CHECKS)
+	@echo "s4 gate: ok"
+
+$(S4):
+	mkdir -p $(S4)
+
+$(S4_HASHED): $(S4)/%.hashed: test/s4/%.rumor test/s4/%.hashes $(LANGC) Makefile | $(S4)
+	$(LANGC) hash $< > $@.out
+	cmp $@.out test/s4/$*.hashes
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) hash $@.once > $@.again
+	cmp $@.again test/s4/$*.hashes
+	touch $@
+
+$(S4)/sha3.ok: test/s4/sha3.c test/s4/sha3.expected src/sha3.c src/sha3.h Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $(S4)/sha3 test/s4/sha3.c src/sha3.c
+	$(S4)/sha3 > $@.out
+	cmp $@.out test/s4/sha3.expected
+	touch $@
+
+# A refusal and a directory in place of a file: no text on stdout.
+$(S4)/refused.ok: test/s4/refused.rumor test/s4/refused.stderr test/s1/fmt-io.expected $(LANGC) Makefile | $(S4)
+	$(LANGC) hash $< > $@.out 2> $@.err; test $$? -eq 1
+	test ! -s $@.out
+	cmp $@.err test/s4/refused.stderr
+	$(LANGC) hash test/s4 > $@.out 2> $@.err; test $$? -eq 2
+	test ! -s $@.out
+	cmp $@.err test/s1/fmt-io.expected
+	touch $@
+
+# The chain has 33 files: the root and f2 to f33. chain-full leaves out f2.
+# The other chain roots import a device, a name with a backslash and a name
+# with a line feed. The files link and loop in b are hard links to those in
+# a, so git cannot keep them. The files side are different.
+$(S4)/chain.made: $(S4_CHAIN) test/s4/import/lib/wrong.rumor Makefile | $(S4)
+	mkdir -p $(S4)/chain
+	cp $(S4_CHAIN) $(S4)/chain
+	ln -sf /dev/null $(S4)/chain/null.rumor
+	: > '$(S4)/chain/a\b.rumor'
+	cp test/s4/import/lib/wrong.rumor "$$(printf '$(S4)/chain/a\nb.rumor')"
+	for i in $$(seq 2 32); do echo "import \"f$$((i + 1)).rumor\"" > $(S4)/chain/f$$i.rumor; done
+	: > $(S4)/chain/f33.rumor
+	mkdir -p $(S4)/chain/a $(S4)/chain/b
+	echo 'def side : Fin 2 := 0' > $(S4)/chain/a/side.rumor
+	echo 'def side : Fin 2 := 1' > $(S4)/chain/b/side.rumor
+	printf 'import "side.rumor"\ndef u : Fin 2 := side\n' > $(S4)/chain/a/link.rumor
+	echo 'import "../b/loop.rumor"' > $(S4)/chain/a/loop.rumor
+	ln -f $(S4)/chain/a/link.rumor $(S4)/chain/a/loop.rumor $(S4)/chain/b
+	touch $@
+
+$(patsubst test/s4/import/%.rumor,$(S4)/%.valid,$(S4_CHAIN)) $(patsubst test/s4/import/%.rumor,$(S4)/%.refused,$(S4_CHAIN)): FOLDER := $(S4)/chain
+$(S4)/%.valid $(S4)/%.refused: FOLDER := test/s4/import
+
+$(S4_VALID): $(S4)/%.valid: test/s4/import/%.expected test/s4/import/%.rumor $(S4_LIB) $(S4)/chain.made $(LANGC) Makefile
+	$(LANGC) check --json $(FOLDER)/$*.rumor > $@.json 2> $@.err
+	cmp $@.json $<
+	test ! -s $@.err
+	touch $@
+
+$(S4_REFUSED): $(S4)/%.refused: test/s4/import/%.expected test/s4/import/%.stderr test/s4/import/%.rumor $(S4_LIB) $(S4)/chain.made $(LANGC) Makefile
+	$(LANGC) check --json $(FOLDER)/$*.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json $<
+	cmp $@.err test/s4/import/$*.stderr
+	touch $@
+
+# The root names-full brings 43691 names into its scope, the limit in
+# docs/SYNTAX.md. A file has at most 65536 syntax parts, thus the files a and
+# b have 21845 items of 3 parts each. The file c has the last item.
+$(S4)/names.made: Makefile | $(S4)
+	mkdir -p $(S4)/names
+	seq -f 'def a%g:Type:=Bool' 1 21845 > $(S4)/names/a.rumor
+	seq -f 'def b%g:Type:=Bool' 1 21845 > $(S4)/names/b.rumor
+	echo 'def c:Type:=Bool' > $(S4)/names/c.rumor
+	printf 'import "%s.rumor"\n' a b c > $(S4)/names/names-full.rumor
+	touch $@
+
+$(S4)/names-full.valid: test/s4/import/names-full.expected $(S4)/names.made $(LANGC) Makefile
+	$(LANGC) check --json $(S4)/names/names-full.rumor > $@.json 2> $@.err
+	cmp $@.json $<
+	test ! -s $@.err
+	touch $@
+
+# A root path without a folder part. The cycle goes back to the root file.
+$(S4)/bare.ok: test/s4/import/cycle-two.expected test/s4/import/cycle-two.stderr test/s4/import/cycle-two.rumor $(S4_LIB) $(LANGC) Makefile | $(S4)
+	cd test/s4/import && $(abspath $(LANGC)) check --json cycle-two.rumor > $(abspath $@).json 2> $(abspath $@).err; test $$? -eq 1
+	cmp $@.json $<
+	cmp $@.err test/s4/import/cycle-two.stderr
+	touch $@
+
+# Count only the allocations in the import loader.
+$(S4)/import.o: src/import.c $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Dmalloc=import_malloc -Dcalloc=import_calloc -Dfree=import_free -c -o $@ $<
+
+S4_SOURCES := $(filter-out src/main.c src/import.c,$(SOURCES))
+$(S4)/imports: test/s4/imports.c $(S4)/import.o $(S4_SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(S4)/import.o $(S4_SOURCES)
+
+$(S4)/relative.ok: | $(S4)/nested
+
+$(S4)/nested: | $(S4)
+	mkdir -p $@
+
+$(S4_CHECKS): $(S4)/%.ok: $(S4)/imports
+	$< $(S4) $*
+	touch $@
+
+# An imported item has the hash that its own file gives.
+$(S4_LINKED): $(S4)/%.linked: test/s4/import/%.hashes test/s4/import/%.rumor $(S4_LIB) $(LANGC) Makefile | $(S4)
+	$(LANGC) hash test/s4/import/$*.rumor > $@.out
+	cmp $@.out $<
 	touch $@
 
 clean:

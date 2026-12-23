@@ -1,0 +1,5 @@
+import "lib/left.rumor"
+import "lib/right.rumor"
+import "lib/base.rumor" (two, two)
+import "lib/../lib/base.rumor"
+law same : Path two a b := refl

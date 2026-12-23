@@ -1,0 +1,2 @@
+import "base.rumor"
+def a : two := flip 1

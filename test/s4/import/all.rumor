@@ -1,0 +1,3 @@
+import "lib/base.rumor"
+def one : two := flip 1
+law same : Path two one 1 := refl

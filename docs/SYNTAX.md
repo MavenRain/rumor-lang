@@ -1,10 +1,11 @@
-# Rumor syntax (S3)
+# Rumor syntax (S3 and S4 units A and B)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
-not load imports, resolve names or check types. `langc check` then
-resolves the names and checks the types. The section [Checks](#checks)
-gives its rules. `langc fmt` uses only the parser.
+not load imports, resolve names or check types. `langc check` then loads
+the imported files, resolves the names and checks the types. The section
+[Checks](#checks) gives its rules. `langc hash` runs the same checks and
+prints the [hashes](STORE.md). `langc fmt` uses only the parser.
 
 ## Tokens
 
@@ -107,8 +108,9 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   each index of the finite type of x.
 - `trunc -1 A` has a level and a type. The `-` touches its digits.
 - An import path has content. The four import forms are in
-  [design section 10](DESIGN.md#10-modules-and-imports). S4 resolves
-  them.
+  [design section 10](DESIGN.md#10-modules-and-imports). `langc check`
+  and `langc hash` load the two forms with a path. The forms with a module
+  or a hash give `NOT_YET`. See [imports](STORE.md#imports).
 
 ## Canonical form
 
@@ -456,11 +458,14 @@ arrow, `fun` or `line` body, part of a `let`, tube, field type and pair
 of parentheses adds a level.
 
 The checker gives each declaration 65536 units of fuel and at most 384
-nested steps. It uses at most 524288 cells for one file, and at most
-8388608 bytes for the sizes, numbers and tables of its finite types. Fuel
-is a count and not a clock. One unit is about one step of the kernel, one
-cell, or one step of a loop over names or digits. Above a limit the
-checker gives `CHECK_FUEL` at the start of the declaration.
+nested steps. One check, with its imported files, uses at most 524288
+cells, at most 8388608 bytes for the sizes, numbers and tables of its
+finite types, and at most 32 files. The imports of one file bring at most
+43691 names into its scope. Fuel is a count and not a clock. One unit is
+about one step of the kernel, one cell, or one step of a loop over names
+or digits. Above the file limit the checker gives `IMPORT_LIMIT`. Above
+another limit it gives `CHECK_FUEL` at the start of the declaration or of
+the import.
 
 | Code | Meaning |
 | --- | --- |
@@ -470,9 +475,13 @@ checker gives `CHECK_FUEL` at the start of the declaration.
 | `PARSE_EXPECT` | Another token was necessary. The message names it. |
 | `PARSE_DEPTH` | A term above the depth limit. |
 | `IMPORT_ORDER` | An import after a declaration. |
+| `IMPORT_MISSING` | The path is absolute, the path does not name a regular file that the checker can read, or the file does not declare a selected name. |
+| `IMPORT_CYCLE` | A file imports itself, directly or through other files. |
+| `IMPORT_AMBIGUOUS` | Two imports give one name different definitions. |
+| `IMPORT_LIMIT` | A check reads more than 32 files. The root file is one of them. |
 | `LIMIT_SIZE` | A file, canonical text, name or number of parts above its limit. |
 | `NAME_UNKNOWN` | No local name, no earlier declaration and no built-in has this name. |
-| `NAME_DUPLICATE` | An earlier declaration has the same name. |
+| `NAME_DUPLICATE` | An earlier declaration or an imported item has the same name. |
 | `TYPE_MISMATCH` | A term does not have the necessary type. |
 | `TYPE_EXPECT` | A type was necessary, but the term is not a type. |
 | `NOT_FUNCTION` | An application of a term that is not a function. |
@@ -506,7 +515,7 @@ checker gives `CHECK_FUEL` at the start of the declaration.
 | `TW_LIMIT` | A twist of a monoid with more than 16 elements. |
 | `OBS_DEPTH` | A depth outside 1 to 16. |
 | `LAW_TYPE` | A law whose type is not a `Path` or `PathP` type. |
-| `CHECK_FUEL` | A declaration above a limit of the checker. |
+| `CHECK_FUEL` | A declaration or an import above a limit of the checker. |
 | `PATH_FAMILY` | The family of `PathP` or `transport` is not a function from `I` to a universe. |
 | `PATH_BOUNDARY` | A path does not have the stated end. The message names 0 or 1. |
 | `PATH_EXPECT` | The first argument of `at` is not a path. |
@@ -524,7 +533,7 @@ These parts give `NOT_YET`:
 
 | Slice | Parts |
 | --- | --- |
-| S4 | Imports, contracts, qualified names and hashes. |
+| S4 | Imports of a module or a hash, contracts, qualified names and hashes. |
 | S5 | Strings. |
 | S7 | `topology` and `peer`. |
 | S13 | `prove`. |
@@ -533,15 +542,37 @@ These parts give `NOT_YET`:
 A name that a later slice adds is not in scope yet, so it gives
 `NAME_UNKNOWN`. Examples are the base types (S5), such as `Dyadic`.
 
+A diagnostic of an import has one of these positions:
+
+| Diagnostic | Position |
+| --- | --- |
+| `IMPORT_MISSING` for a file, `IMPORT_CYCLE`, `IMPORT_LIMIT` | The path. |
+| `IMPORT_MISSING` for a name | The name in the selection. |
+| `IMPORT_AMBIGUOUS` | The name in the selection, or the path if there is no selection. |
+| `NOT_YET` for a module or a hash | The start of the import. |
+
+A wrong command line gives this usage line on stderr:
+
+```text
+usage: langc --version | langc check --json FILE | langc fmt [--check] FILE | langc hash FILE
+```
+
 Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault.
 `fmt --check` needs a file argument. To format a file named `--check`
 in the current directory, write `fmt ./--check`.
 `check --json` writes the diagnostic in its JSON line. Each command also
-writes it to stderr. After a refusal `fmt` writes nothing to stdout.
+writes it to stderr. After a refusal `fmt` and `hash` write nothing to
+stdout.
 `counts.parsed` is the number of imports and declarations read before the
 end or the first refusal of the parser. A bad byte after a complete
 item leaves that item in the count. `counts.typed` is the number of
 accepted `def` and `law` declarations. `counts.laws_discharged` is the
 number of accepted laws. After a refusal by the checker, these two counts
 are for the declarations before the refused one. After a refusal by the
-parser they are 0.
+parser they are 0. All counts are for the root file, which is the file
+that the command names. They do not include imported items.
+
+A diagnostic in an imported file has the path of that file, relative to
+the folder of the root file. The JSON has it in `file`, and stderr has it
+before the line number. A diagnostic in the root file has no path. A JSON
+string has a control byte as `\u00XX`.

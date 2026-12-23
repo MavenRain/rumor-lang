@@ -1,0 +1,2 @@
+import "lib/false.rumor"
+def one : Bool := good
