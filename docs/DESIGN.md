@@ -1,0 +1,544 @@
+# rumor-lang design (S0 draft, 2026-12-22)
+
+Claude chose the working name. A rumor spreads by gossip and each teller
+retells it. The owner can change the name (NAME in section 14). Source
+files use `.rumor`. This draft states the intended language. Only the S0
+stub exists. Statements about outside systems come from memory unless
+section 16 names a source. The slice that uses each one starts with a
+check of the source.
+
+## 1. Summary
+
+Rumor is a total, univalent, cubical language for gossip networks that
+send coded packets. A packet is a piecewise linear family of rational
+combinations of the messages in one generation. A peer is a term of a
+cell monad whose cells are the gossipsub operations. The network is a
+behaviour of the dual comonad. The guest program gives the topology as a
+value, and the compiler checks it.
+
+The checker refuses a program that could fail at run time: a number that
+could pass its width, a buffer without a cap, a wait without a deadline,
+a match without all arms, a topic whose subscribers are not connected, or
+a peer that does not fit in its memory. A condition of the network (loss,
+a lost peer, too few packets to decode) is a typed outcome that the
+program must handle. It is not a run-time error.
+
+## 2. Requirement map
+
+| R | Request | Section | Slices |
+| --- | --- | --- | --- |
+| R1 | Refuse each program that could cause a run-time error | 6.6, 7 | S2 to S16 |
+| R2 | TinyCC is the host compiler | 8 | S0 on |
+| R3 | One type former: finite observational quotients of cell monads and duals | 3 | S3 |
+| R4 | Univalent, Dedekind, cubical kernel; Glue, computational paths, local truncation; twisted interval; twisted finite monoids | 4 | S2, S3, S19 |
+| R5 | Minimum base types and operations for the pasted denotational design | 5, 6 | S5, S6, S7 |
+| R6 | WASM modules that gossip over a guest topology | 8 | S8, S9, S10 |
+| R7 | Solo5 unikernels that gossip over a guest topology | 8 | S11 |
+| R8 | More targets by multiple choice: microcontroller firmware | 8 | S14 |
+| R9 | libp2p wire compatibility after an own format | 8.7 | S15, S16 |
+| R10 | One portable file, hash identity, names as metadata, constant-time rename, text as input | 11 | S4 |
+| R11 | Update as one checked transaction, typing reuse, all affected obligations, precise diagnostics and queries | 11 | S4 |
+| R12 | Agent surface | 12 | S17, S18 |
+| R13 | Funding, payment and discovery | 13 | S20 |
+| R14 | Owner standing rule: zero knowledge in the core plan | 9 | S12, S13 |
+
+## 3. The one type former (R3)
+
+### 3.1 Parts
+
+A presentation has a finite signature and a finite monoid.
+
+- `cell {c1 : A1, ...}` gives operations with finite arity types. The
+  free monad on the signature gives trees of cells (histories).
+- `cocell {o1 : A1 -> B1, ...}` gives observations. The cofree comonad
+  gives behaviours that answer them.
+- A finite monoid M and an image map from each cell to M.
+
+`quot (cell S) by M` makes two trees equal when their images in M are
+equal. `quot (cocell S) by M` makes two behaviours equal when they give
+the same answers up to the depth bound of M. A quotient is a value of the
+universe, so a function can take a presentation and give its quotient.
+
+### 3.2 Bidirectional observation
+
+The twisted finite monoid Tw(M) has the pairs (l, r) of M as elements. A
+pair acts on m as l m r. Contexts compose on both sides:
+(l', r') after (l, r) is (l' l, r r'). For a relay, the left part
+observes the past of a packet: the span already known and the recodings
+already used. The right part observes its future: which later decodes the
+packet can change. A packet inside the known span changes none.
+
+The computational interval is the twisted interval Tw(2). S3 defines it
+from the Dedekind interval and checks its laws. S19 asks if a primitive
+Tw(2) gives better reduction (DECIDE-2).
+
+### 3.3 Rule F1 (finiteness)
+
+Each presentation has a finite signature, finite arities and a finite
+monoid. Equality of quotient elements is decidable by images. Class
+counts stay symbolic until a request needs digits. Each capacity (number
+width, symbols, generation size, nodes, recodings, peers) is part of a
+type.
+
+### 3.4 Derived types
+
+The prelude derives Unit, Bool, `Fin n`, sums, products, Sigma, Option,
+`List n A` (at most n elements), `Bytes n`, `Set n A` and `Map n K V` as
+presentations. Functions between finite types are kernel Pi terms. An
+h-proposition is `trunc -1 A`.
+
+### 3.5 Network values as quotients
+
+- `Packet`: the observation is the row at each node (section 5.3).
+- `Ends`: the coarser quotient that observes only `src` and `tgt`.
+- `Span`: cell `learn : Row` over the monoid of subspaces under sum. The
+  order and repetition of received packets do not matter. This is the
+  answer to the question: which histories can no later decode tell apart?
+- `Mesh`: cells `graft` and `prune` over a monoid in which the last cell
+  for each edge wins.
+
+## 4. Kernel (R4)
+
+- Universes `Type 0 : Type 1 : ...`, Pi, and definitional equality by
+  normalisation by evaluation. Each item has a check budget. Exhaustion
+  gives `CHECK_FUEL`, never a hang.
+- The Dedekind interval I: 0, 1, meet and join, with no primitive
+  reversal. Path, PathP, transport and homogeneous composition compute on
+  the finite fragment.
+- Glue types and univalence: an equivalence of finite types gives a path
+  in the universe, and transport along it computes (S19). One use: the
+  exact row form and the packed wire row form are equal types, so a law on
+  one moves to the other.
+- Local truncation `trunc n A` for a finite level n. S3 gives level -1 on
+  finite types. S19 gives the rest.
+- `law NAME : Path A a b := term` adds one to `laws_discharged` when it
+  checks.
+- Canonicity and a model for the full kernel are open (risk K1).
+
+## 5. Meaning of a coded packet (R5)
+
+### 5.1 Changes from the pasted design
+
+The request asks for the minimum domain that implements the pasted
+design. Five statements in it cannot hold as written. The owner ruled on
+the first one. The others follow from that ruling.
+
+| Item | Pasted statement | Problem | This design |
+| --- | --- | --- | --- |
+| C1 | Coefficients are maps from the cubical interval I to a ring R | A finite field and the Dedekind reals are sets. A path in a set has equal endpoints, so each such packet is constant. I is also a lattice, not a ring. | Coefficients are functions on a segment of rationals (owner ruling). I stays the interval of the kernel, where `Path` means equality. |
+| C2 | `combine` takes a coefficient family and gives a packet again | The product of two piecewise linear functions is quadratic on each piece. | A packet is observed at its nodes. `combine` works node by node (5.3). |
+| C3 | Packets form an infinity-groupoid under composition | A packet followed by its reverse is not the constant family. | `join` gives a category with reversal. The groupoid laws hold in the quotient `Ends`. |
+| C4 | Constant packets are classical RLNC over a finite field | Rationals are not a finite field. | Constant packets reduce to classical RLNC over a prime field F_p by the map `residue` (5.6). GF(2^8) is not reachable this way, because there 2 = 0. |
+| C5 | Decode at the endpoints | Correct, but too narrow. | Decode uses the rows at any nodes that together have full rank. |
+
+### 5.2 Base types (the minimum)
+
+- `Dyadic m e`: n / 2^e with n an integer and |n| at most m. Sums and
+  products give a larger m and a larger e in the type. There is no
+  rounding.
+- `Node n`: the n + 1 points 0, 1/n, ..., 1 of the segment. `Node 0` has
+  one point.
+- `Coeff c n`: a value of size at most c at each node.
+- `Gen k s`: a generation of k messages with s symbols of 8 bits each.
+- `Row k s m e`: k coefficients and s symbols of type `Dyadic`.
+- `Packet g n h`: a row at each node of `Node n`, with h recodings left.
+
+Text, sockets, addresses and clocks are not base types of the guest. They
+belong to the runtime of each target.
+
+### 5.3 Semantic domain
+
+For a generation m_1 to m_k, a packet c means a function on the rational
+segment from 0 to 1:
+
+```text
+mu(c)(t) = sum over j of gamma_j(t) * m_j
+```
+
+Each gamma_j is linear between two neighbouring nodes, so its values at
+the nodes fix it. The sum above is exact at every t, because
+interpolation is linear. The finite quotient is: two packets are equal
+when their rows are equal at each node.
+
+mu is a morphism at the nodes. Between two nodes, the meaning of a
+combination with a non-constant coefficient is the linear interpolant of
+the two node values, not the exact quadratic. With a constant coefficient
+the law holds at every t. DECIDE-3 gives the alternative, which is exact
+polynomials with a degree that grows by one at each recoding.
+
+### 5.4 Operations
+
+| Operation | Meaning |
+| --- | --- |
+| `native j` | The constant packet of message j. It has one node. |
+| `combine g p q` | p + g * q at each node (DECIDE-5). `add` is `combine 1`. `scale g q` is `combine g zero q`. |
+| `join p q` | p and then q on one longer node list. Its type needs a proof of `tgt p = src q`. |
+| `flip p` | The nodes in reverse order. |
+| `src p`, `tgt p` | The rows at the first and the last node. |
+| `fill` | The square between four packets that agree at the corners, by bilinear correction (S19). |
+
+`join` is strictly associative and a one-node packet is its unit, because
+a join only appends node lists. `hcomp` on a packet with two sides is
+`join (flip u) (join p v)`.
+
+### 5.5 Number width
+
+Let k be the generation size, c the largest coefficient and r the largest
+number of packets in one recoding. After the source and h recodings, each
+symbol has size at most
+
+```text
+W(h) = 255 * k * c * (r * c)^h
+```
+
+The type of a packet holds this bound, so no number can overflow. For
+k = 32, r = 4 and h = 5:
+
+| c | Bits for each 8-bit symbol, with the sign | Growth |
+| --- | --- | --- |
+| 1 | 24 | 3 times |
+| 127 | 66 | 8.25 times |
+
+Small coefficients are therefore the default: -1, 0 and 1 (DECIDE-4).
+Reduction modulo 3 maps a uniform choice from these to a uniform choice
+in F_3, and rank over the rationals is at least the rank over F_3. So
+decoding over the rationals succeeds at least as often as RLNC over F_3
+with the same number of rows.
+
+When h is 0, a relay forwards the packet and does not recode it. Forwarding
+does not grow the numbers, so the cap never stops delivery.
+
+### 5.6 The classical case
+
+For an odd prime p, `residue p` maps each dyadic number to F_p. It is a
+ring homomorphism, so it maps a packet to n + 1 classical RLNC rows and
+keeps `combine`, `join` and the ends.
+
+Decode uses it. For p larger than 255, solve the system in F_p. Each
+recovered symbol is exact, because a symbol is between 0 and 255. If the
+rank in F_p is too small, exact elimination over the rationals decides.
+
+A topic names its observation, and this sets the cost of the wire:
+
+- `exact` (default): programs can observe rational rows. The numbers grow
+  and the recoding cap applies.
+- `decode`: programs can observe only the decoded messages. No
+  observation can then tell a packet from its residue, so the runtime may
+  send residues. The width is fixed and there is no recoding cap. This is
+  classical RLNC over F_p (DECIDE-6).
+
+### 5.7 What this coding costs
+
+- A packet with n segments holds n + 1 rows. It adds at most n + 1 to the
+  rank of a receiver. A non-constant packet therefore gives no more
+  information for each row than a constant packet.
+- In `exact` mode each row is also wider than a row over F_p.
+- An experiment of the owner in 2026-06 found no gain from coding on small
+  networks where each peer has a link to each other peer. Sparse networks
+  with loss and many hops are the case where a gain is possible.
+- S8 measures plain gossip, classical RLNC, `decode` and `exact` on the
+  same topologies. The README states the result, also when it is bad.
+
+## 6. Gossip domain (R5)
+
+The grammar below is a sketch. S1 and S7 fix the syntax.
+
+```text
+import "std/gossip.rumor" (Topic, Topology, Peer, ring, subscribe, relay)
+
+def news : Topic := topic (messages 32) (symbols 1024) (recodings 5) exact
+
+def net : Topology 8 := ring 8 memory
+
+def main : Peer net news Report :=
+  bind (subscribe news) (relay (inputs 4) (seconds 30))
+```
+
+### 6.1 Topology
+
+`Topology n` is a finite graph on n peers. Each edge has a link kind
+(`memory`, `tcp`, `webrtc`, `ethernet`, `radio`), a frame cap and a queue
+cap. A `place` table gives the target of each peer. The program builds
+the graph with ordinary functions: `ring`, `grid`, `star`, `full` or a
+list of edges. The checks are:
+
+- `TOPO_SPLIT`: the subscribers of a topic are not connected.
+- `TOPO_DEGREE`: a peer has more links than its cap.
+- `TOPO_LINK`: the two ends of an edge cannot use its link kind, for
+  example a browser tab and a unikernel on `webrtc`.
+- `FRAME_SMALL`: a packet does not fit in the frames of an edge.
+
+The mesh changes at run time with `graft` and `prune`, but only inside
+this graph.
+
+### 6.2 Operations
+
+Cells of `Peer`: `subscribe`, `unsubscribe`, `publish`, `graft`, `prune`,
+`ihave`, `iwant`, `draw` (one random coefficient) and `wait` with a
+deadline. Observations of the network: `message`, `peerUp`, `peerDown`
+and `tick`.
+
+`ihave` announces the rank and a hash of the known span. `iwant` asks for
+fresh combinations. A recoded packet is a new message, because its bytes
+differ from the bytes of its inputs.
+
+### 6.3 Denotation
+
+- A topic means its generation.
+- `publish t p` adds the rows of p to the dissemination process of t.
+- The knowledge of a peer is an element of `Span`. It only grows.
+- The control operations have no part in the meaning. Two runs that
+  deliver the same rows to a peer give it equal knowledge (law L10).
+
+### 6.4 Randomness
+
+`draw` reads a stream from a seed. In one host process the seed is an
+argument, so a run repeats exactly. Other targets take a seed from their
+host. Coefficients need spread, not secrecy.
+
+### 6.5 Pollution
+
+A bad peer can send a row that is not in the span of the generation. One
+such row can spoil each packet that uses it. The source signs a hash of
+each message. A decode that does not match gives `Polluted` (DECIDE-8).
+S13 gives stronger evidence by proof. A homomorphic signature for integer
+coefficients is known (section 16). It rests on factoring, so it is not
+safe against a quantum computer.
+
+### 6.6 Meaning of run-time error
+
+These are errors, and the checker excludes them: a trap, an index out of
+range, an overflow, a division by zero, memory or stack exhaustion, an
+unbounded wait and an unhandled outcome. These are outcomes, and the
+program must handle them: `NotYet rank`, `Polluted`, `LinkDown`,
+`PeerGone`, `Late`. A hardware fault and a host that stops a peer are
+outside the claim. No program can promise delivery on a network with
+loss.
+
+## 7. Laws
+
+| Law | Statement |
+| --- | --- |
+| L1 | Packets of one topic form a module: `add`, `zero` and `scale` obey the module laws, within the width in the type. |
+| L2 | mu of `combine g p q` is mu(p) + g * mu(q) at each node, and at every t when g is constant. |
+| L3 | `join` is associative and has units. `flip` reverses a join. |
+| L4 | In `Ends`, join, unit and flip obey the groupoid laws. |
+| L5 | `combine` distributes over `join` when the parts have equal node counts. |
+| L6 | `residue p` keeps `combine`, `join`, `src` and `tgt`. |
+| L7 | `Span` is idempotent, commutative and monotone. |
+| L8 | Each recoded row is in the span of the input rows. |
+| L9 | Decode after encode gives the generation when the rank is k. |
+| L10 | Control operations do not change `Span`. |
+| L11 | Each number is inside the bound W of its type. |
+| L12 | On a connected topology with no loss, forwarding without recoding brings each subscriber to full rank. |
+| L13 | Parse after print gives the same frame, for each frame type. |
+| L14 | Each target gives the same event list as the reference semantics for the same seed and schedule. |
+
+L12 does not mention random recoding, because random rows can be
+dependent. That case gives `NotYet`.
+
+## 8. Compilation targets (R2, R6 to R9)
+
+The host is `langc`, C99 built by TinyCC with `-Wall -Werror`. All targets
+share one small first-order IR with bounded loops, integers only and
+static memory. `langc build` writes one artifact for each peer and one
+`topology.json` with links, caps, memory figures and artifact hashes.
+
+| Target | Link | Slice |
+| --- | --- | --- |
+| T1: WASM, one host process | Memory queues | S8 |
+| T2: WASM, WASI runtime | TCP by `wasi:sockets` | S9 |
+| T3: WASM, browser tabs | WebRTC data channels | S10 |
+| T4: Solo5 unikernels | TCP on an own bounded stack over Ethernet frames | S11 |
+| T5: microcontroller firmware | Serial line in the gate, radio on a board | S14 |
+
+### 8.1 T1, one host process
+
+The first target and the reference for the others. A scheduler module
+moves frames between peers by a seeded schedule with loss and delay.
+
+### 8.2 T2, WASI runtime
+
+One process for each peer. Its addresses come from `topology.json`. These
+peers can also have links to Solo5 peers.
+
+### 8.3 T3, browser tabs
+
+`langc` writes the JavaScript glue. It has no packages. WebRTC needs a
+signalling path to set up a link. The default is an offer that a person
+copies, and a small signalling peer on T2 is the option (DECIDE-13). A
+browser tab cannot link to a Solo5 peer directly. A WASI peer can bridge
+only when S10 shows that it can speak WebRTC, else the topology check
+refuses the edge.
+
+### 8.4 T4, Solo5
+
+Solo5 gives Ethernet frames, not sockets, so the runtime has a bounded
+stack: ARP, IPv4 without fragments and TCP with fixed buffers. TinyCC
+compiles the C99 unit of a peer to an object and the Solo5 linker links
+it. Solo5 does not run on macOS. A local simulated tender runs in the
+gate, and the `spt` or `hvt` gate needs a Linux machine (DECIDE-12).
+
+### 8.5 T5, microcontroller
+
+A check of public sources did not confirm that mainline TinyCC can write
+code for ARM Cortex-M (Thumb) or 32-bit RISC-V. So `langc` writes the
+machine code from the shared IR. The default is RV32IM in QEMU first,
+then one real board that the owner names (DECIDE-11). The compiler
+refuses a peer whose static memory is larger than the board (`MEM_OVER`).
+
+### 8.6 Own wire format
+
+A frame has a version, a topic hash, a kind, node count, recodings left,
+exponent, rows and a checksum. Each length is known from the topic type.
+A frame that does not parse is dropped and counted. There is one
+canonical byte form for each value.
+
+### 8.7 libp2p
+
+S15 and S16 add the libp2p stack on T2: protocol negotiation, Noise,
+stream multiplexing, identity and the gossipsub messages. The baseline is
+gossipsub v1.1. A recoded packet goes out as a new message signed by the
+relay, because the signature of the first author does not cover it.
+Standard peers forward these messages without recoding. They cannot
+decode them without this library.
+
+## 9. Zero knowledge (R14)
+
+- Statement of a source: each row of this packet is a combination of the
+  messages under a public commitment, and each number is inside its bound.
+  Hidden: the messages.
+- Statement of a relay: this packet is a combination of r packets from a
+  public set of packet hashes, with coefficients inside the bound. Hidden:
+  the coefficients and which packets were used.
+- A chain of proofs up to the recoding cap links a packet to its source.
+  One recursive proof for the chain is a later option.
+- Method: a hash-based STARK with an AIR over Goldilocks and a quadratic
+  extension, LogUp range checks, FRI with zero-knowledge masking, Merkle
+  commitments and a Fiat-Shamir transcript on SHA3-256. No lattice,
+  pairing or discrete-log assumption (DECIDE-9).
+- A proof is larger than a normal packet. A peer makes it on request, not
+  for each packet. Firmware peers do not make proofs.
+
+## 10. Modules and imports
+
+The request does not name imports. The prelude needs them, so the plan
+has four forms, before all other items (DECIDE-10):
+
+- `import "path/file.rumor"` imports all definitions of a file.
+- `import "path/file.rumor" (a, b)` imports a selection.
+- `import Module` imports a module from the store by name.
+- `import #HASH as name` pins one exact definition.
+
+Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
+`IMPORT_MISSING`.
+
+## 11. Codebase store and updates (R10, R11)
+
+- One portable file: a SQLite database `rumor.db`. Tables: definitions
+  (hash, canonical typed term, type hash, dependencies), names, history,
+  obligations (tests, contracts, laws) and results.
+- The hash is SHA3-256 of the canonical resolved form. Dependencies enter
+  by hash, so the definitions form a Merkle DAG. A rename changes one name
+  row, so its cost does not grow with the number of callers.
+- Text is input: `langc add FILE` and `langc update FILE`. `langc export
+  DIR` writes text views.
+- An update is one transaction. Parse, resolve, then check only the
+  definitions with a new hash. A changed body with an unchanged type keeps
+  the typing of its callers. Find the affected set by reverse
+  dependencies, run each affected test, contract and law, then commit all
+  tables or roll back all. Network tests use T1 with a fixed seed.
+- Queries: `name`, `hash`, `refs`, `callers`, `type`, `dependents`,
+  `find-by-signature`, `history`, `affected`, and for networks `topology`,
+  `width` (bits at each recoding), `memory` and `frames`.
+- A refusal is one JSON object: `code`, `def`, `line`, `col`, `message`,
+  `hint`.
+
+## 12. Agent surface (R12)
+
+- One canonical form per operation. `langc fmt` prints it.
+  `langc fmt --check` gives `FMT_DIFF` and exit 1 on a difference.
+- `langc check --json FILE` writes one `rumor-check-v1` line: `ok`,
+  `counts` (`parsed`, `typed`, `laws_discharged`), `entries` and
+  `diagnostics` with fix hints.
+- SKILL.md with five graded examples: g1 a law on `Span`; g2 encode and
+  decode of a small generation; g3 a refused split topology and its fix;
+  g4 one program on T1 and T2; g5 a proof that a relay followed the rules.
+- `langc mcp`, in C99 built by TinyCC, serves `check`, `check_json`,
+  `fmt`, the queries, `simulate` on T1 and `verify`.
+- AGENTS.md, and a README table that says when to use Rumor.
+- `docs/TOKENS.md` compares token counts for equal programs in Rumor,
+  Python and Rust, with one fixed tokenizer.
+- Discovery: an entry in the public MCP registries, an OpenAPI description
+  and the price in the 402 response.
+
+## 13. Funding and payment (R13)
+
+- FUNDING.yml (from the owner's account defaults), funding.json, llms.txt
+  and `.well-known/ai-donate.json` on a site.
+- Paid x402 tools, from 0.01 to 0.20 US dollars for each call: `check` a
+  program, `topology` (connection, frames and memory of a network),
+  `simulate` with a fixed budget and `verify` a proof.
+- AgentFund milestones: S8 (first network), S13 (relay proof) and S16
+  (libp2p compatibility).
+- Human channels stay first. Measure calls and payments before a campaign.
+  Each outward step needs an owner go.
+
+## 14. Owner decisions
+
+The targets, the WASM hosts, the wire order and the rational coefficients
+are decided. The items below use the default until the owner rules.
+
+| Item | Question | Default |
+| --- | --- | --- |
+| NAME | Name of the language | rumor-lang and `.rumor` |
+| DECIDE-1 | Reading of "only type formers" | Data types come only from `quot`. Pi, Path, PathP, Glue, universes and truncation are kernel formers. |
+| DECIDE-2 | Tw(2) | Defined in S3. A primitive is a proposal for S19. |
+| DECIDE-3 | Meaning of `combine` between nodes | Observe packets at nodes. The alternative is exact polynomials: the degree, and so the number of rows, grows by one at each recoding. |
+| DECIDE-4 | Coefficient set | -1, 0 and 1 at each node. |
+| DECIDE-5 | Meaning of `combine g p q` | p + g * q, so that one coefficient gives both sum and scaling. |
+| DECIDE-6 | Observation of a topic | `exact`. A program can choose `decode`, with fixed width. |
+| DECIDE-7 | Default sizes | 32 messages, 4 inputs and 5 recodings. |
+| DECIDE-8 | Protection against pollution | Signed message hashes, checked at decode. |
+| DECIDE-9 | Proof system | Hash-based STARK, no lattice. |
+| DECIDE-10 | Imports | The four forms of section 10. |
+| DECIDE-11 | Microcontroller | RV32IM in QEMU first. The owner names the board and the radio. |
+| DECIDE-12 | Linux machine for the Solo5 gate | The simulated tender only, until the owner names a machine. |
+| DECIDE-13 | Browser signalling | Copy the offer by hand. No hosted service. |
+| DECIDE-14 | gossipsub version for S16 | v1.1 as baseline, then check the later versions. |
+| DECIDE-15 | Payment rail, prices, AgentFund | No default. Explicit owner approval for each. |
+
+## 15. Risks
+
+- K1: the cubical model and canonicity of the full kernel are open.
+- N1: `exact` coding can cost more bandwidth than plain gossip on every
+  topology that S8 measures. The laws and proofs stay valid. The README
+  must then say so and recommend `decode` or no coding.
+- N2: an own TCP stack for Solo5 and an own Noise code for libp2p are
+  known sources of defects. Use the test vectors and state tables of the
+  standards.
+- N3: a relay that signs recoded packets can lose score with standard
+  gossipsub peers, or fill their caches of seen messages. S16 measures it.
+- T1: machine code for a microcontroller from `langc` is a second back
+  end. The shared IR must stay small.
+- T2: browsers can change WebRTC rules for local pages.
+- P1: a bad peer can stop decoding until S13. The program then gets
+  `Polluted`, not a wrong message.
+
+## 16. Inputs to check in a slice
+
+- S2, S19: model results for Dedekind cubes, Glue and a twisted interval.
+- S6: Gennaro, Katz, Krawczyk and Rabin, "Secure Network Coding over the
+  Integers", PKC 2010 (eprint 2009/569). It codes over the integers with
+  small coefficients and gives a homomorphic signature. Only its summary
+  was read on 2026-12-22.
+- S9: the state of `wasi:sockets` in the pinned runtime.
+- S10: WebRTC data channel limits and local page rules.
+- S11: one Solo5 release, its network calls and its linker rules. A forum
+  notice of version 0.12.0 was seen on 2026-12-22, without details.
+- S12: sources and parameters for the proof system.
+- S14: TinyCC code generators. Sources seen on 2026-12-22 name ARM and
+  64-bit RISC-V, and Thumb only in a fork.
+- S15, S16: the libp2p specifications. The protocol names
+  `/meshsub/1.1.0`, `/meshsub/1.2.0` and `/meshsub/1.3.0` were seen on
+  2026-12-22. The text of versions 1.2 and 1.3 was not read.

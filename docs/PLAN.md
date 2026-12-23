@@ -1,0 +1,93 @@
+# rumor-lang plan (S0, 2026-12-22)
+
+Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
+seed. The other rows describe future work.
+
+## Rules for each slice and handoff
+
+- Use the shell only for `errgrep` or `langc run` and `langc check` on an
+  Errand script. No command chains, pipes, substitutions or environment
+  prefixes. Put two or more commands in one Errand script.
+- Write laws first. For example, use `def lawNAME : Path T LHS RHS := refl`.
+  Run `langc check --json` and confirm the intended refusal. Implement
+  the behaviour above its law. Check again until it passes. Never weaken
+  a law.
+- Use the most precise type for `Path` and the exact family for `PathP`.
+  Bundle related observations with the same inputs in a compound type
+  under one outer `Path`. Keep independent proofs separate. Report any
+  primitive the language forces.
+- Write expected results before code. Use the Makefile gate in S0 and
+  Rumor fixtures as soon as S1 parses them. Keep old gates green. Give
+  every new refusal a diagnostic fixture.
+- Use TinyCC for the C99 host. Keep text in simple ASCII English with no
+  trailing white space or local paths. Leave `USER-ASK.md` verbatim.
+- Zero knowledge belongs in the core plan. Keep S12 and S13 in every
+  revision. Record incomplete evidence as a gap.
+- Gates use only this machine: memory queues, loopback sockets and
+  emulators. A public network, a real board or a Linux machine is an
+  owner run.
+- Report measured results as they are, also when coding costs more than
+  plain gossip.
+- Close a slice with a green gate. S0 has explicit instructions for a
+  signed-off seed and a private push. For later slices wait for the
+  owner's `oo[...]` instruction to review with Parley, fix findings,
+  sign off the commit and push. Carry the rules into the next prompt.
+- Each outward action beyond the private repository needs an owner go.
+  This includes public visibility, any registry entry, a public peer,
+  deployment, payment setup and a campaign.
+
+## Slices
+
+Each gate must exit 0. A refusal fixture passes only when its expected
+status, position, code and hint agree.
+
+| Slice | Deliverable | Gate |
+| --- | --- | --- |
+| S0 | Request, design, plan, README task table, AGENTS.md, licences and TinyCC stub. Private repository with Sponsors enabled. | `make check TCC=tcc` compares version, empty success, one-definition `NOT_YET` and a directory `IO` error. Require `s0 gate: ok`. Check private visibility, sponsor flag, main commit and tree. |
+| S1 | Lexer, parser, grammar, canonical `fmt`, `fmt --check`, four import forms and `counts.parsed`. Reserve `topology` and `peer` for S7 and `prove` for S13. | Check all syntax forms, comments, order, depth and size limits. Print valid files twice and compare bytes. Refuse nonempty parsed input until S2. |
+| S2 | Kernel core: universes, Pi, normalisation by evaluation, definitional equality, Dedekind interval, Path, PathP, transport and hcomp on the finite fragment. | Check computation and boundary laws, exact `laws_discharged`, type refusals and `CHECK_FUEL`. |
+| S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, derived types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
+| S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
+| S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends` and the width bound W. | Laws L1 to L5 and L11 count in `laws_discharged`. Domain checks D1 to D3. |
+| S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4 to D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
+| S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
+| S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
+| S9 | Own wire format and target T2 (WASI runtime, one process for each peer, loopback TCP). | Law L13 and altered frames. The S7 programs reach the T1 results for a run without loss. A stopped peer gives `PeerGone`. |
+| S10 | Target T3 (browser tabs, WebRTC data channels, own glue). Begin with the WebRTC limits. | Two and four tabs on this machine decode one generation. A closed tab gives `PeerGone`. |
+| S11 | Target T4 (Solo5 images, own bounded network stack, simulated tender). Begin with one pinned Solo5 release. | The S9 cases on the simulated tender. State table of the TCP part. The owner runs the `spt` or `hvt` gate on Linux. A mixed network of T2 and T4 peers decodes. |
+| S12 | Zero knowledge 1. Begin with a literature and source check. Implement the proof field, hashes, Merkle commitments, transcript and zero-knowledge FRI in C99. | Record sources, parameters and assumptions. Cross-check vectors and reject altered commitments and invalid openings. Review masking and the BCS hypotheses in the QROM. |
+| S13 | Zero knowledge 2. AIR for the source and relay statements, range checks for W, `--prove`, `verify`, proof chains and a size table. | Reject a row outside the span, a coefficient outside its bound, a wrong input set and a replayed proof. Two witnesses with one statement give equal trace shape. |
+| S14 | Target T5 (firmware): RV32IM writer from the shared IR, serial link, static memory report. Radio driver interface. | Run the S7 programs in QEMU and compare with T1. `MEM_OVER` fixture. The owner runs one real board. |
+| S15 | libp2p 1 on T2: protocol negotiation, Noise, stream multiplexing, peer identity and protobuf. Begin with the specifications. | Test vectors and altered records. A handshake and an echo with a rust-libp2p or go-libp2p peer on loopback. |
+| S16 | libp2p 2: gossipsub messages, message identity, signature policy, seen cache and scoring limits. | A mixed mesh with standard peers on loopback carries recoded packets between Rumor peers. Measure score loss and cache growth at the standard peers. |
+| S17 | SKILL.md examples g1 to g5 and TinyCC `langc mcp` stdio tools. | Run each example and replay tool requests and errors. |
+| S18 | `docs/TOKENS.md`: equal programs in Rumor, Python and Rust. | Each program passes the same T1 cases. Count with one fixed tokenizer and record its version. |
+| S19 | Full Glue and univalence, local truncation, square packets with `fill` and the proposed primitive Tw(2). The exact row form and the wire row form equal by univalence. | Inverse and transport laws. Corner and edge laws of `fill`. Transport L6 across the two row forms. Compare reduction with defined Tw(2). Keep K1 open without a model argument. |
+| S20 | Publication: funding files, llms.txt, OpenAPI, a priced x402 route, MCP registry entry, AgentFund milestones and measurement. | Validate metadata locally. Test the 402 price and paid response with fixtures. Record approval per outward action. Measure actual calls and payments only after approved deployment. |
+
+## Domain checks for S5 to S16
+
+- D1: with a constant coefficient, mu of `combine` agrees with the module
+  operation at nodes and at points between nodes. With a non-constant
+  coefficient it agrees at nodes, and one fixture shows the difference
+  between nodes.
+- D2: `join p (flip p)` is not a one-node packet, and its class in `Ends`
+  is the unit.
+- D3: at the largest inputs, each number reaches its bound W and does not
+  pass it.
+- D4: encode, two recodings and decode give the generation. With one row
+  too few the outcome is `NotYet`.
+- D5: one false row gives `Polluted`, never a wrong message.
+- D6: a program that observes a rational row on a `decode` topic is
+  refused.
+- D7 (S7 to S16): on a split topology the program is refused. After the
+  missing edge is added it passes.
+- D8 (S9 to S16): a cut link at each step gives an outcome and never a
+  trap.
+
+## Owner decisions
+
+NAME and DECIDE-1 through DECIDE-15 are open. Use the defaults in
+[DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
+rules. Carry that list, the risks in section 15 and the inputs in
+section 16 into every handoff.
