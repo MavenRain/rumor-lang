@@ -1,1 +1,1 @@
-langc: NOT_YET: 1:17: quot has no checker (quotients arrive in S3; see docs/PLAN.md)
+langc: FIELD_MAP: 1:29: missing field table (give the images after :=)

@@ -6,11 +6,14 @@ checker that refuses each program that could fail at run time, and a
 compiler that writes one artifact for each peer: a WASM module, a Solo5
 unikernel or a microcontroller image.
 
-**S2 adds a checker to the parser and the formatter.** TinyCC builds
+**S3 adds finite types and quotients to the checker.** TinyCC builds
 `langc`. It parses the [syntax](docs/SYNTAX.md) and prints one canonical
 form. `langc check` checks universes, dependent functions, `let`, the
-interval and paths. It accepts `transport` and `hcomp` only in a finite
-fragment. It refuses a part of the language from a later slice with
+interval, paths, checked monoid tables and their twists, and the quotients
+of cells and of cocells. The finite types `Fin n`, `Option A`, `List n A`,
+`Set n A`, `Map n K V` and some others are built in. The checker accepts
+`transport` and `hcomp` only in a small fragment, and `trunc` only at the
+level -1. It refuses a part of the language from a later slice with
 `NOT_YET`. There is no coder or network yet.
 
 ## When to use Rumor
@@ -28,7 +31,7 @@ fragment. It refuses a part of the language from a later slice with
 | Reduce bandwidth with rational coefficients | Not expected. The numbers grow at each recoding. The plan measures this. |
 | Write a general network service | No. Use a general language. |
 
-## Build and try S2
+## Build and try S3
 
 Run these commands from the repository root with TinyCC on the search
 path.
@@ -38,13 +41,15 @@ make check TCC=tcc
 build/langc --version
 build/langc fmt test/s1/gossip.rumor
 build/langc check --json test/s2/lattice.rumor
+build/langc check --json test/s3/set-table.rumor
 build/langc check --json test/s1/gossip.rumor
 ```
 
-The gate prints `s0 gate: ok`, `s1 gate: ok` and `s2 gate: ok`. The
-version line is `rumor-lang 0.1.0 (S2 checker)`. The checker accepts the
-laws in `lattice.rumor`. The last command gives `NOT_YET` and exit 1,
-because S4 adds imports.
+The gate prints one `gate: ok` line for each of s0, s1, s2 and s3. The
+version line is `rumor-lang 0.1.0 (S3 checker)`. The checker accepts the
+laws in `lattice.rumor` and the 9 laws about sets and maps in
+`set-table.rumor`. The last command gives `NOT_YET` and exit 1, because S4
+adds imports.
 
 ## Design and limits
 

@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Sum Unit Unit) (inl unit) (inr unit) := refl

@@ -1,0 +1,1 @@
+def f : trunc -1 Bool -> Bool := fun (x : trunc -1 Bool) => x

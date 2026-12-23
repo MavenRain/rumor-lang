@@ -1,0 +1,4 @@
+def Huge : Type := classes (Map 2 Word (Set 2 Word))
+law same : Path Type Huge (classes (Map 2 Word (Set 2 Word))) := refl
+law again : Path Type (digits (Fin 5)) (Fin 5) := refl
+law plain : Path Type (classes (Fin 5)) (Fin 5) := refl

@@ -1,0 +1,4 @@
+def w : Word := (pair 31 (pair 30 (pair 29 (pair 28 (pair 27 (pair 26 (pair 25 (pair 24 (pair 23 (pair 22 (pair 21 (pair 20 (pair 19 (pair 18 (pair 17 (pair 16 (pair 15 (pair 14 (pair 13 (pair 12 (pair 11 (pair 10 (pair 9 (pair 8 (pair 7 (pair 6 (pair 5 (pair 4 (pair 3 (pair 2 (pair 1 0)))))))))))))))))))))))))))))))
+law high : Path (Fin 256) (first w) 31 := refl
+law low : Path (Fin 256) (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second (second w))))))))))))))))))))))))))))))) 0 := refl
+law kind : Path Type Word Word := refl

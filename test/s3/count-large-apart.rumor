@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (classes (Set 2 Word)) (classes (Set 2 (Bytes 2))) := refl

@@ -1,0 +1,6 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def id : Monoid -> Monoid := fun (N : Monoid) => N
+law same : Path Monoid (id M) M := refl
+law deep : Path (carrier (id M)) (times (id M) 1 2) 2 := refl
+def y : carrier M := let N : Monoid := M in times N 2 1
+law through : Path (carrier M) y 1 := refl

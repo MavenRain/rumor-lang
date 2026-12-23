@@ -1,0 +1,8 @@
+def p : Set 1 (Set 1 Bool) := only over
+def q : Set 1 (Set 2 Bool) := only over
+law open : Path (Bool -> Option Bool) (fun (x : Bool) => member (union (only x) (only true)) p) (fun (x : Bool) => member (union (only x) (only true)) q) := refl
+def F : Type := Bool -> Option Bool
+def use : (f : F) -> (g : F) -> Path F f g -> Path (Option Bool) (f false) (g false) := fun (f : F) => (fun (g : F) => (fun (h : Path F f g) => (line (i : I) => at h i false)))
+def L : F := fun (x : Bool) => member (union (only x) (only true)) p
+def R : F := fun (x : Bool) => member (union (only x) (only true)) q
+law bad : Path (Option Bool) (some true) (some false) := use L R open

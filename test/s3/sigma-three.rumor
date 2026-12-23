@@ -1,0 +1,4 @@
+def F : Fin 3 -> Type := fun (x : Fin 3) => select x {Bool, Unit, Bool}
+def rank : Sigma (Fin 3) F -> Fin 5 := fun (x : Sigma (Fin 3) F) => select x {0, 1, 2, 3, 4}
+law middle : Path (Fin 5) (rank (pair 1 unit)) 2 := refl
+law last : Path (Fin 5) (rank (pair 2 true)) 4 := refl

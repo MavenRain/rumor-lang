@@ -1,0 +1,2 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+law bad : Path (carrier (Tw M)) (times (Tw M) (pair 1 1) (pair 2 2)) (pair 2 2) := refl

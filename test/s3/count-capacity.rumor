@@ -1,0 +1,10 @@
+law n1 : Path Type (digits (classes (Set 2 Bool))) (Fin 5) := refl
+law n2 : Path Type (digits (classes (Set 1 Bool))) (Fin 4) := refl
+law n3 : Path Type (digits (classes (Set 0 Bool))) (Fin 2) := refl
+law n4 : Path Type (digits (classes (Set 1 (Fin 3)))) (Fin 5) := refl
+law n5 : Path Type (digits (classes (Map 2 Bool Unit))) (Fin 5) := refl
+law n6 : Path Type (digits (classes (Map 1 Bool Bool))) (Fin 6) := refl
+law n7 : Path Type (digits (classes (Map 2 Bool Bool))) (Fin 10) := refl
+law n8 : Path Type (digits (classes (Set 0 Word))) (Fin 2) := refl
+law n9 : Path Type (digits (classes (Set 5 (Fin 6)))) (Fin 64) := refl
+law n10 : Path Type (digits (classes (Set 6 (Fin 6)))) (Fin 65) := refl

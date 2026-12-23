@@ -1,0 +1,2 @@
+def R : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+law bad : Path (carrier R) (times R 1 2) (times R 2 1) := refl

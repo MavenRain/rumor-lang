@@ -1,0 +1,1 @@
+def M : T := monoid 2 0 {0 1}

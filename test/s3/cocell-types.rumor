@@ -1,0 +1,16 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def T : Presentation := present (cocell {b : Fin 1 -> Fin 2 := {0 -> 0, 0 -> 1, 1 -> 2, 1 -> 3}}) by (Tw X)
+law halves : Path (quot T) (unfold T (pair 1 0)) (unfold T (pair 1 1)) := refl
+law bit : Path (Fin 2) (observe (unfold T (pair 1 0)) {b 0}) 1 := refl
+def G : Presentation := present (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def C : Type := quot (cell {all : (quot G) := {1, 2}}) by M
+def c : C := push all (unfold G 2) empty
+law picked : Path (carrier M) (fold c) 2 := refl
+def R : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M
+def A : Presentation := present (cocell {h : Fin 1 -> R := {1 -> 0, 2 -> 0}, p : Fin 1 -> carrier (Tw X) := {2 -> 1, 1 -> 1}, q : Fin 1 -> (quot G) := {1 -> 1, 0 -> 0}, m : Fin 1 -> carrier M := {2 -> 0, 0 -> 0}}) by X
+law story : Path R (observe (unfold A 0) {h 0}) (push react 0 empty) := refl
+law parts : Path (carrier (Tw X)) (observe (unfold A 0) {p 0}) (pair 1 0) := refl
+law stage : Path (quot G) (observe (unfold A 0) {q 0}) (unfold G 2) := refl
+law part : Path (carrier M) (observe (unfold A 0) {m 0}) 2 := refl
+law jump : Path R (observe (unfold A 1) {m 0, h 0}) (push react 0 empty) := refl

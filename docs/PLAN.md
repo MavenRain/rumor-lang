@@ -1,7 +1,7 @@
-# rumor-lang plan (S0, 2026-12-22)
+# rumor-lang plan (updated in S3, 2026-12-23)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
-seed. The other rows describe future work.
+seed. S0 to S3 exist. The other rows describe future work.
 
 ## Rules for each slice and handoff
 
@@ -47,7 +47,7 @@ status, position, code and hint agree.
 | S0 | Request, design, plan, README task table, AGENTS.md, licences and TinyCC stub. Public repository with Sponsors enabled. | `make check TCC=tcc` compares version, empty success, one-definition `NOT_YET` and a directory `IO` error. Require `s0 gate: ok`. Check public visibility, sponsor flag, main commit and tree. |
 | S1 | Lexer, parser, grammar, canonical `fmt`, `fmt --check`, four import forms and `counts.parsed`. Reserve `topology` and `peer` for S7 and `prove` for S13. | Check all syntax forms, comments, order, depth and size limits. Print valid files twice and compare bytes. Refuse nonempty parsed input until S2. |
 | S2 | Kernel core: universes, Pi, normalisation by evaluation, definitional equality, Dedekind interval, Path, PathP, transport and hcomp on the finite fragment. | Check computation and boundary laws, exact `laws_discharged`, type refusals and `CHECK_FUEL`. |
-| S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, derived types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
+| S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, built-in finite types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
 | S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
 | S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends` and the width bound W. | Laws L1 to L5 and L11 count in `laws_discharged`. Domain checks D1 to D3. |
 | S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4 to D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
@@ -88,7 +88,8 @@ status, position, code and hint agree.
 
 ## Owner decisions
 
-NAME and DECIDE-1 through DECIDE-15 are open. Use the defaults in
+The owner decided DECIDE-1 on 2026-12-23. NAME and DECIDE-2 through
+DECIDE-15 are open. Use the defaults in
 [DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
 rules. Carry that list, the risks in section 15 and the inputs in
 section 16 into every handoff.

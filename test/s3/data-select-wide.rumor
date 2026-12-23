@@ -1,0 +1,1 @@
+def f : Fin 65 -> Bool := fun (x : Fin 65) => select x {true}

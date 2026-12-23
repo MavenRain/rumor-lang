@@ -1,0 +1,1 @@
+law once : Path (Set 1 (trunc -1 Bool)) (union (only (squash true)) (only (squash false))) (only (squash true)) := refl

@@ -1,0 +1,1 @@
+def O : Type := observe Type {read 0}

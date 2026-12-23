@@ -1,0 +1,6 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+law zero : Path (carrier X) (times X 1 1) 0 := refl
+law padded : Path (carrier X) (times X 01 0) 1 := refl
+def A : Monoid := monoid 2 1 {0, 0, 0, 1}
+law top : Path (carrier A) (one A) 1 := refl
+law both : Path (carrier A) (times A 1 0) 0 := refl

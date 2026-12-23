@@ -1,0 +1,1 @@
+def f : I -> Bool := fun (i : I) => select i {true, false}

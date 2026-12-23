@@ -1,0 +1,8 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def Mesh : Type := quot (cell {graft : Fin 1 := {1}, prune : Fin 1 := {2}}) by M
+def h : Mesh := push prune 0 (push graft 0 empty)
+law pruned : Path Mesh h (push prune 0 (push prune 0 empty)) := refl
+law grafted : Path Mesh (push graft 0 h) (push graft 0 empty) := refl
+law open : Path (Mesh -> Mesh) (fun (x : Mesh) => push graft 0 (push prune 0 x)) (fun (x : Mesh) => push graft 0 x) := refl
+law state : Path (carrier M) (fold h) 2 := refl
+law total : Path Type (digits (classes Mesh)) (Fin 3) := refl

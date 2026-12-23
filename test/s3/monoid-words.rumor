@@ -1,0 +1,7 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+law moved : Path (carrier M -> carrier M -> carrier M -> carrier M) (fun (x : carrier M) => fun (y : carrier M) => fun (z : carrier M) => times M (times M x y) z) (fun (x : carrier M) => fun (y : carrier M) => fun (z : carrier M) => times M x (times M y z)) := refl
+law joined : Path (carrier M -> carrier M) (fun (x : carrier M) => times M 1 (times M 2 x)) (fun (x : carrier M) => times M 2 x) := refl
+law inner : Path (carrier M -> carrier M) (fun (x : carrier M) => times M (times M x 1) 2) (fun (x : carrier M) => times M x 2) := refl
+law gone : Path (carrier X -> carrier X) (fun (x : carrier X) => times X 1 (times X 1 x)) (fun (x : carrier X) => x) := refl
+law met : Path (carrier X -> carrier X -> carrier X) (fun (x : carrier X) => fun (y : carrier X) => times X (times X x 1) (times X 1 y)) (fun (x : carrier X) => fun (y : carrier X) => times X x y) := refl

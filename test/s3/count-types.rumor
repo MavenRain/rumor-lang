@@ -1,0 +1,17 @@
+def F : Bool -> Type := fun (x : Bool) => select x {Bool, Fin 3}
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+law n1 : Path Type (digits (classes (Unit))) (Fin 1) := refl
+law n2 : Path Type (digits (classes (Bool))) (Fin 2) := refl
+law n3 : Path Type (digits (classes (Fin 7))) (Fin 7) := refl
+law n4 : Path Type (digits (classes (Sum Bool (Fin 3)))) (Fin 5) := refl
+law n5 : Path Type (digits (classes (Product Bool (Fin 3)))) (Fin 6) := refl
+law n6 : Path Type (digits (classes (Sigma Bool F))) (Fin 5) := refl
+law n7 : Path Type (digits (classes (Option Bool))) (Fin 3) := refl
+law n8 : Path Type (digits (classes (List 2 Bool))) (Fin 7) := refl
+law n9 : Path Type (digits (classes (Bytes 1))) (Fin 257) := refl
+law n10 : Path Type (digits (classes (Set 3 (Fin 3)))) (Fin 9) := refl
+law n11 : Path Type (digits (classes (Map 2 Bool (Fin 3)))) (Fin 17) := refl
+law n12 : Path Type (digits (classes (trunc -1 Bool))) (Fin 1) := refl
+law n13 : Path Type (digits (classes (trunc -1 (Fin 0)))) (Fin 0) := refl
+law n14 : Path Type (digits (classes (carrier X))) (Fin 2) := refl
+law n15 : Path Type (digits (classes (Word))) (Fin 115792089237316195423570985008687907853269984665640564039457584007913129639936) := refl

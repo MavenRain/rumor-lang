@@ -4,7 +4,7 @@
 #include <string.h>
 #include "syntax.h"
 
-#define VERSION "rumor-lang 0.1.0 (S2 checker)"
+#define VERSION "rumor-lang 0.1.0 (S3 checker)"
 
 enum { ACCEPTED = 0, REFUSED = 1, IO_FAULT = 2 };
 

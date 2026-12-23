@@ -36,6 +36,12 @@ static const Fault want_dimension = {"PARSE_EXPECT", "expected a face dimension"
 static const Fault want_equal = {"PARSE_EXPECT", "expected =", "give the end of the face after its dimension"};
 static const Fault want_end = {"PARSE_EXPECT", "expected a face end", "write 0 or 1 after the ="};
 static const Fault want_tube = {"PARSE_EXPECT", "expected =>", "give the tube after the end of the face"};
+static const Fault want_size = {"PARSE_EXPECT", "expected a number", "write monoid SIZE UNIT {entries}"};
+static const Fault want_entries = {"PARSE_EXPECT", "expected {", "open the list of entries; {} is the empty list"};
+static const Fault want_entry = {"PARSE_EXPECT", "expected a number", "give the index of an element as a decimal literal"};
+static const Fault want_answer = {"PARSE_EXPECT", "expected ->", "write an answer row as answer -> next"};
+static const Fault want_unentries = {"PARSE_EXPECT", "expected , or }", "separate the entries with commas and close the list"};
+static const Fault want_level = {"PARSE_EXPECT", "expected a level", "write a level before the type, as in trunc -1 A"};
 
 typedef struct {
     Lexer lexer;
@@ -121,6 +127,13 @@ static int expect(Parser *p, Kind kind, const Fault *fault)
 static int take(Parser *p, Kind kind, const Fault *fault, Text *text)
 {
     *text = p->token.text;
+    return expect(p, kind, fault);
+}
+
+/* A token keeps its position for the faults of the checker. */
+static int take_token(Parser *p, Kind kind, const Fault *fault, Token *token)
+{
+    *token = p->token;
     return expect(p, kind, fault);
 }
 
@@ -229,11 +242,57 @@ static Term *move(Parser *p)
         && (made->as.move.value = atom(p)) != NULL ? made : NULL;
 }
 
+typedef enum { INDEX_ROW, ANSWER_ROW, QUERY_ROW, CHOICE_ROW } Row;
+
+static TableEntry *entry(Parser *p, Row row)
+{
+    Slot *made = slot(p);
+    int whole = 0;
+    if (made == NULL)
+        return NULL;
+    switch (row) {
+    case INDEX_ROW:
+        whole = take_token(p, NUMBER, &want_entry, &made->entry.first);
+        break;
+    case ANSWER_ROW:
+        whole = take_token(p, NUMBER, &want_entry, &made->entry.first)
+            && expect(p, ARROW, &want_answer)
+            && take_token(p, NUMBER, &want_entry, &made->entry.second);
+        break;
+    case QUERY_ROW:
+        whole = take_token(p, NAME, &want_name, &made->entry.first)
+            && (made->entry.arg = atom(p)) != NULL;
+        break;
+    case CHOICE_ROW:
+        whole = (made->entry.arg = term(p)) != NULL;
+        break;
+    }
+    return whole ? &made->entry : NULL;
+}
+
+static int entries(Parser *p, Row row, TableEntry **end)
+{
+    if (!expect(p, LBRACE, &want_entries))
+        return 0;
+    if (p->token.kind == RBRACE)
+        return advance(p);
+    for (;;) {
+        *end = entry(p, row);
+        if (*end == NULL)
+            return 0;
+        end = &(*end)->next;
+        if (p->token.kind != COMMA)
+            return expect(p, RBRACE, &want_unentries);
+        if (!advance(p))
+            return 0;
+    }
+}
+
 static Field *field(Parser *p, Kind kind)
 {
     Slot *made = slot(p);
     Position at;
-    if (made == NULL || !take(p, NAME, &want_name, &made->field.name) || !expect(p, COLON, &want_type))
+    if (made == NULL || !take_token(p, NAME, &want_name, &made->field.name) || !expect(p, COLON, &want_type))
         return NULL;
     at = p->token.at;
     made->field.type = term(p);
@@ -243,7 +302,11 @@ static Field *field(Parser *p, Kind kind)
         fail_at(p, &want_cofield, at);
         return NULL;
     }
-    return &made->field;
+    if (p->token.kind != ASSIGN)
+        return &made->field;
+    made->field.mapped = 1;
+    return advance(p) && entries(p, kind == CELL ? INDEX_ROW : ANSWER_ROW, &made->field.rows)
+        ? &made->field : NULL;
 }
 
 static int fields(Parser *p, Kind kind, Field **end)
@@ -264,10 +327,30 @@ static int fields(Parser *p, Kind kind, Field **end)
     }
 }
 
-static Term *quotient(Parser *p)
+/* True at "(", "cell" or "(", "cocell". No term starts in this way. */
+static int at_signature(const Parser *p)
 {
-    Term *made = new_term(p, QUOTIENT, p->token.at);
-    if (made == NULL || !advance(p) || !expect(p, LPAREN, &want_open))
+    Lexer ahead = p->lexer;
+    Token token;
+    if (p->token.kind != LPAREN)
+        return 0;
+    token = lex(&ahead);
+    while (token.kind == COMMENT)
+        token = lex(&ahead);
+    return token.kind == CELL || token.kind == COCELL;
+}
+
+/* A presentation, its quotient, or the quotient of a presentation term. */
+static Term *quotient(Parser *p, Form form)
+{
+    Term *made = new_term(p, form, p->token.at);
+    if (made == NULL || !advance(p))
+        return NULL;
+    if (form == QUOTIENT && starts_atom(p->token.kind) && !at_signature(p)) {
+        made->as.quotient.presentation = atom(p);
+        return made->as.quotient.presentation != NULL ? made : NULL;
+    }
+    if (!expect(p, LPAREN, &want_open))
         return NULL;
     made->as.quotient.kind = p->token.kind;
     if (p->token.kind != CELL && p->token.kind != COCELL) {
@@ -328,6 +411,49 @@ static Term *box(Parser *p)
         && faces(p, &made->as.box.faces) ? made : NULL;
 }
 
+/* The depth bound is optional. */
+static Term *monoid(Parser *p)
+{
+    Term *made = new_term(p, MONOID_TERM, p->token.at);
+    return made != NULL && advance(p)
+        && take_token(p, NUMBER, &want_size, &made->as.table.size)
+        && take_token(p, NUMBER, &want_size, &made->as.table.unit)
+        && (p->token.kind != NUMBER || take_token(p, NUMBER, &want_size, &made->as.table.depth))
+        && entries(p, INDEX_ROW, &made->as.table.rows) ? made : NULL;
+}
+
+static Term *push(Parser *p)
+{
+    Term *made = new_term(p, PUSH_TERM, p->token.at);
+    return made != NULL && advance(p)
+        && take_token(p, NAME, &want_name, &made->as.operation.name)
+        && (made->as.operation.arg = atom(p)) != NULL
+        && (made->as.operation.target = atom(p)) != NULL ? made : NULL;
+}
+
+/* A list of queries to a behaviour, or a choice for each index. */
+static Term *inspect(Parser *p, Form form, Row row)
+{
+    Term *made = new_term(p, form, p->token.at);
+    return made != NULL && advance(p)
+        && (made->as.operation.target = atom(p)) != NULL
+        && entries(p, row, &made->as.operation.entries) ? made : NULL;
+}
+
+/* The lexer gives MINUS only before a digit. Level -0 is level 0. */
+static Term *truncation(Parser *p)
+{
+    Term *made = new_term(p, TRUNC_TERM, p->token.at);
+    int minus;
+    if (made == NULL || !advance(p))
+        return NULL;
+    minus = p->token.kind == MINUS;
+    if ((minus && !advance(p)) || !take(p, NUMBER, &want_level, &made->as.trunc.level))
+        return NULL;
+    made->as.trunc.negative = minus && made->as.trunc.level.data[0] != '0';
+    return (made->as.trunc.type = atom(p)) != NULL ? made : NULL;
+}
+
 static Term *head(Parser *p)
 {
     switch (p->token.kind) {
@@ -337,10 +463,16 @@ static Term *head(Parser *p)
     case PATHP: return path(p, DEPENDENT_PATH);
     case MEET: return interval(p, MEET_TERM);
     case JOIN: return interval(p, JOIN_TERM);
-    case QUOT: return quotient(p);
+    case QUOT: return quotient(p, QUOTIENT);
     case AT: return use(p);
     case TRANSPORT: return move(p);
     case HCOMP: return box(p);
+    case MONOID: return monoid(p);
+    case PRESENT: return quotient(p, PRESENT_TERM);
+    case PUSH: return push(p);
+    case OBSERVE: return inspect(p, OBSERVE_TERM, QUERY_ROW);
+    case SELECT: return inspect(p, SELECT_TERM, CHOICE_ROW);
+    case TRUNC: return truncation(p);
     default: return atom(p);
     }
 }

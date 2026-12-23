@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Bool -> Bool -> Bool) (fun (x : Bool) => fun (y : Bool) => x) (fun (x : Bool) => fun (y : Bool) => y) := refl

@@ -1,0 +1,5 @@
+def D : Presentation := present (cocell {o : Fin 1 -> Fin 2 := {0 -> 0, 0 -> 2, 1 -> 2}}) by (monoid 3 0 1 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law close : Path (quot D) (unfold D 0) (unfold D 1) := refl
+law said : Path (Fin 2) (observe (unfold D 2) {o 0}) 1 := refl
+def E : Presentation := present (cocell {o : Fin 1 -> Fin 2 := {0 -> 0, 0 -> 2, 1 -> 2}}) by (monoid 3 0 2 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law late : Path (Fin 2) (observe (unfold E 1) {o 0, o 0}) 1 := refl

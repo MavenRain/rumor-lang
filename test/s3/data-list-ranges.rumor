@@ -1,0 +1,6 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def A : Presentation := present (cocell {a : Fin 1 -> List 2 Bool := {4 -> 1, 5 -> 0}, b : Fin 1 -> List 1 (Option Bool) := {3 -> 1, 0 -> 0}}) by X
+law early : Path (List 2 Bool) (observe (unfold A 0) {a 0}) (cons true (cons false nil)) := refl
+law late : Path (List 2 Bool) (observe (unfold A 1) {a 0}) (cons false (cons true nil)) := refl
+law one : Path (List 1 (Option Bool)) (observe (unfold A 0) {b 0}) (cons (some true) nil) := refl
+law gone : Path (List 1 (Option Bool)) (observe (unfold A 1) {b 0}) nil := refl

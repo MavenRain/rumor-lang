@@ -1,0 +1,7 @@
+def twist : I -> I -> I -> I := fun (l : I) => fun (r : I) => fun (x : I) => meet l (meet x r)
+law still : Path (I -> I) (fun (x : I) => twist 1 1 x) (fun (x : I) => x) := refl
+law after : Path (I -> I -> I -> I -> I -> I) (fun (a : I) => fun (b : I) => fun (l : I) => fun (r : I) => fun (x : I) => twist a b (twist l r x)) (fun (a : I) => fun (b : I) => fun (l : I) => fun (r : I) => fun (x : I) => twist (meet a l) (meet r b) x) := refl
+law low : Path (I -> I -> I) (fun (l : I) => fun (r : I) => twist l r 0) (fun (l : I) => fun (r : I) => 0) := refl
+law high : Path (I -> I -> I) (fun (l : I) => fun (r : I) => twist l r 1) (fun (l : I) => fun (r : I) => meet l r) := refl
+law past : Path (I -> I -> I) (fun (r : I) => fun (x : I) => twist 0 r x) (fun (r : I) => fun (x : I) => 0) := refl
+law future : Path (I -> I -> I) (fun (l : I) => fun (x : I) => twist l 0 x) (fun (l : I) => fun (x : I) => 0) := refl

@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Set 1 (trunc -1 Bool)) (union (only (squash true)) (only (squash false))) over := refl

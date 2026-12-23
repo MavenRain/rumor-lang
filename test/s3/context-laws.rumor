@@ -1,0 +1,7 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def c : carrier (Tw M) := pair 1 2
+law acted : Path (carrier M) (act M c 0) 2 := refl
+law left : Path (carrier M) (act M (pair 1 0) 0) 1 := refl
+law right : Path (carrier M) (act M (pair 0 2) 1) 2 := refl
+law unit : Path (carrier (Tw M)) (one (Tw M)) (pair 0 0) := refl
+law order : Path (carrier (Tw M)) (times (Tw M) (pair 1 1) (pair 2 2)) (pair 2 1) := refl

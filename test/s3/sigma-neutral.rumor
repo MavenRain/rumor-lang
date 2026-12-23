@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path ((x : Bool) -> (select x {Bool, Fin 3}) -> (select x {Bool, Fin 3}) -> (select x {Bool, Fin 3})) (fun (x : Bool) => fun (u : select x {Bool, Fin 3}) => fun (v : select x {Bool, Fin 3}) => u) (fun (x : Bool) => fun (u : select x {Bool, Fin 3}) => fun (v : select x {Bool, Fin 3}) => v) := refl

@@ -1,0 +1,1 @@
+def T : Monoid -> Type := fun (N : Monoid) => carrier N

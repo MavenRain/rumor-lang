@@ -1,0 +1,2 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def R : Type := quot (cell {ax : Fin 1 := {1}, bx : Fin 1 := {1}, cx : Fin 1 := {1}, dx : Fin 1 := {1}, ex : Fin 1 := {1}, fx : Fin 1 := {1}, gx : Fin 1 := {1}, hx : Fin 1 := {1}, aw : Fin 1 := {1}, bw : Fin 1 := {1}, cw : Fin 1 := {1}, dw : Fin 1 := {1}, ew : Fin 1 := {1}, fw : Fin 1 := {1}, gw : Fin 1 := {1}, z : Fin 1 := {1}}) by M

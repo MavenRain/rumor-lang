@@ -1,0 +1,10 @@
+def p : Set 1 (Set 1 Bool) := only over
+def q : Set 1 (Set 2 Bool) := only over
+def r : Map 1 (Set 1 Bool) Bool := put over true blank
+def s : Set 1 (Map 2 Bool Bool) := only over
+def t : Set 1 (Set 2 (Fin 3)) := only over
+law small : Path (Bool -> Option Bool) (fun (x : Bool) => member (union (only x) (only true)) p) (fun (x : Bool) => member (union (only true) (only x)) p) := refl
+law large : Path (Bool -> Option Bool) (fun (x : Bool) => member (union (only x) (only true)) q) (fun (x : Bool) => member (union (only true) (only x)) q) := refl
+law keys : Path (Bool -> Option (Option Bool)) (fun (x : Bool) => get (union (only x) (only true)) r) (fun (x : Bool) => get (union (only true) (only x)) r) := refl
+law items : Path (Bool -> Option Bool) (fun (x : Bool) => member (put true x (put false true blank)) s) (fun (x : Bool) => member (put false true (put true x blank)) s) := refl
+law three : Path (Fin 3 -> Option Bool) (fun (x : Fin 3) => member (union (only x) (union (only 0) (only 1))) t) (fun (x : Fin 3) => member (union (union (only 1) (only x)) (only 0)) t) := refl

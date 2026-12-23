@@ -1,0 +1,1 @@
+def s : Set 1 Bool := only 2

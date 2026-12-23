@@ -1,0 +1,2 @@
+def S : Type := Set 1 Bool
+def T : Type := Set 1 Bool Bool

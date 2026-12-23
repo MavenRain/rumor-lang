@@ -6,9 +6,9 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## S2 interface
+## S3 interface
 
-- `build/langc --version` prints `rumor-lang 0.1.0 (S2 checker)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S3 checker)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
   empty file or a file with only comments passes with zero counts. The
   checker stops at the first refusal. `counts.typed` is the number of
@@ -22,17 +22,20 @@ Rumor targets gossip networks that send coded packets. See the
 - Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault. The
   grammar, the checker rules, the limits and the codes are in
   [SYNTAX.md](docs/SYNTAX.md).
-- There is no store, coder or network yet. S3 adds the quotients and the
-  elements of `Fin`.
+- S3 checks finite types, quotients, `select` and `trunc -1`. Other
+  truncation levels, imports, contracts and strings give `NOT_YET`. There
+  is no store, coder or network yet.
 
 ## Gate
 
-Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`
-and `s2 gate: ok`. The gate builds C99 with TinyCC and `-Wall -Werror`.
+Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
+`s2 gate: ok` and `s3 gate: ok`. The gate builds C99 with TinyCC and
+`-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
-accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`, the
-checker can refuse a `.rumor` file. The expected output gives the
-result. The C test in `test/s2/recheck.c` checks the counts on two
+accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/` and
+`test/s3/`, a `.stderr` file beside a `.rumor` file means the checker
+must refuse it. An S3 case with a `.fmt` file tests only formatting.
+The C test in `test/s2/recheck.c` checks the counts on two
 calls with the same parsed file, both for success and for refusal.
 
 ## Changes

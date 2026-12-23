@@ -1,0 +1,8 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def R : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M
+law same : Path R (push react 0 (push react 0 empty)) (push react 0 empty) := refl
+law wins : Path R (push unreact 0 (push react 0 empty)) (push unreact 0 empty) := refl
+law joined : Path R (append (push react 0 empty) (push unreact 0 empty)) (push unreact 0 empty) := refl
+def r : R := push react 0 empty
+law image : Path (carrier M) (fold r) 1 := refl
+law twice : Path (carrier M) (fold (append r r)) 1 := refl

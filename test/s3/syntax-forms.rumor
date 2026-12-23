@@ -1,0 +1,18 @@
+-- Tables
+def Two:Monoid:=monoid 02 00 {0,1,1,1}
+def Deep:Monoid:=monoid 2 0 03 { 0 , 1, 1, 1 }
+def None:Monoid:=monoid 0 0 {}
+-- Presentations
+def Grants:Presentation:=present(cell{grant:Fin 2:={0,1},clear:Unit:={},keep:A})by Two
+def Reads:Presentation:=present(cocell{read:Id->Bool:={0->0,1->01}})by(Two)
+def Q:Type:=quot(cell{grant:Fin 2:={0,1}})by(monoid 2 0{0,1,1,1})
+def R:Type:=quot(Grants)
+def S:Type:=quot(family 1)
+-- Operations
+def a:R:=push grant(1)(push clear unit(empty))
+def b:Bool:=(observe s{read 0,read(next 1)})true
+def c:Bool->Type:=fun(x:Bool)=>select x{Fin 0,(Unit)}
+def d:Type:=trunc -1 A->trunc -1(A->B)
+def e:Type:=trunc -0 A->trunc 2 A->trunc -02 A
+def f:T:=g(trunc -1 A)(select x{})(observe q{})(present(cell{})by M)
+def g:T:=Sigma A(fun(x:A)=>B x)

@@ -1,0 +1,1 @@
+def p : Sigma Bool (fun (x : Bool) => select x {Bool, Fin 3}) := pair true true

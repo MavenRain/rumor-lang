@@ -1,0 +1,1 @@
+def Q : Type := present (cocell {a : Fin 1 -> Fin 1 := {0 -> 0}}) by I

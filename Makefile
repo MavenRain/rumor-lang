@@ -2,8 +2,8 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c
-HEADERS := src/syntax.h src/kernel.h
+SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c
+HEADERS := src/syntax.h src/kernel.h src/finite.h
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -22,7 +22,17 @@ S2_FAULTS := $(patsubst test/s2/%.bad,$(S2)/%.refusal,$(wildcard test/s2/*.bad))
 S2_FULL := $(S2)/arena-full.valid
 S2_OVER := $(S2)/arena-over.refused
 
-.PHONY: build check s0 s1 s2 clean
+# A .rumor file with a .fmt file has undefined names: only fmt reads it. One
+# with a .stderr file is refused. A .bad file is refused by the parser.
+S3 := $(BUILD)/s3
+S3_FORMS := $(patsubst test/s3/%.fmt,$(S3)/%.form,$(wildcard test/s3/*.fmt))
+S3_ERRORS := $(patsubst test/s3/%.stderr,%,$(wildcard test/s3/*.stderr))
+S3_NAMES := $(filter-out $(patsubst $(S3)/%.form,%,$(S3_FORMS)),$(patsubst test/s3/%.rumor,%,$(wildcard test/s3/*.rumor)))
+S3_VALID := $(patsubst %,$(S3)/%.valid,$(filter-out $(S3_ERRORS),$(S3_NAMES)))
+S3_REFUSED := $(patsubst %,$(S3)/%.refused,$(filter $(S3_ERRORS),$(S3_NAMES)))
+S3_FAULTS := $(patsubst test/s3/%.bad,$(S3)/%.refusal,$(wildcard test/s3/*.bad))
+
+.PHONY: build check s0 s1 s2 s3 clean
 
 build: $(LANGC)
 
@@ -30,7 +40,7 @@ $(LANGC): $(SOURCES) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES)
 
-check: s0 s1 s2
+check: s0 s1 s2 s3
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -200,6 +210,48 @@ $(S2)/format.ok: test/s2/format.rumor test/s2/format.fmt $(LANGC) Makefile | $(S
 	$(LANGC) fmt $@.once > $@.twice
 	cmp $@.once $@.twice
 	$(LANGC) fmt --check $@.once
+	touch $@
+
+s3: $(S3_FORMS) $(S3_VALID) $(S3_REFUSED) $(S3_FAULTS)
+	@echo "s3 gate: ok"
+
+$(S3):
+	mkdir -p $(S3)
+
+$(S3_FORMS): $(S3)/%.form: test/s3/%.rumor test/s3/%.fmt $(LANGC) Makefile | $(S3)
+	$(LANGC) fmt $< > $@.once
+	cmp $@.once test/s3/$*.fmt
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) fmt --check $@.once
+	touch $@
+
+$(S3_VALID): $(S3)/%.valid: test/s3/%.rumor test/s3/%.expected $(LANGC) Makefile | $(S3)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json test/s3/$*.expected
+	test ! -s $@.err
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) check --json $@.once > $@.again
+	cmp $@.again test/s3/$*.expected
+	touch $@
+
+define s3_refusal
+$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+cmp $@.json test/s3/$*.expected
+cmp $@.err test/s3/$*.stderr
+endef
+
+$(S3_REFUSED): $(S3)/%.refused: test/s3/%.rumor test/s3/%.expected test/s3/%.stderr $(LANGC) Makefile | $(S3)
+	$(s3_refusal)
+	$(s2_same)
+
+$(S3_FAULTS): $(S3)/%.refusal: test/s3/%.bad test/s3/%.expected test/s3/%.stderr $(LANGC) Makefile | $(S3)
+	$(s3_refusal)
+	$(LANGC) fmt $< > $@.fmt 2> $@.err; test $$? -eq 1
+	test ! -s $@.fmt
+	cmp $@.err test/s3/$*.stderr
 	touch $@
 
 clean:

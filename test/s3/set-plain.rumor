@@ -1,0 +1,12 @@
+def s : Set 2 Bool := union (only true) (only false)
+def t : Set 3 (Fin 3) := union (only 2) void
+def add : Bool -> Set 2 Bool := fun (x : Bool) => union (only x) (only true)
+law commute : Path (Set 2 Bool) s (union (only false) (only true)) := refl
+law twice : Path (Set 2 Bool) (union s s) s := refl
+law unitr : Path (Set 3 (Fin 3)) t (only 2) := refl
+law unitl : Path (Set 3 (Fin 3)) (union void t) (only 2) := refl
+law has : Path (Option Bool) (member 2 t) (some true) := refl
+law lacks : Path (Option Bool) (member 1 t) (some false) := refl
+law lone : Path (Option Bool) (member true (union s (only true))) (some true) := refl
+law assoc : Path (Set 3 (Fin 3)) (union (only 0) (union (only 1) (only 2))) (union (union (only 2) (only 0)) (union (only 1) (only 0))) := refl
+law late : Path (Set 2 Bool) (add true) (only true) := refl

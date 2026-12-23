@@ -1,0 +1,8 @@
+def v : Set 1 Bool := void
+def o : Set 1 Bool := over
+def t : Set 1 Bool := only true
+law none1 : Path (Option Bool) (member true o) none := refl
+law yes : Path (Option Bool) (member true t) (some true) := refl
+law no : Path (Option Bool) (member false t) (some false) := refl
+law empty1 : Path (Bool -> Option Bool) (fun (x : Bool) => member x v) (fun (x : Bool) => some false) := refl
+law inline : Path (Option Bool) (let s : Set 1 Bool := only true in member true s) (some true) := refl

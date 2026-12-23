@@ -1,0 +1,2 @@
+def F : Set 2 (Fin 4) -> Type := fun (x : Set 2 (Fin 4)) => select x {Unit, Unit, Unit, Unit, Unit, Unit, Unit, Unit, Unit, Unit, Fin 3, Unit}
+law total : Path Type (digits (classes (Sigma (Set 2 (Fin 4)) F))) (Fin 14) := refl

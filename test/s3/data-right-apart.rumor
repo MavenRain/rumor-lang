@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (Sum Unit Bool) (Sum Unit Unit) := refl

@@ -1,0 +1,1 @@
+langc: MONOID_EXPECT: 1:52: expected a concrete monoid (use a checked table or twist)

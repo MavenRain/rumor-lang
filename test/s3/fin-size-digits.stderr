@@ -1,0 +1,1 @@
+langc: FINITE_DIGITS: 1:17: finite numeral exceeds 128 digits (use a shorter numeral or a symbolic size)

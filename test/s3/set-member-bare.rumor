@@ -1,0 +1,1 @@
+def f : Bool -> Set 2 Bool -> Option Bool := fun (x : Bool) => fun (s : Set 2 Bool) => member x (union (only x) s)

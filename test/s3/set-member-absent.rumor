@@ -1,0 +1,2 @@
+def s : Set 1 Bool := only true
+law bad : Path (Bool -> Option Bool) (fun (x : Bool) => member x s) (fun (x : Bool) => some false) := refl

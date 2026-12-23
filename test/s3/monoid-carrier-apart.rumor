@@ -1,0 +1,1 @@
+law bad : Path Type (carrier (monoid 2 0 {0, 1, 1, 1})) (carrier (monoid 2 0 {0, 1, 1, 0})) := refl

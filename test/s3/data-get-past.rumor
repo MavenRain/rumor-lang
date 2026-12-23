@@ -1,0 +1,2 @@
+def m : Bool -> Map 2 Bool Bool := fun (x : Bool) => put x true (put false false blank)
+law bad : Path (Bool -> Option (Option Bool)) (fun (x : Bool) => get false (m x)) (fun (x : Bool) => some (some false)) := refl

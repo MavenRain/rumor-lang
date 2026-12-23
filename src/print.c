@@ -54,7 +54,9 @@ static Rank rank(const Term *t)
     case LAMBDA: case PI: case FUNCTION: case LINE_TERM: case LET_TERM: return ANY;
     case FINITE: case APPLY: case SIMPLE_PATH: case DEPENDENT_PATH:
     case MEET_TERM: case JOIN_TERM: case QUOTIENT:
-    case AT_TERM: case TRANSPORT_TERM: case HCOMP_TERM: return APPLIED;
+    case AT_TERM: case TRANSPORT_TERM: case HCOMP_TERM:
+    case MONOID_TERM: case PRESENT_TERM: case PUSH_TERM:
+    case OBSERVE_TERM: case SELECT_TERM: case TRUNC_TERM: return APPLIED;
     }
     return ANY;
 }
@@ -107,14 +109,81 @@ static void apply(Output *out, const Term *t)
         operand(out, arg->term);
 }
 
-static void quotient(Output *out, const Term *t)
+/* Each entry prints the parts that the parser gave it. */
+static void entries(Output *out, const TableEntry *first)
+{
+    const TableEntry *entry;
+    word(out, " {");
+    for (entry = first; entry != NULL; entry = entry->next) {
+        int query = entry->first.kind == NAME;
+        if (entry->first.kind != BAD)
+            token(out, &entry->first);
+        if (entry->second.kind == NUMBER) {
+            word(out, " -> ");
+            token(out, &entry->second);
+        }
+        if (query)
+            operand(out, entry->arg);
+        else if (entry->arg != NULL)
+            term(out, entry->arg, ANY);
+        if (entry->next != NULL)
+            word(out, ", ");
+    }
+    word(out, "}");
+}
+
+static void monoid(Output *out, const Term *t)
+{
+    word(out, "monoid ");
+    token(out, &t->as.table.size);
+    word(out, " ");
+    token(out, &t->as.table.unit);
+    if (t->as.table.depth.kind == NUMBER) {
+        word(out, " ");
+        token(out, &t->as.table.depth);
+    }
+    entries(out, t->as.table.rows);
+}
+
+static void push(Output *out, const Term *t)
+{
+    word(out, "push ");
+    token(out, &t->as.operation.name);
+    operand(out, t->as.operation.arg);
+    operand(out, t->as.operation.target);
+}
+
+static void inspect(Output *out, const char *name, const Term *t)
+{
+    word(out, name);
+    operand(out, t->as.operation.target);
+    entries(out, t->as.operation.entries);
+}
+
+static void truncation(Output *out, const Term *t)
+{
+    word(out, t->as.trunc.negative ? "trunc -" : "trunc ");
+    text(out, t->as.trunc.level);
+    operand(out, t->as.trunc.type);
+}
+
+static void quotient(Output *out, const char *name, const Term *t)
 {
     const Field *field;
-    word(out, t->as.quotient.kind == CELL ? "quot (cell {" : "quot (cocell {");
+    word(out, name);
+    if (t->as.quotient.presentation != NULL) {
+        operand(out, t->as.quotient.presentation);
+        return;
+    }
+    word(out, t->as.quotient.kind == CELL ? " (cell {" : " (cocell {");
     for (field = t->as.quotient.fields; field != NULL; field = field->next) {
-        text(out, field->name);
+        token(out, &field->name);
         word(out, " : ");
         term(out, field->type, ANY);
+        if (field->mapped) {
+            word(out, " :=");
+            entries(out, field->rows);
+        }
         if (field->next != NULL)
             word(out, ", ");
     }
@@ -236,7 +305,25 @@ static void body(Output *out, const Term *t)
         interval(out, "join", t);
         break;
     case QUOTIENT:
-        quotient(out, t);
+        quotient(out, "quot", t);
+        break;
+    case PRESENT_TERM:
+        quotient(out, "present", t);
+        break;
+    case MONOID_TERM:
+        monoid(out, t);
+        break;
+    case PUSH_TERM:
+        push(out, t);
+        break;
+    case OBSERVE_TERM:
+        inspect(out, "observe", t);
+        break;
+    case SELECT_TERM:
+        inspect(out, "select", t);
+        break;
+    case TRUNC_TERM:
+        truncation(out, t);
         break;
     case LET_TERM:
         local(out, t);

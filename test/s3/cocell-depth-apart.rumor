@@ -1,0 +1,2 @@
+def E : Presentation := present (cocell {o : Fin 1 -> Fin 2 := {0 -> 0, 0 -> 2, 1 -> 2}}) by (monoid 3 0 2 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law bad : Path (quot E) (unfold E 0) (unfold E 1) := refl

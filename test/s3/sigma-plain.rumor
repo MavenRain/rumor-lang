@@ -1,0 +1,10 @@
+def F : Bool -> Type := fun (x : Bool) => select x {Bool, Fin 3}
+def p : Sigma Bool F := pair true 2
+def q : Sigma Bool F := pair false true
+def rank : Sigma Bool F -> Fin 5 := fun (x : Sigma Bool F) => select x {0, 1, 2, 3, 4}
+law one : Path Bool (first p) true := refl
+law two : Path (Fin 3) (second p) 2 := refl
+law three : Path Bool (second q) true := refl
+law low : Path (Fin 5) (rank q) 1 := refl
+law high : Path (Fin 5) (rank p) 4 := refl
+law flat : Path Type (Sigma Bool (fun (x : Bool) => Unit)) (Product Bool Unit) := refl

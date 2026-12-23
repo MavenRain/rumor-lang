@@ -1,0 +1,4 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def A : Presentation := present (cocell {a : Fin 1 -> Map 2 Bool Bool := {5 -> 1, 7 -> 0}}) by X
+law early : Path (Map 2 Bool Bool) (observe (unfold A 0) {a 0}) (put false true (put true false blank)) := refl
+law late : Path (Map 2 Bool Bool) (observe (unfold A 1) {a 0}) (put true true (put false false blank)) := refl

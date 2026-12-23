@@ -1,0 +1,2 @@
+def H : Presentation := present (cocell {o : Fin 2 -> Fin 2 := {1 -> 0, 1 -> 1, 0 -> 1, 1 -> 1}}) by (monoid 2 0 {0, 1, 1, 0})
+law bad : Path (Fin 2 -> Fin 2) (fun (x : Fin 2) => observe (unfold H 1) {o x}) (fun (x : Fin 2) => 0) := refl

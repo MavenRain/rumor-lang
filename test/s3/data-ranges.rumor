@@ -1,0 +1,8 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def A : Presentation := present (cocell {a : Fin 1 -> Option Bool := {0 -> 1, 2 -> 0}, b : Fin 1 -> Sum Bool Unit := {2 -> 1, 1 -> 0}, c : Fin 1 -> Unit := {0 -> 0, 0 -> 1}, d : Fin 1 -> Bool := {1 -> 0, 0 -> 1}}) by X
+law gone : Path (Option Bool) (observe (unfold A 0) {a 0}) none := refl
+law kept : Path (Option Bool) (observe (unfold A 1) {a 0}) (some true) := refl
+law ends : Path (Sum Bool Unit) (observe (unfold A 0) {b 0}) (inr unit) := refl
+law starts : Path (Sum Bool Unit) (observe (unfold A 1) {b 0}) (inl true) := refl
+law only : Path Unit (observe (unfold A 1) {c 0}) unit := refl
+law bit : Path Bool (observe (unfold A 0) {d 0}) true := refl

@@ -1,0 +1,13 @@
+law idem : Path (Set 2 Bool -> Set 2 Bool) (fun (s : Set 2 Bool) => union s s) (fun (s : Set 2 Bool) => s) := refl
+law swap : Path (Set 2 Bool -> Set 2 Bool -> Set 2 Bool) (fun (s : Set 2 Bool) => (fun (t : Set 2 Bool) => union s t)) (fun (s : Set 2 Bool) => (fun (t : Set 2 Bool) => union t s)) := refl
+law move : Path (Set 2 Bool -> Set 2 Bool -> Set 2 Bool -> Set 2 Bool) (fun (s : Set 2 Bool) => (fun (t : Set 2 Bool) => (fun (r : Set 2 Bool) => union s (union t r)))) (fun (s : Set 2 Bool) => (fun (t : Set 2 Bool) => (fun (r : Set 2 Bool) => union (union t s) r))) := refl
+law point : Path (Bool -> Set 1 Bool) (fun (x : Bool) => union (only x) (only x)) (fun (x : Bool) => only x) := refl
+def duo : Bool -> Set 2 Bool := fun (x : Bool) => union (only false) (only x)
+law self : Path (Bool -> Option Bool) (fun (x : Bool) => member x (duo x)) (fun (x : Bool) => some true) := refl
+def near : Fin 3 -> Set 2 (Fin 3) := fun (x : Fin 3) => union (only x) (only 0)
+def lone : Fin 3 -> Set 2 (Fin 3) := fun (x : Fin 3) => only x
+def trio : Fin 3 -> Set 3 (Fin 3) := fun (x : Fin 3) => union (only 2) (union (only 0) (only x))
+law past : Path (Fin 3 -> Option Bool) (fun (x : Fin 3) => member 1 (near x)) (fun (x : Fin 3) => member 1 (lone x)) := refl
+def edge : Fin 3 -> Set 3 (Fin 3) := fun (x : Fin 3) => union (only x) (only 0)
+law drop : Path (Fin 3 -> Option Bool) (fun (x : Fin 3) => member 1 (trio x)) (fun (x : Fin 3) => member 1 (edge x)) := refl
+law choice : Path (Bool -> Set 1 Bool) (fun (x : Bool) => union (select x {void, only true}) (select x {void, only true})) (fun (x : Bool) => select x {void, only true}) := refl

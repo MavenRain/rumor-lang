@@ -1,0 +1,1 @@
+def Q : Type := quot (cocell {a : Fin 1 := {0 -> 0}}) by M

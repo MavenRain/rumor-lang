@@ -1,0 +1,1 @@
+def C : T := quot (cocell {read : A -> B := {0}}) by M

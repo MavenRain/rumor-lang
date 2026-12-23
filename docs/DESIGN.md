@@ -1,11 +1,12 @@
-# rumor-lang design (S0 draft, 2026-12-22)
+# rumor-lang design (draft, updated in S3, 2026-12-23)
 
 Claude chose the working name. A rumor spreads by gossip and each teller
 retells it. The owner can change the name (NAME in section 14). Source
-files use `.rumor`. This draft states the intended language. Only the S0
-stub exists. Statements about outside systems come from memory unless
-section 16 names a source. The slice that uses each one starts with a
-check of the source.
+files use `.rumor`. This draft states the intended language. S0 to S3
+exist: the parser, the canonical printer, the kernel, the finite types and
+the quotients. The rest is intended. Statements about outside systems come
+from memory unless section 16 names a source. The slice that uses each one
+starts with a check of the source.
 
 ## 1. Summary
 
@@ -68,9 +69,10 @@ observes the past of a packet: the span already known and the recodings
 already used. The right part observes its future: which later decodes the
 packet can change. A packet inside the known span changes none.
 
-The computational interval is the twisted interval Tw(2). S3 defines it
-from the Dedekind interval and checks its laws. S19 asks if a primitive
-Tw(2) gives better reduction (DECIDE-2).
+The computational interval is the twisted interval Tw(2). It is not built
+in. An S3 test program defines it from the Dedekind interval, and the
+checker accepts its laws. S19 asks if a primitive Tw(2) gives better
+reduction (DECIDE-2).
 
 ### 3.3 Rule F1 (finiteness)
 
@@ -80,11 +82,18 @@ counts stay symbolic until a request needs digits. Each capacity (number
 width, symbols, generation size, nodes, recodings, peers) is part of a
 type.
 
-### 3.4 Derived types
+### 3.4 Finite data types
 
-The prelude derives Unit, Bool, `Fin n`, sums, products, Sigma, Option,
-`List n A` (at most n elements), `Bytes n`, `Set n A` and `Map n K V` as
-presentations. Functions between finite types are kernel Pi terms. An
+The checker has these types built in: `Fin n`, `Unit`, `Bool`, `Option A`,
+`Sum A B`, `Product A B`, `Sigma A F`, `List n A` (at most n elements),
+`Bytes n`, `Word`, `Set n A` and `Map n K V`. They are a stated exception
+to the rule that data types come only from `quot` (DECIDE-1). The reason
+is a limit of the checker: a checked monoid table has at most 16 elements,
+so a quotient cannot give `Bytes 32` or `Fin 1000`. Types that a program
+defines come only from `quot`.
+
+`Set n A` and `Map n K V` have one element `over` for each result above
+the capacity n. Functions between finite types are kernel Pi terms. An
 h-proposition is `trunc -1 A`.
 
 ### 3.5 Network values as quotients
@@ -424,8 +433,9 @@ decode them without this library.
 
 ## 10. Modules and imports
 
-The request does not name imports. The prelude needs them, so the plan
-has four forms, before all other items (DECIDE-10):
+The request does not name imports. The types of section 3.4 are built in,
+so they do not need a prelude. A program in more than one file needs
+imports, so the plan has four forms, before all other items (DECIDE-10):
 
 - `import "path/file.rumor"` imports all definitions of a file.
 - `import "path/file.rumor" (a, b)` imports a selection.
@@ -488,13 +498,14 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
 
 ## 14. Owner decisions
 
-The targets, the WASM hosts, the wire order and the rational coefficients
-are decided. The items below use the default until the owner rules.
+The targets, the WASM hosts, the wire order, the rational coefficients and
+DECIDE-1 are decided. The other items below use the default until the
+owner rules.
 
 | Item | Question | Default |
 | --- | --- | --- |
 | NAME | Name of the language | rumor-lang and `.rumor` |
-| DECIDE-1 | Reading of "only type formers" | Data types come only from `quot`. Pi, Path, PathP, Glue, universes and truncation are kernel formers. |
+| DECIDE-1 | Reading of "only type formers" | Decided. Owner answer of 2026-12-23: the types of section 3.4 are built into the checker, as a stated exception. Types that a program defines come only from `quot`. `Set n A` and `Map n K V` have one overflow element, `over`. Pi, Path, PathP, Glue, universes and truncation are kernel formers. |
 | DECIDE-2 | Tw(2) | Defined in S3. A primitive is a proposal for S19. |
 | DECIDE-3 | Meaning of `combine` between nodes | Observe packets at nodes. The alternative is exact polynomials: the degree, and so the number of rows, grows by one at each recoding. |
 | DECIDE-4 | Coefficient set | -1, 0 and 1 at each node. |

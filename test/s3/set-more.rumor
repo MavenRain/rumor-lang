@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Set 3 (Fin 3)) (union (only 0) (union (only 1) (only 2))) (union (only 0) (only 1)) := refl

@@ -1,0 +1,2 @@
+def G : Presentation := present (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law bad : Path Type (quot G) (quot (cocell {see : Fin 1 -> Fin 3 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})) := refl

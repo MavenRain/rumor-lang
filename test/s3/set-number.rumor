@@ -1,0 +1,1 @@
+def b : Option Bool := member 1 (union (only 0) void)

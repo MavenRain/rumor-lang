@@ -1,0 +1,1 @@
+def M : Monoid := monoid 2 0 {0, 1, 1, 1, 1}

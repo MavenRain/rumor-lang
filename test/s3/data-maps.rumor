@@ -1,0 +1,8 @@
+def m : Map 2 Bool (Fin 3) := put true 2 (put false 1 blank)
+def e : Map 3 (Fin 3) (Fin 3) := blank
+law hit : Path (Option (Option (Fin 3))) (get true m) (some (some 2)) := refl
+law far : Path (Option (Option (Fin 3))) (get false m) (some (some 1)) := refl
+law miss : Path (Option (Option (Fin 3))) (get 2 e) (some none) := refl
+law swap : Path (Map 2 Bool (Fin 3)) (put true 2 (put false 1 blank)) (put false 1 (put true 2 blank)) := refl
+law over : Path (Map 2 Bool (Fin 3)) (put true 2 (put true 1 blank)) (put true 2 blank) := refl
+law deep : Path (Map 2 Bool (Fin 3)) (put true 2 (put false 0 (put true 1 blank))) (put true 2 (put false 0 blank)) := refl

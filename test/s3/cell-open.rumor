@@ -1,0 +1,7 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def R : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M
+law again : Path (R -> Fin 1 -> R) (fun (h : R) => fun (x : Fin 1) => push react x (push react 0 h)) (fun (h : R) => fun (x : Fin 1) => push react 0 h) := refl
+law left : Path (R -> R) (fun (h : R) => append empty h) (fun (h : R) => h) := refl
+law right : Path (R -> R) (fun (h : R) => append h empty) (fun (h : R) => h) := refl
+law moved : Path (R -> R -> R -> R) (fun (f : R) => fun (g : R) => fun (h : R) => append (append f g) h) (fun (f : R) => fun (g : R) => fun (h : R) => append f (append g h)) := refl
+law folded : Path (R -> R -> carrier M) (fun (g : R) => fun (h : R) => fold (append g h)) (fun (g : R) => fun (h : R) => times M (fold g) (fold h)) := refl

@@ -1,0 +1,2 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+law bad : Path Monoid (Tw X) (Tw (monoid 2 0 {0, 1, 1, 1})) := refl

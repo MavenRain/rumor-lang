@@ -1,0 +1,4 @@
+def over : I -> I -> I -> I := fun (l : I) => fun (r : I) => fun (m : I) => meet (meet l m) r
+law still : Path (I -> I) (fun (m : I) => over 1 1 m) (fun (m : I) => m) := refl
+law chain : Path (I -> I -> I -> I -> I -> I) (fun (a : I) => fun (b : I) => fun (l : I) => fun (r : I) => fun (m : I) => over a b (over l r m)) (fun (a : I) => fun (b : I) => fun (l : I) => fun (r : I) => fun (m : I) => over (meet a l) (meet r b) m) := refl
+law assoc : Path (I -> I -> I -> I) (fun (a : I) => fun (b : I) => fun (c : I) => meet (meet a b) c) (fun (a : I) => fun (b : I) => fun (c : I) => meet a (meet b c)) := refl

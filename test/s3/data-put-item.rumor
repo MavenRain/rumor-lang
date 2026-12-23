@@ -1,0 +1,1 @@
+def x : Map 1 Bool Bool := put true unit blank

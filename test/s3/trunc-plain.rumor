@@ -1,0 +1,6 @@
+def T : Type := trunc -1 Bool
+law point : Path T (squash true) (squash false) := refl
+law any : Path (T -> T -> T) (fun (x : T) => fun (y : T) => x) (fun (x : T) => fun (y : T) => y) := refl
+law out : Path (T -> Fin 2) (fun (x : T) => select x {1}) (fun (x : T) => 1) := refl
+law eta : Path ((Bool -> T) -> Bool -> T) (fun (f : Bool -> T) => f) (fun (f : Bool -> T) => fun (x : Bool) => f x) := refl
+law back : Path ((Bool -> T) -> Bool -> T) (fun (f : Bool -> T) => fun (x : Bool) => f x) (fun (f : Bool -> T) => f) := refl

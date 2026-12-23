@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":0,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"PARSE_EXPECT","def":"C","line":1,"col":47,"message":"expected ->","hint":"write an answer row as answer -> next"}]}

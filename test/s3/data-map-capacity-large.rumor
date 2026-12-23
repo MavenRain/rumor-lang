@@ -1,0 +1,1 @@
+def T : Type := Map 65536 Bool Bool

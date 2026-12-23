@@ -1,0 +1,2 @@
+def H : Presentation := present (cell {a : Fin 1 := {1}}) by (monoid 2 0 {0, 1, 1, 0})
+def x : Fin 1 := unfold H 0

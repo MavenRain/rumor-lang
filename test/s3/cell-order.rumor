@@ -1,0 +1,2 @@
+def R : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law bad : Path R (push react 0 (push unreact 0 empty)) (push unreact 0 (push react 0 empty)) := refl

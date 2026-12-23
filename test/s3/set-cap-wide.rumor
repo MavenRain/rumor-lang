@@ -1,0 +1,1 @@
+def f : Set 6 (Fin 6) -> Bool := fun (x : Set 6 (Fin 6)) => select x {true}

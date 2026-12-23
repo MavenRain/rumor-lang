@@ -1,0 +1,6 @@
+def B : Monoid := monoid 5 0 {0, 1, 2, 3, 4, 1, 2, 3, 4, 4, 2, 3, 4, 4, 4, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4}
+law sum : Path (carrier B) (times B 1 2) 3 := refl
+law above : Path (carrier B) (times B 2 2) 4 := refl
+law before : Path (carrier B) (times B 4 1) 4 := refl
+law after : Path (carrier B) (times B 1 4) 4 := refl
+law stays : Path (carrier B) (times B (times B 3 1) 0) 4 := refl

@@ -1,0 +1,9 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def D : Presentation := present (cocell {o : Fin 1 -> Fin 2 := {0 -> 0, 0 -> 2, 1 -> 2}}) by (monoid 3 0 1 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+def C : Type := quot (cell {all : (quot D) := {1, 2}}) by M
+def c : C := push all (unfold D 2) empty
+law picked : Path (carrier M) (fold c) 2 := refl
+def V : Type := quot (cell {a : Fin 1 := {2}}) by M
+def U : Presentation := present (cocell {q : Fin 1 -> (quot D) := {1 -> 0}, h : Fin 1 -> V := {1 -> 0}}) by (monoid 1 0 {0})
+law stage : Path (quot D) (observe (unfold U 0) {q 0}) (unfold D 2) := refl
+law story : Path V (observe (unfold U 0) {h 0}) (push a 0 empty) := refl

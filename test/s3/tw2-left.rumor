@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (I -> I -> I) (fun (l : I) => fun (m : I) => meet l m) (fun (l : I) => fun (m : I) => m) := refl

@@ -1,0 +1,18 @@
+def t1 : Map 1 Bool Bool -> Fin 6 := fun (m : Map 1 Bool Bool) => select m {0, 1, 2, 3, 4, 5}
+def t2 : Map 2 Bool Bool -> Fin 10 := fun (m : Map 2 Bool Bool) => select m {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}
+law r10 : Path (Fin 6) (t1 blank) 0 := refl
+law r11 : Path (Fin 6) (t1 (put false false blank)) 1 := refl
+law r12 : Path (Fin 6) (t1 (put false true blank)) 2 := refl
+law r13 : Path (Fin 6) (t1 (put true false blank)) 3 := refl
+law r14 : Path (Fin 6) (t1 (put true true blank)) 4 := refl
+law r15 : Path (Fin 6) (t1 over) 5 := refl
+law r20 : Path (Fin 10) (t2 blank) 0 := refl
+law r21 : Path (Fin 10) (t2 (put false false blank)) 1 := refl
+law r22 : Path (Fin 10) (t2 (put false true blank)) 2 := refl
+law r23 : Path (Fin 10) (t2 (put true false blank)) 3 := refl
+law r24 : Path (Fin 10) (t2 (put false false (put true false blank))) 4 := refl
+law r25 : Path (Fin 10) (t2 (put false true (put true false blank))) 5 := refl
+law r26 : Path (Fin 10) (t2 (put true true blank)) 6 := refl
+law r27 : Path (Fin 10) (t2 (put false false (put true true blank))) 7 := refl
+law r28 : Path (Fin 10) (t2 (put false true (put true true blank))) 8 := refl
+law r29 : Path (Fin 10) (t2 over) 9 := refl

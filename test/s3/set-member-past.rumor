@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Set 2 Bool -> Option Bool) (fun (s : Set 2 Bool) => member true (union s (only false))) (fun (s : Set 2 Bool) => member true s) := refl

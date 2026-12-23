@@ -1,0 +1,273 @@
+#ifndef RUMOR_FINITE_H
+#define RUMOR_FINITE_H
+
+#include "kernel.h"
+
+/* The rank of an element is its number, from 0. A table needs a type
+   with at most ALPHABET_BOUND elements. */
+enum {
+    ALPHABET_BOUND = 64,
+    DIGIT_BOUND = 128,
+    TABLE_BOUND = 16,
+    QUERY_BOUND = 16,
+    CAPACITY_BOUND = 65535,
+    FINITE_BYTES = 8388608
+};
+
+/* The size of a finite type. Digits have no zero in front, so equal
+   numbers have equal text. The other forms have parts and no digits.
+   SERIES a b is 1 + a + ... + a^b, the lists of at most b elements.
+   CHOICES a b is the sum of C(a, k) * b^k for k from 0 to last, the maps with
+   at most last keys. Only CHOICES has a last. */
+typedef enum { DECIMAL, PLUS, TIMES, CHOICES, SERIES } CountForm;
+
+struct Count {
+    CountForm form;
+    unsigned last;
+    Text digits;
+    Count *a, *b;
+};
+
+/* A checked table with 1 to TABLE_BOUND elements. The product of x and y
+   is at x * size + y. The depth is the length of the longest query. A
+   twisted monoid has a base and no table. Its elements are pairs. */
+struct Monoid {
+    unsigned size, unit, depth;
+    unsigned char *table;
+    Monoid *base;
+};
+
+/* The description of a finite type. Only F_QUOT applied to a
+   presentation is a type. An element of an INDEXED or a CARRIER type is
+   an L_NUMBER with a rank below the count. Only a CARRIER has a monoid. A
+   PRODUCT has the types of the two parts, and its elements are pairs.
+   CELLS has a monoid, fields and labels. Its elements are F_WRAP of an
+   image, and labels gives the image for each rank. The states of COCELLS
+   are the elements of the monoid. Its elements are L_NUMBER with the first
+   state of a class. representative gives that state for each state, and
+   labels gives it for each rank. SINGLE has the element 0. LOGICAL has
+   false, which is 0, and true, which is 1. OPTIONAL has a type, and TAGGED
+   has two. Their elements are F_NONE, F_SOME, F_LEFT and F_RIGHT. WORDS has
+   the lists of at most bound elements of a type: F_NIL and F_CONS. MAPPING
+   has the maps from a to b with at most bound keys: F_BLANK and F_PUT. SUBSET
+   has the sets of at most bound elements of a: F_VOID, F_ONLY and F_UNION.
+   Each of these two has one more element, F_OVER, for all that is larger.
+   SIGMA has the pairs in which the type of the second part depends on the
+   first part. family has one F_BRANCH with a presentation for each element of
+   a. SQUASH is the propositional truncation of a: it has at most one
+   element. */
+typedef enum { INDEXED, CARRIER, PRODUCT, CELLS, COCELLS, SINGLE, LOGICAL, OPTIONAL, TAGGED, WORDS, MAPPING, SUBSET, SIGMA, SQUASH } Shape;
+
+struct Schema {
+    Shape shape;
+    unsigned bound;
+    Schema *a, *b;
+    Monoid *monoid;
+    Count *count;
+    Column *fields;
+    unsigned char *labels, *representative;
+    Value *family;
+};
+
+/* A field of a signature. For a cell, output has the rank of the image in
+   the monoid for each of the width elements of the domain. For a cocell,
+   the row of state x and argument y is at x * width + y. There output has
+   the rank of the answer in the range, and next has the next state. A cell
+   has no range and no next. length is the number of rows. */
+struct Column {
+    Text name;
+    Schema *domain, *range;
+    Monoid *monoid;
+    unsigned width, length;
+    unsigned char *output, *next;
+    Column *rest;
+};
+
+/* The key of a K_LITERAL value. */
+typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN } LiteralKind;
+
+/* The key of K_FINITE code and of a K_FINITE value. F_MONOID and
+   F_PRESENTATION are types and have no parts. F_TIMES has a monoid and two
+   elements. F_PAIR has two elements. F_FIRST and F_SECOND have a pair.
+   F_IMAGE has a column and an argument. F_WRAP makes a history from its
+   image, and F_FOLD gives the image of a history. F_STATE has a
+   presentation and a state. F_ANSWER and F_NEXT have a column, a state and
+   an argument. F_NONE has no part. F_SOME, F_LEFT and F_RIGHT have an
+   element. F_NIL has no part. F_CONS has an element and a list.
+   F_BLANK has no part. F_PUT has an F_ITEM, a map and a capacity. F_ITEM has
+   a key and an item. F_GET has a key, a map and a capacity. F_CHOICE has the
+   presentation of the index type, an index and the first F_BRANCH. F_BRANCH
+   has an element and the next F_BRANCH. F_VOID has no part. F_ONLY has an
+   element. F_UNION has two sets and a capacity. In a value the first set is
+   one part and the second set has the other parts. No two parts are known to
+   be equal, and no part is F_VOID or F_OVER. F_MEMBER has an element, a set
+   and a capacity. F_OVER has no part. Values have no type, so a capacity is
+   an L_NUMBER in the last part. Each operation that reads a capacity holds
+   its own, and equal compares it. F_SQUASH marks an element of a SQUASH. It
+   has that element, or no part when the source is squash x. */
+typedef enum {
+    F_QUOT, F_MONOID, F_PRESENTATION, F_TIMES, F_PAIR, F_FIRST, F_SECOND, F_IMAGE, F_WRAP, F_FOLD,
+    F_STATE, F_ANSWER, F_NEXT, F_NONE, F_SOME, F_LEFT, F_RIGHT, F_NIL, F_CONS,
+    F_BLANK, F_PUT, F_ITEM, F_GET, F_CHOICE, F_BRANCH,
+    F_VOID, F_ONLY, F_UNION, F_MEMBER, F_OVER,
+    F_SQUASH
+} Operation;
+
+/* The built-in names. A local name or an earlier declaration with the
+   same name comes first. */
+typedef enum {
+    B_MONOID, B_CARRIER, B_ONE, B_TIMES, B_TW, B_ACT, B_PAIR, B_FIRST, B_SECOND,
+    B_PRESENTATION, B_EMPTY, B_APPEND, B_FOLD, B_UNFOLD,
+    B_UNIT_TYPE, B_UNIT, B_BOOL, B_FALSE, B_TRUE, B_OPTION, B_NONE, B_SOME, B_SUM, B_LEFT, B_RIGHT,
+    B_LIST, B_BYTES, B_WORD, B_NIL, B_CONS,
+    B_MAP, B_BLANK, B_PUT, B_GET,
+    B_SET, B_VOID, B_ONLY, B_UNION, B_MEMBER, B_OVER,
+    B_PRODUCT, B_SIGMA, B_SQUASH,
+    B_CLASSES, B_DIGITS
+} Builtin;
+
+enum { BUILTIN_ARGUMENTS = 3 };
+
+extern const Fault select_index;
+extern const Fault count_expect;
+
+/* classes A is the INDEXED type with the count of A, which can be a
+   formula. digits gives that type with a DECIMAL count. */
+Judgement classes_type(Kernel *k, Scope *s, Term *t);
+Judgement digits_type(Kernel *k, Scope *s, Position at, Term *t);
+
+void *finite_space(Kernel *k, size_t size);
+void release_finite(Kernel *k);
+
+/* bounded gives max + 1 for a number above max. */
+unsigned bounded(Kernel *k, Text digits, unsigned max);
+Count *decimal_count(Kernel *k, Position at, Text digits);
+Count *natural(Kernel *k, unsigned n);
+int decimal_less(Text a, Text b);
+
+/* Each one applies the unit rules of 0 and 1, then keeps the formula.
+   count_equal compares formulas, not their digits. */
+Count *sum_count(Kernel *k, Count *a, Count *b);
+Count *product_count(Kernel *k, Count *a, Count *b);
+Count *choices_count(Kernel *k, Count *keys, Count *items, unsigned last);
+Count *series_count(Kernel *k, Count *base, Count *last);
+int count_equal(Kernel *k, Count *a, Count *b);
+
+/* to_digits gives a DECIMAL count, or a fault above 128 digits. */
+Count *to_digits(Kernel *k, Position at, Count *count);
+
+Schema *index_schema(Kernel *k, Count *count);
+Schema *make_schema(Kernel *k, Shape shape, Schema *a, Schema *b, unsigned n);
+unsigned width(Kernel *k, Schema *p);
+
+/* The number of maps with at most room keys, or a number above
+   ALPHABET_BOUND. A set is a map with one item. */
+unsigned map_count(Kernel *k, unsigned keys, unsigned items, unsigned room);
+
+/* schema_of gives NULL for a type that is not finite. */
+Schema *schema_of(Value *type);
+int same_schema(Kernel *k, Schema *a, Schema *b);
+Value *literal(Kernel *k, LiteralKind kind);
+Value *number_value(Kernel *k, Count *rank);
+Value *monoid_type(Kernel *k);
+Value *quotient(Kernel *k, Schema *p);
+int is_literal(Value *v, LiteralKind kind);
+int is_operation(Value *v, Operation op);
+Judgement known(Kernel *k, Value *closed, Value *type);
+Judgement finite_type(Kernel *k, Position at, Text size);
+Judgement finite_number(Kernel *k, Token token, Value *expected);
+
+/* The name has no other meaning. Each built-in takes all its arguments.
+   expected is NULL when no type is expected. */
+Judgement builtin_call(Kernel *k, Scope *s, Position at, Token name, Arg *arg, Value *expected);
+Judgement pair_term(Kernel *k, Scope *s, Position at, Term **args, Value *expected);
+Judgement coordinate_term(Kernel *k, Scope *s, Position at, Operation op, Term *t);
+
+/* The constructors of OPTIONAL and TAGGED need an expected type. The
+   argument is NULL for F_NONE. */
+Judgement data_type(Kernel *k, Scope *s, Shape shape, Term **args);
+Judgement constructor_term(Kernel *k, Scope *s, Position at, Operation op, Term *t, Value *expected);
+
+/* A family of finite types on a finite type with 1 to ALPHABET_BOUND
+   elements. fibre gives the type of the second part for a first part. For an
+   open first part it is a neutral choice of types. */
+Judgement sigma_type(Kernel *k, Scope *s, Term **args);
+Value *fibre(Kernel *k, Schema *p, Value *first);
+Value *element(Kernel *k, Schema *p, unsigned rank);
+
+/* irrelevant marks code whose type is a SQUASH, or a choice of them, so that
+   all elements of that type are equal. same_squash compares a marked value
+   with a value that has no mark. */
+Judgement squash_type(Kernel *k, Scope *s, Term *t);
+Judgement squash_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected);
+Code *irrelevant(Kernel *k, Judgement j);
+int same_squash(Kernel *k, Value *a, Value *b);
+
+/* The item is NULL for a list of bytes. A list needs an expected type. The
+   tail of a list has a capacity that is one less. */
+Judgement list_type(Kernel *k, Scope *s, Term *size, Term *item);
+Judgement word_type(Kernel *k);
+Judgement list_term(Kernel *k, Scope *s, Position at, Operation op, Term **args, Value *expected);
+Schema *tail_schema(Kernel *k, Schema *p);
+
+/* A MAPPING or a SUBSET. The arguments are the capacity and the parts.
+   F_OVER needs an expected type of one of the two shapes. */
+Judgement store_type(Kernel *k, Scope *s, Shape shape, Term **args);
+Judgement over_term(Kernel *k, Position at, Value *expected);
+Value *capacity_value(Kernel *k, Schema *p);
+
+/* Without an expected type, the map in F_PUT gives the type. The map in F_GET
+   always gives it. */
+Judgement map_term(Kernel *k, Scope *s, Position at, Operation op, Term **args, Value *expected);
+
+/* F_VOID and F_ONLY need an expected type. Without one, the first set in
+   F_UNION gives the type. The set in F_MEMBER always gives its type.
+   same_set compares two F_UNION values. */
+Judgement set_term(Kernel *k, Scope *s, Position at, Operation op, Term **args, Value *expected);
+int same_set(Kernel *k, Value *a, Value *b);
+Value *join_sets(Kernel *k, Value *a, Value *b, Value *capacity);
+Value *set_member(Kernel *k, Value *key, Value *set, Value *capacity);
+
+/* The monoids of tables. multiply gives NULL when no rule applies. */
+Judgement read_monoid(Kernel *k, Term *t);
+Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args, Value *expected);
+int same_monoid(Kernel *k, Monoid *m, Monoid *n);
+Value *monoid_unit(Kernel *k, Monoid *m);
+unsigned multiply_rank(Kernel *k, Monoid *m, unsigned x, unsigned y);
+Value *multiply(Kernel *k, Value *monoid, Value *x, Value *y);
+Monoid *concrete_monoid(Kernel *k, Scope *s, Term *t);
+Value *carrier(Kernel *k, Monoid *m);
+Code *product_code(Kernel *k, Monoid *m, Code *x, Code *y);
+
+/* The rank of an open element is the size of the monoid. */
+unsigned element_rank(Kernel *k, Monoid *m, Value *v);
+Value *monoid_element(Kernel *k, Monoid *m, unsigned rank);
+
+/* Presentations and the histories of cells. */
+Value *presentation_type(Kernel *k);
+Value *presentation(Kernel *k, Schema *p);
+int same_column(Kernel *k, Column *p, Column *q);
+int same_fields(Kernel *k, Column *p, Column *q);
+Judgement quotient_term(Kernel *k, Scope *s, Term *t);
+Judgement push_term(Kernel *k, Scope *s, Term *t, Value *expected);
+Judgement empty_term(Kernel *k, Position at, Value *expected);
+Judgement append_term(Kernel *k, Scope *s, Position at, Term **args, Value *expected);
+Judgement fold_term(Kernel *k, Scope *s, Position at, Term *t);
+Judgement unfold_term(Kernel *k, Scope *s, Position at, Term **args);
+Judgement observe_term(Kernel *k, Scope *s, Term *t);
+Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected);
+Value *choose(Kernel *k, Schema *p, Value *index, Value *branches);
+Value *state_value(Kernel *k, Schema *p, Value *v);
+Value *column_step(Kernel *k, Operation op, Column *col, Value *state, Value *arg);
+Value *column_image(Kernel *k, Column *col, Value *v);
+
+/* finite_node makes a value without a reduction. */
+int is_closed(Kernel *k, Value *v);
+Value *finite_node(Kernel *k, Operation op, Value *a, Value *b, Value *c);
+
+/* The steps of eval, quote and convert. */
+Code *operation(Kernel *k, Operation op, Code *a, Code *b, Code *c);
+Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c);
+int finite_equal(Kernel *k, Value *a, Value *b);
+
+#endif

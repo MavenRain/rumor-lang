@@ -1,0 +1,8 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+law before : Path (carrier (Tw M) -> carrier (Tw M)) (fun (p : carrier (Tw M)) => times (Tw M) (one (Tw M)) p) (fun (p : carrier (Tw M)) => p) := refl
+law after : Path (carrier (Tw M) -> carrier (Tw M)) (fun (p : carrier (Tw M)) => times (Tw M) p (one (Tw M))) (fun (p : carrier (Tw M)) => p) := refl
+law both : Path (carrier (Tw M) -> carrier (Tw M)) (fun (p : carrier (Tw M)) => pair (first p) (second p)) (fun (p : carrier (Tw M)) => p) := refl
+law still : Path (carrier M -> carrier M) (fun (x : carrier M) => act M (one (Tw M)) x) (fun (x : carrier M) => x) := refl
+law composed : Path (carrier (Tw M) -> carrier (Tw M) -> carrier M -> carrier M) (fun (q : carrier (Tw M)) => fun (p : carrier (Tw M)) => fun (x : carrier M) => act M (times (Tw M) q p) x) (fun (q : carrier (Tw M)) => fun (p : carrier (Tw M)) => fun (x : carrier M) => act M q (act M p x)) := refl
+law sides : Path (carrier (Tw M) -> carrier (Tw M) -> carrier M -> carrier M) (fun (q : carrier (Tw M)) => fun (p : carrier (Tw M)) => fun (x : carrier M) => act M (pair (first q) (second p)) x) (fun (q : carrier (Tw M)) => fun (p : carrier (Tw M)) => fun (x : carrier M) => times M (first q) (times M x (second p))) := refl
+law moved : Path (carrier (Tw M) -> carrier (Tw M) -> carrier (Tw M) -> carrier (Tw M)) (fun (p : carrier (Tw M)) => fun (q : carrier (Tw M)) => fun (r : carrier (Tw M)) => times (Tw M) (times (Tw M) p q) r) (fun (p : carrier (Tw M)) => fun (q : carrier (Tw M)) => fun (r : carrier (Tw M)) => times (Tw M) p (times (Tw M) q r)) := refl

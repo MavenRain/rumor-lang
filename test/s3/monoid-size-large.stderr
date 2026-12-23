@@ -1,0 +1,1 @@
+langc: MONOID_SIZE: 1:26: monoid size is outside 1 to 16 (use a table with 1 to 16 elements)

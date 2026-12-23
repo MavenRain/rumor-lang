@@ -1,0 +1,5 @@
+def f : Set 5 (Fin 6) -> Fin 64 := fun (x : Set 5 (Fin 6)) => select x {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63}
+law end : Path (Fin 64) (f (union (union (only 0) (only 1)) (union (union (only 2) (only 3)) (union (only 4) (only 5))))) 63 := refl
+law last : Path (Fin 64) (f (union (only 1) (union (union (only 2) (only 3)) (union (only 4) (only 5))))) 62 := refl
+law top : Path (Fin 64) (f over) 63 := refl
+law start : Path (Fin 64) (f void) 0 := refl

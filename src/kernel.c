@@ -1,7 +1,7 @@
 /* The checker for items, functions and universes. A refusal goes back to
    check_file with longjmp. No name and no count is published before its
    item is checked and evaluated. */
-#include "kernel.h"
+#include "finite.h"
 #include <string.h>
 
 const Fault unknown_name = {"NAME_UNKNOWN", "unknown name", "use a local name or an earlier declaration"};
@@ -9,14 +9,12 @@ static const Fault duplicate_name = {"NAME_DUPLICATE", "duplicate declaration", 
 static const Fault kernel_limit = {"CHECK_FUEL", "kernel limit reached", "simplify the item or split the work"};
 static const Fault level_range = {"LEVEL_RANGE", "universe level exceeds 65535", "use a level from 0 to 65535"};
 static const Fault interval_end = {"INTERVAL_END", "invalid interval end", "use 0 or 1"};
-static const Fault type_mismatch = {"TYPE_MISMATCH", "type mismatch", "check the annotation and the argument types"};
+const Fault type_mismatch = {"TYPE_MISMATCH", "type mismatch", "check the annotation and the argument types"};
 static const Fault type_expect = {"TYPE_EXPECT", "expected a type", "use a term whose type is a universe"};
 static const Fault not_function = {"NOT_FUNCTION", "expected a function", "apply a term with a Pi type"};
 static const Fault law_type = {"LAW_TYPE", "expected a path for a law", "give a Path or PathP type"};
-static const Fault finite_size = {"FIN_SIZE", "Fin size exceeds 4294967295", "use a size from 0 to 4294967295"};
-static const Fault later_element = {"NOT_YET", "a Fin element has no checker", "elements of finite types arrive in S3; see docs/PLAN.md"};
-static const Fault later_quotient = {"NOT_YET", "quot has no checker", "quotients arrive in S3; see docs/PLAN.md"};
-static const Fault later_number = {"NOT_YET", "this number has no type", "elements of finite types arrive in S3; an interval end is 0 or 1"};
+static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected type", "use it where Fin n is expected; 0 and 1 are also the ends of I"};
+static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
 static const Fault later_string = {"NOT_YET", "a string has no type", "the base types arrive in S5; see docs/PLAN.md"};
 static const Fault later_import = {"NOT_YET", "an import has no checker", "imports arrive in S4; see docs/PLAN.md"};
 static const Fault later_contract = {"NOT_YET", "a contract has no checker", "contracts arrive in S4; see docs/PLAN.md"};
@@ -69,15 +67,9 @@ Cell *cell(Kernel *k)
 /* The token has only digits. A value above max is a fault. */
 static unsigned number(Kernel *k, Position at, Text digits, unsigned max, const Fault *above)
 {
-    size_t i;
-    unsigned n = 0;
-    for (i = 0; i < digits.len; i++) {
-        unsigned d = (unsigned)(digits.data[i] - '0');
-        spend(k);
-        if (n > max / 10 || (n == max / 10 && d > max % 10))
-            fault(k, at, above);
-        n = n * 10 + d;
-    }
+    unsigned n = bounded(k, digits, max);
+    if (n > max)
+        fault(k, at, above);
     return n;
 }
 
@@ -86,7 +78,7 @@ Value *end_value(Kernel *k, Token token)
     return number(k, token.at, token.text, 1, &interval_end) == 1 ? &k->one : &k->zero;
 }
 
-static int same_name(Text a, Text b)
+int same_text(Text a, Text b)
 {
     return a.len == b.len && memcmp(a.data, b.data, a.len) == 0;
 }
@@ -102,33 +94,37 @@ static Global **global_slot(Kernel *k, Text name)
         hash = hash * 33u + (unsigned char)name.data[i];
     }
     slot = &k->names[hash % BUCKETS];
-    while (*slot != NULL && !same_name((*slot)->name, name)) {
+    while (*slot != NULL && !same_text((*slot)->name, name)) {
         spend(k);
         slot = &(*slot)->next;
     }
     return slot;
 }
 
-Judgement lookup(Kernel *k, Scope *s, Token name)
+/* The code is NULL for a name that is neither local nor declared. */
+static Judgement resolve(Kernel *k, Scope *s, Token name)
 {
     Global *g;
-    Judgement j;
+    Judgement j = {NULL, NULL};
     if (name.kind != NAME)
         fault(k, name.at, &later_reference);
     for (; s != NULL; s = s->outer) {
         spend(k);
-        if (same_name(s->name, name.text)) {
+        if (same_text(s->name, name.text)) {
             j.code = reference(k, s->env->key);
             j.type = s->type;
             return j;
         }
     }
     g = *global_slot(k, name.text);
-    if (g == NULL)
+    return g != NULL ? known(k, g->value, g->type) : j;
+}
+
+Judgement lookup(Kernel *k, Scope *s, Token name)
+{
+    Judgement j = resolve(k, s, name);
+    if (j.code == NULL)
         fault(k, name.at, &unknown_name);
-    j.code = code(k, K_GLOBAL, NULL, NULL);
-    j.code->global = g->value;
-    j.type = g->type;
     return j;
 }
 
@@ -219,10 +215,15 @@ static Judgement local_definition(Kernel *k, Scope *s, Term *t, Value *expected)
     return body;
 }
 
-static Judgement application(Kernel *k, Scope *s, Term *t)
+/* A head with no other meaning is a built-in name. */
+static Judgement application(Kernel *k, Scope *s, Term *t, Value *expected)
 {
-    Judgement fn = infer(k, s, t->as.app.head);
+    Term *head = t->as.app.head;
+    int is_name = head->form == ATOM && head->as.atom.kind == NAME;
+    Judgement fn = is_name ? resolve(k, s, head->as.atom) : infer(k, s, head);
     Arg *arg;
+    if (fn.code == NULL)
+        return builtin_call(k, s, t->at, head->as.atom, t->as.app.first, expected);
     for (arg = t->as.app.first; arg != NULL; arg = arg->next) {
         Code *x;
         spend(k);
@@ -235,18 +236,23 @@ static Judgement application(Kernel *k, Scope *s, Term *t)
     return fn;
 }
 
-/* The numbers 0 and 1 are the ends of I. The kernel has no type for
-   another number, but where I is expected the fault is a bad end. No
-   number is an element of a finite type yet. The lexer removes leading
+/* Where a finite type is expected, a number is one of its elements. The
+   elements of a product are pairs and those of a cell quotient are
+   histories, so a number is not one of them. Elsewhere 0 and 1 are the
+   ends of I, and another number has no type. Where I is expected, the
+   fault for another number is a bad end. The lexer removes leading
    zeros, so 00 is the end 0 here too. */
 static Judgement numeral(Kernel *k, Token token, Value *expected)
 {
     int is_end = token.text.len == 1 && (token.text.data[0] == '0' || token.text.data[0] == '1');
+    Schema *p = expected != NULL ? schema_of(expected) : NULL;
     Judgement j;
-    if (expected != NULL && expected->op == K_FIN)
-        fault(k, token.at, &later_element);
-    if (!is_end && (expected == NULL || expected->op != K_I))
-        fault(k, token.at, &later_number);
+    if (p != NULL && (p->shape == INDEXED || p->shape == CARRIER))
+        return finite_number(k, token, expected);
+    if (!is_end && expected == NULL)
+        fault(k, token.at, &number_expect);
+    if (!is_end && expected->op != K_I)
+        fault(k, token.at, &type_mismatch);
     j.code = quote(k, end_value(k, token));
     j.type = &k->interval;
     return j;
@@ -260,7 +266,9 @@ static Judgement atom(Kernel *k, Scope *s, Term *t, Value *expected)
     case NAME:
     case QUALIFIED:
     case HASH:
-        j = lookup(k, s, token);
+        j = resolve(k, s, token);
+        if (j.code == NULL)
+            j = builtin_call(k, s, t->at, token, NULL, expected);
         break;
     case NUMBER:
         j = numeral(k, token, expected);
@@ -276,6 +284,13 @@ static Judgement atom(Kernel *k, Scope *s, Term *t, Value *expected)
         j = reflection(k, t, expected);
         break;
     case BAD: /* The parser makes no atom from the other tokens. */
+    case MONOID:
+    case PRESENT:
+    case PUSH:
+    case OBSERVE:
+    case SELECT:
+    case TRUNC:
+    case MINUS:
     case END:
     case COMMENT:
     case LPAREN:
@@ -333,12 +348,10 @@ static Judgement term(Kernel *k, Scope *s, Term *t, Value *expected)
         j.type = universe_value(k, j.code->key + 1);
         break;
     case FINITE:
-        j.code = code(k, K_FIN, NULL, NULL);
-        j.code->key = number(k, t->at, t->as.number, 4294967295u, &finite_size);
-        j.type = universe_value(k, 0);
+        j = finite_type(k, t->at, t->as.number);
         break;
     case QUOTIENT:
-        fault(k, t->at, &later_quotient);
+        j = quotient_term(k, s, t);
         break;
     case PI:
     case FUNCTION:
@@ -348,7 +361,7 @@ static Judgement term(Kernel *k, Scope *s, Term *t, Value *expected)
         j = function(k, s, t, expected);
         break;
     case APPLY:
-        j = application(k, s, t);
+        j = application(k, s, t, expected);
         break;
     case LET_TERM:
         j = local_definition(k, s, t, expected);
@@ -376,6 +389,26 @@ static Judgement term(Kernel *k, Scope *s, Term *t, Value *expected)
     case HCOMP_TERM:
         j = composition(k, s, t);
         break;
+    case MONOID_TERM:
+        j = read_monoid(k, t);
+        break;
+    case PRESENT_TERM:
+        j = quotient_term(k, s, t);
+        break;
+    case PUSH_TERM:
+        j = push_term(k, s, t, expected);
+        break;
+    case OBSERVE_TERM:
+        j = observe_term(k, s, t);
+        break;
+    case SELECT_TERM:
+        j = select_term(k, s, t, expected);
+        break;
+    case TRUNC_TERM:
+        if (!t->as.trunc.negative || t->as.trunc.level.len != 1 || t->as.trunc.level.data[0] != '1')
+            fault(k, t->at, &later_trunc);
+        j = squash_type(k, s, t->as.trunc.type);
+        break;
     }
     return j;
 }
@@ -387,6 +420,7 @@ static Judgement elaborate(Kernel *k, Scope *s, Term *t, Value *expected)
     j = term(k, s, t, expected);
     if (expected != NULL)
         require_type(k, t->at, j.type, expected);
+    j.code = irrelevant(k, j);
     leave(k);
     return j;
 }
@@ -446,9 +480,12 @@ int check_file(File *file)
     k->interval.op = K_I;
     k->zero.op = K_ZERO;
     k->one.op = K_ONE;
-    if (setjmp(k->stop) != 0)
+    if (setjmp(k->stop) != 0) {
+        release_finite(k);
         return 0;
+    }
     for (item = file->items; item != NULL; item = item->next)
         declaration(k, item);
+    release_finite(k);
     return 1;
 }

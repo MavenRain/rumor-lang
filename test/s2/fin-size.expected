@@ -1,1 +1,1 @@
-{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"FIN_SIZE","def":"bad","line":1,"col":19,"message":"Fin size exceeds 4294967295","hint":"use a size from 0 to 4294967295"}]}
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"PATH_BOUNDARY","def":"bad","line":1,"col":49,"message":"wrong path value at 1","hint":"check the second endpoint"}]}

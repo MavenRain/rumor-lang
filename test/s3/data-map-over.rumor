@@ -1,0 +1,12 @@
+def b : Map 1 Bool Bool := put true false blank
+def n : Map 1 Bool Bool := blank
+def o : Map 1 Bool Bool := over
+law same : Path (Map 1 Bool Bool) (put true true b) (put true true blank) := refl
+law above : Path (Map 1 Bool Bool) (put false true b) over := refl
+law zero : Path (Bool -> Map 0 Bool Bool) (fun (x : Bool) => put x true blank) (fun (x : Bool) => over) := refl
+law swap : Path (Map 2 (Fin 3) Bool) (put 0 true (put 1 false blank)) (put 1 false (put 0 true blank)) := refl
+law both : Path (Map 1 (Fin 3) Bool) (put 0 true (put 1 false blank)) (put 1 false (put 0 true blank)) := refl
+law none1 : Path (Option (Option Bool)) (get true o) none := refl
+law empty1 : Path (Option (Option Bool)) (get true n) (some none) := refl
+law other : Path (Option (Option Bool)) (get false b) (some none) := refl
+law item : Path (Option (Option Bool)) (get true b) (some (some false)) := refl

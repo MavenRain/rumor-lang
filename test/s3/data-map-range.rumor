@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (Map 1 Bool Bool) (Map 1 Bool Unit) := refl

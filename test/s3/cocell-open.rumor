@@ -1,0 +1,13 @@
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def H : Presentation := present (cocell {o : Fin 2 -> Fin 2 := {1 -> 0, 1 -> 1, 0 -> 1, 1 -> 1}}) by (monoid 2 0 {0, 1, 1, 0})
+def S : Type := quot H
+law row : Path (Fin 2 -> Fin 2) (fun (x : Fin 2) => observe (unfold H 0) {o x}) (fun (x : Fin 2) => 1) := refl
+law column : Path (S -> Fin 2) (fun (q : S) => observe q {o 1}) (fun (q : S) => 1) := refl
+law then : Path (S -> Fin 2) (fun (q : S) => observe q {o 1, o 0}) (fun (q : S) => 0) := refl
+law kept : Path (S -> Fin 2) (fun (q : S) => observe q {o 0}) (fun (q : S) => observe q {o 0}) := refl
+def K : Presentation := present (cocell {k : Fin 1 -> Fin 3 := {2 -> 1, 2 -> 0}}) by X
+law whole : Path ((quot K) -> Fin 3) (fun (q : quot K) => observe q {k 0}) (fun (q : quot K) => 2) := refl
+law lone : Path (carrier X -> quot K) (fun (m : carrier X) => unfold K m) (fun (m : carrier X) => unfold K 0) := refl
+def N : Presentation := present (cocell {n : Fin 0 -> Fin 2 := {}}) by X
+law none : Path (quot N) (unfold N 0) (unfold N 1) := refl
+law void : Path (Fin 0 -> Fin 2) (fun (x : Fin 0) => observe (unfold N 0) {n x}) (fun (x : Fin 0) => observe (unfold N 1) {n x}) := refl

@@ -1,0 +1,1 @@
+def f : Bool -> I := fun (x : Bool) => select x {0, 1}

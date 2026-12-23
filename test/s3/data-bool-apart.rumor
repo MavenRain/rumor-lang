@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Bool false true := refl

@@ -1,0 +1,6 @@
+def R : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def react : carrier R := 1
+def unreact : carrier R := 2
+law again : Path (carrier R) (times R react react) react := refl
+law undone : Path (carrier R) (times R react unreact) unreact := refl
+law redone : Path (carrier R) (times R (times R react unreact) react) react := refl

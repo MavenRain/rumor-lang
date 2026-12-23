@@ -1,0 +1,1 @@
+def T : T := trunc - 1 A

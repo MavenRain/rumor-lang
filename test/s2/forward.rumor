@@ -1,2 +1,2 @@
-def first : I := second
-def second : I := 0
+def early : I := later
+def later : I := 0

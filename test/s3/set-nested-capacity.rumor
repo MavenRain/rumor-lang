@@ -1,0 +1,3 @@
+def p : Set 1 (Set 1 Bool) := only over
+def q : Set 1 (Set 2 Bool) := only over
+law open : Path (Bool -> Option Bool) (fun (x : Bool) => member (union (only x) (only true)) p) (fun (x : Bool) => member (union (only x) (only true)) q) := refl

@@ -1,0 +1,8 @@
+def P : Type := Product Bool (trunc -1 Bool)
+def p : P := pair true (squash true)
+def q : P := pair false (squash true)
+def r : P := pair true (squash false)
+def sq : Set 1 P := only q
+def sr : Set 1 P := only r
+law away : Path (Option Bool) (member p sq) (some false) := refl
+law held : Path (Option Bool) (member p sr) (some true) := refl

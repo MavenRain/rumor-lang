@@ -1,0 +1,1 @@
+def f : Monoid -> Fin 1 := fun (N : Monoid) => times N 0 0

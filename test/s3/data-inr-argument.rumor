@@ -1,0 +1,1 @@
+def x : Sum Bool Unit := inr true

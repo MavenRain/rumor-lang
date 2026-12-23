@@ -1,0 +1,2 @@
+def C : Type := quot (cell {a : Fin 2 := {1, 2}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+law bad : Path (Fin 2 -> C) (fun (x : Fin 2) => push a x empty) (fun (x : Fin 2) => push a 0 empty) := refl

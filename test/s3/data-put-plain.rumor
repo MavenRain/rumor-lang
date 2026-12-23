@@ -1,0 +1,1 @@
+def f : Type := first (put true true true)

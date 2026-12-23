@@ -1,0 +1,14 @@
+def M : Monoid := monoid 1 0 {0}
+def P : Presentation := present (cocell {f : Bool -> Set 2 Bool := {3 -> 0, 2 -> 0}}) by M
+def Q : Presentation := present (cocell {g : Fin 1 -> Set 1 Bool := {3 -> 0}}) by M
+def rank : Set 2 Bool -> Fin 5 := fun (s : Set 2 Bool) => select s {0, 1, 2, 3, 4}
+def m : Map 1 (Set 2 Bool) Bool := put (only false) true blank
+law seen : Path (Set 2 Bool) (observe (unfold P 0) {f false}) (union (only true) (only false)) := refl
+law other : Path (Set 2 Bool) (observe (unfold P 0) {f true}) (only true) := refl
+law top : Path (Set 1 Bool) (observe (unfold Q 0) {g 0}) over := refl
+law r0 : Path (Fin 5) (rank void) 0 := refl
+law r1 : Path (Fin 5) (rank (only false)) 1 := refl
+law r2 : Path (Fin 5) (rank (only true)) 2 := refl
+law r3 : Path (Fin 5) (rank (union (only true) (only false))) 3 := refl
+law r4 : Path (Fin 5) (rank over) 4 := refl
+law keys : Path (Option (Option Bool)) (get (only true) m) (some none) := refl

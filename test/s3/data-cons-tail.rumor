@@ -1,0 +1,1 @@
+def x : List 2 Bool := cons true true

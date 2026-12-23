@@ -1,0 +1,7 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def C : Type := quot (cell {a : Option Unit := {1, 2}}) by M
+law inside : Path (Unit -> C) (fun (x : Unit) => push a (some x) empty) (fun (x : Unit) => push a (some unit) empty) := refl
+def D : Type := quot (cell {s : Sum Unit Bool := {1, 2, 0}}) by M
+law side : Path (Unit -> D) (fun (x : Unit) => push s (inl x) empty) (fun (x : Unit) => push s (inl unit) empty) := refl
+def F : Type := quot (cell {z : Option (Option (Fin 0)) := {1, 2}}) by M
+law lone : Path (Option (Fin 0) -> F) (fun (x : Option (Fin 0)) => push z (some x) empty) (fun (x : Option (Fin 0)) => push z (some none) empty) := refl

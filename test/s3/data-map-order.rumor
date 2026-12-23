@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Fin 3 -> Fin 3 -> Map 2 (Fin 3) Bool) (fun (x : Fin 3) => (fun (y : Fin 3) => put x true (put y false blank))) (fun (x : Fin 3) => (fun (y : Fin 3) => put y false (put x true blank))) := refl

@@ -29,7 +29,8 @@ typedef enum {
     LPAREN, RPAREN, LBRACE, RBRACE, COMMA, COLON, ASSIGN, ARROW, FAT_ARROW,
     IMPORT, AS, DEF, LAW, CONTRACT, TOPOLOGY, PEER, PROVE,
     FUN, TYPE, FIN, PATH, PATHP, INTERVAL, MEET, JOIN, REFL,
-    QUOT, CELL, COCELL, BY, LET, IN, LINE, AT, TRANSPORT, HCOMP, EQUAL
+    QUOT, CELL, COCELL, BY, LET, IN, LINE, AT, TRANSPORT, HCOMP, EQUAL,
+    MONOID, PRESENT, PUSH, OBSERVE, SELECT, TRUNC, MINUS
 } Kind;
 
 /* A BAD token has a fault, and its position is that of the bad byte. */
@@ -50,6 +51,7 @@ typedef struct {
 typedef struct Term Term;
 typedef struct Arg Arg;
 typedef struct Field Field;
+typedef struct TableEntry TableEntry;
 typedef struct Face Face;
 typedef struct Selection Selection;
 typedef struct Item Item;
@@ -60,9 +62,21 @@ struct Arg {
     Arg *next;
 };
 
+/* A table index or an image has first. An answer row has first and second,
+   the answer and the next state. A query has first, its name, and arg. A
+   choice has only arg. */
+struct TableEntry {
+    Token first, second;
+    Term *arg;
+    TableEntry *next;
+};
+
+/* A mapped field has a list of rows after its type. It can be empty. */
 struct Field {
-    Text name;
+    Token name;
     Term *type;
+    int mapped;
+    TableEntry *rows;
     Field *next;
 };
 
@@ -76,7 +90,8 @@ struct Face {
 typedef enum {
     ATOM, UNIVERSE, FINITE, APPLY, LAMBDA, PI, FUNCTION,
     SIMPLE_PATH, DEPENDENT_PATH, MEET_TERM, JOIN_TERM, QUOTIENT,
-    LET_TERM, LINE_TERM, AT_TERM, TRANSPORT_TERM, HCOMP_TERM
+    LET_TERM, LINE_TERM, AT_TERM, TRANSPORT_TERM, HCOMP_TERM,
+    MONOID_TERM, PRESENT_TERM, PUSH_TERM, OBSERVE_TERM, SELECT_TERM, TRUNC_TERM
 } Form;
 
 struct Term {
@@ -89,11 +104,18 @@ struct Term {
         struct { Text name; Term *domain, *body; } binder;
         struct { Term *family, *left, *right; } path;
         struct { Term *left, *right; } pair;
-        struct { Kind kind; Field *fields; Term *monoid; } quotient;
+        /* quot P has only presentation. The other forms have the rest. */
+        struct { Kind kind; Field *fields; Term *monoid, *presentation; } quotient;
         struct { Text name; Term *type, *value, *body; } local;
         struct { Term *path, *index; } use;
         struct { Term *family, *from, *to, *value; } move;
         struct { Term *type, *base; Face *faces; } box;
+        /* The depth is a NUMBER, or BAD when the table has none. */
+        struct { Token size, unit, depth; TableEntry *rows; } table;
+        /* A push has name, arg and target. Observe and select have target
+           and entries. */
+        struct { Token name; Term *arg, *target; TableEntry *entries; } operation;
+        struct { int negative; Text level; Term *type; } trunc;
     } as;
 };
 
@@ -123,6 +145,7 @@ typedef union {
     Term term;
     Arg arg;
     Field field;
+    TableEntry entry;
     Face face;
     Selection selection;
     Item item;

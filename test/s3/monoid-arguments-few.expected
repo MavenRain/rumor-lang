@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":2,"typed":1,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"FINITE_ARGS","def":"x","line":2,"col":22,"message":"wrong number of arguments","hint":"give all arguments of the finite operation"}]}

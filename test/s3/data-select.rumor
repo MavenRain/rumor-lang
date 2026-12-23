@@ -1,0 +1,8 @@
+def f : Bool -> Fin 3 := fun (x : Bool) => select x {2, 1}
+def m : Map 1 Bool Bool := put true false blank
+law hit : Path (Fin 3) (f true) 1 := refl
+law low : Path (Fin 3) (f false) 2 := refl
+law pairs : Path (Fin 3) (select (pair true false) {0, 1, 2, 0}) 2 := refl
+law found : Path Bool (select (get true m) {true, true, false, true}) false := refl
+law lone : Path (Fin 1 -> Fin 3) (fun (x : Fin 1) => select x {2}) (fun (x : Fin 1) => 2) := refl
+law inferred : Path Bool (first (select true {pair true false, pair false true})) false := refl

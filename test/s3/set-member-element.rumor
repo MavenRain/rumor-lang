@@ -1,0 +1,2 @@
+def s : Set 1 Bool := only true
+def b : Option Bool := member unit s

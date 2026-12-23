@@ -1,0 +1,1 @@
+def f : Set 2 Bool -> Set 2 (Fin 2) := fun (s : Set 2 Bool) => s

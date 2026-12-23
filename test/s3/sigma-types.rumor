@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (Sigma Bool (fun (x : Bool) => select x {Bool, Fin 3})) (Sigma Bool (fun (x : Bool) => select x {Bool, Fin 4})) := refl

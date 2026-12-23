@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (classes (Option Bool)) (Fin 3) := refl

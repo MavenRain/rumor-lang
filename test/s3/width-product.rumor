@@ -1,0 +1,4 @@
+def f : Product Bool (Fin 3) -> Fin 6 := fun (x : Product Bool (Fin 3)) => select x {0, 1, 2, 3, 4, 5}
+law low : Path (Fin 6) (f (pair false 2)) 2 := refl
+law high : Path (Fin 6) (f (pair true 1)) 4 := refl
+def Full : Type := Sigma (Product (Fin 8) (Fin 8)) (fun (x : Product (Fin 8) (Fin 8)) => Bool)

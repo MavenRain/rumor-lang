@@ -1,0 +1,9 @@
+def u : Unit := unit
+def b : Option Bool := some true
+def e : Sum Bool Unit := inl false
+law same : Path (Option Bool) (some true) (some true) := refl
+law gone : Path (Option Bool) none none := refl
+law lefts : Path (Sum Bool Unit) (inl true) (inl true) := refl
+law rights : Path (Sum Bool Unit) (inr unit) (inr unit) := refl
+law kinds : Path Type (Sum (Option Bool) Unit) (Sum (Option Bool) Unit) := refl
+law opens : Path (Bool -> Option Bool) (fun (x : Bool) => some x) (fun (x : Bool) => some x) := refl

@@ -1,0 +1,9 @@
+def e : List 2 Bool := nil
+def l : List 2 Bool := cons true (cons false nil)
+def z : List 0 Bool := nil
+def b : Bytes 2 := cons 255 (cons 0 nil)
+def T : Type := List 65535 Bool
+law same : Path (List 2 Bool) (cons true nil) (cons true nil) := refl
+law kinds : Path Type (List 2 Bool) (List 2 Bool) := refl
+law bytes : Path Type (Bytes 3) (List 3 (Fin 256)) := refl
+law opens : Path (Bool -> List 1 Bool) (fun (x : Bool) => cons x nil) (fun (x : Bool) => cons x nil) := refl

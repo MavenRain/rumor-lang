@@ -1,0 +1,1 @@
+def T : Type := digits (classes (Set 426 (Fin 426)))

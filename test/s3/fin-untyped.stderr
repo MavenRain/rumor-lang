@@ -1,0 +1,1 @@
+langc: NUMBER_EXPECT: 1:34: a number needs an expected type (use it where Fin n is expected; 0 and 1 are also the ends of I)

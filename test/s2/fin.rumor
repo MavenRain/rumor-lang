@@ -1,5 +1,8 @@
 def Key : Type := Fin 1024
 def Empty : Type := Fin 0
+def Huge : Type := Fin 18446744073709551617
+def upper : Fin 4 := 3
+def lower : Fin 4 := 0
 def Widest : Type := Fin 4294967295
 def Four : Type := Fin 4
 def keep : Fin 4 -> Fin 4 := fun (x : Fin 4) => x

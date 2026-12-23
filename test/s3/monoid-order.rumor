@@ -1,0 +1,2 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+law bad : Path (carrier M -> carrier M -> carrier M) (fun (x : carrier M) => fun (y : carrier M) => times M x y) (fun (x : carrier M) => fun (y : carrier M) => times M y x) := refl

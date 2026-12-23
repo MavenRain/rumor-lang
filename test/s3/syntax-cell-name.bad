@@ -1,0 +1,1 @@
+def P : T := push 0 a q

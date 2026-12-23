@@ -1,0 +1,2 @@
+def twist : I -> I -> I -> I := fun (l : I) => fun (r : I) => fun (x : I) => meet l (meet x r)
+law bad : Path (I -> I) (fun (x : I) => twist 0 1 x) (fun (x : I) => x) := refl

@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Map 1 Bool Bool) (put true false blank) (put true true blank) := refl

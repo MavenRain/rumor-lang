@@ -1,1 +1,1 @@
-def bad : Type := Fin 18446744073709551617
+law bad : Path Type (Fin 18446744073709551617) (Fin 1) := refl

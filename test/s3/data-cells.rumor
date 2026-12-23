@@ -1,0 +1,22 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def C : Type := quot (cell {a : Option Bool := {1, 2, 0}}) by M
+def ca : C := push a none empty
+law wca : Path (carrier M) (fold ca) 1 := refl
+def cb : C := push a (some false) empty
+law wcb : Path (carrier M) (fold cb) 2 := refl
+def cc : C := push a (some true) empty
+law wcc : Path (carrier M) (fold cc) 0 := refl
+def D : Type := quot (cell {s : Sum Bool Unit := {1, 2, 0}}) by M
+def da : D := push s (inl false) empty
+law wda : Path (carrier M) (fold da) 1 := refl
+def db : D := push s (inl true) empty
+law wdb : Path (carrier M) (fold db) 2 := refl
+def dc : D := push s (inr unit) empty
+law wdc : Path (carrier M) (fold dc) 0 := refl
+def E : Type := quot (cell {t : Sum Unit Bool := {1, 2, 0}}) by M
+def ea : E := push t (inl unit) empty
+law wea : Path (carrier M) (fold ea) 1 := refl
+def eb : E := push t (inr false) empty
+law web : Path (carrier M) (fold eb) 2 := refl
+def ec : E := push t (inr true) empty
+law wec : Path (carrier M) (fold ec) 0 := refl

@@ -1,0 +1,3 @@
+def p : Set 1 (Map 1 Bool Bool) := only over
+def q : Set 1 (Map 2 Bool Bool) := only over
+law items : Path (Bool -> Option Bool) (fun (x : Bool) => member (put x true (put true true blank)) p) (fun (x : Bool) => member (put x true (put true true blank)) q) := refl

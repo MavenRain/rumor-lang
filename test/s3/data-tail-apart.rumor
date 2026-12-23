@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (List 2 Bool) (cons true nil) (cons true (cons true nil)) := refl

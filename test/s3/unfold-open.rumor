@@ -1,0 +1,1 @@
+def f : (P : Presentation) -> quot P := fun (P : Presentation) => unfold P 0

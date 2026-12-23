@@ -1,0 +1,3 @@
+law top : Path (Bool -> Bool -> Map 1 Bool Bool) (fun (x : Bool) => (fun (y : Bool) => put x y over)) (fun (x : Bool) => (fun (y : Bool) => over)) := refl
+law swap : Path (Map 2 Bool Bool -> Map 2 Bool Bool) (fun (m : Map 2 Bool Bool) => put true false (put false true m)) (fun (m : Map 2 Bool Bool) => put false true (put true false m)) := refl
+law last : Path (Bool -> Map 2 Bool Bool -> Map 2 Bool Bool) (fun (x : Bool) => (fun (m : Map 2 Bool Bool) => put x true (put x false m))) (fun (x : Bool) => (fun (m : Map 2 Bool Bool) => put x true m)) := refl

@@ -1,0 +1,6 @@
+def M : Monoid := monoid 1 0 {0}
+def local : Fin 3 -> Fin 3 := fun (one : Fin 3) => one
+def carrier : Fin 3 -> Fin 3 := fun (x : Fin 3) => 2
+law hidden : Path (Fin 3) (carrier 1) 2 := refl
+def Monoid : Type 1 := Monoid
+law kept : Path Monoid M (monoid 1 0 {0}) := refl

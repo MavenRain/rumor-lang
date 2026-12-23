@@ -1,0 +1,5 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def C : Type := quot (cell {a : Option (List 3 (Fin 0)) := {1, 2}}) by M
+law lone : Path (List 3 (Fin 0) -> C) (fun (x : List 3 (Fin 0)) => push a (some x) empty) (fun (x : List 3 (Fin 0)) => push a (some nil) empty) := refl
+def D : Type := quot (cell {b : List 1 Bool := {1, 2, 0}}) by M
+law tail : Path (List 0 Bool -> D) (fun (t : List 0 Bool) => push b (cons true t) empty) (fun (t : List 0 Bool) => push b (cons true nil) empty) := refl

@@ -1,0 +1,1 @@
+def x : Fin 3 := (fun (y : Fin 2) => 0) 2

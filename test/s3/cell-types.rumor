@@ -1,0 +1,24 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def R : Type := quot (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M
+law short : Path Type R (quot (present (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M)) := refl
+def make : Presentation -> Type := fun (P : Presentation) => quot P
+law made : Path Type (make (present (cell {react : Fin 1 := {1}, unreact : Fin 1 := {2}}) by M)) R := refl
+def U : Monoid := monoid 4 0 {0, 1, 2, 3, 1, 1, 3, 3, 2, 3, 2, 3, 3, 3, 3, 3}
+def S : Type := quot (cell {grant : Fin 2 := {1, 2}}) by U
+def T : Type := quot (cell {all : S := {0, 1, 2, 3}}) by U
+law nested : Path T (push all (push grant 0 (push grant 1 empty)) empty) (push all (push grant 1 (push grant 0 empty)) empty) := refl
+def t : T := push all (push grant 0 (push grant 1 empty)) empty
+law value : Path (carrier U) (fold t) 3 := refl
+def V : Type := quot (cell {grant : Fin 1 := {2}}) by U
+def W : Type := quot (cell {part : V := {0, 1}}) by U
+def w : W := push part (push grant 0 empty) empty
+law label : Path (carrier U) (fold w) 1 := refl
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def C : Type := quot (cell {both : Fin 2 := {1, 3}}) by (Tw X)
+def c : C := push both 1 (push both 0 empty)
+law twist : Path (carrier (Tw X)) (fold c) (pair 1 0) := refl
+def P : Type := quot (cell {go : carrier (Tw X) := {0, 1, 2, 3}}) by U
+def p : P := push go (pair 1 0) empty
+law coordinates : Path (carrier U) (fold p) 2 := refl
+def K : Type := quot (cell {k : Fin 2 := {1, 1}}) by U
+law constant : Path (Fin 2 -> K) (fun (x : Fin 2) => push k x empty) (fun (x : Fin 2) => push k 0 empty) := refl

@@ -1,0 +1,10 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def X : Monoid := monoid 2 0 {0, 1, 1, 0}
+def c : carrier (Tw M) := pair 1 2
+law start : Path (carrier M) (first c) 1 := refl
+law end : Path (carrier M) (second c) 2 := refl
+def T : Monoid := Tw (Tw X)
+law deep : Path (carrier T) (times T (pair (pair 1 0) (pair 0 1)) (pair (pair 1 1) (pair 0 0))) (pair (pair 0 1) (pair 0 1)) := refl
+law same : Path Monoid (Tw X) (Tw (monoid 2 0 {0, 1, 1, 0})) := refl
+law shown : Path (carrier M) (first (pair (one M) (one X))) 0 := refl
+law mixed : Path (carrier X) (second (pair (one M) (one X))) 0 := refl

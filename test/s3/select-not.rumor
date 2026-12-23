@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path (Bool -> Bool) (fun (x : Bool) => select x {true, false}) (fun (x : Bool) => x) := refl

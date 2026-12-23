@@ -17,7 +17,9 @@ static const struct { const char *word; Kind kind; } keywords[] = {
     {"Path", PATH}, {"PathP", PATHP}, {"I", INTERVAL}, {"meet", MEET},
     {"join", JOIN}, {"refl", REFL}, {"quot", QUOT}, {"cell", CELL},
     {"cocell", COCELL}, {"by", BY}, {"let", LET}, {"in", IN},
-    {"line", LINE}, {"at", AT}, {"transport", TRANSPORT}, {"hcomp", HCOMP}
+    {"line", LINE}, {"at", AT}, {"transport", TRANSPORT}, {"hcomp", HCOMP},
+    {"monoid", MONOID}, {"present", PRESENT}, {"push", PUSH},
+    {"observe", OBSERVE}, {"select", SELECT}, {"trunc", TRUNC}
 };
 
 static int is_digit(int c)
@@ -211,6 +213,8 @@ Token lex(Lexer *lexer)
     case '-':
         if (next == '-')
             return lex_comment(lexer);
+        if (is_digit(next))
+            return lex_symbol(lexer, MINUS, 1);
         return next == '>' ? lex_symbol(lexer, ARROW, 2) : bad(lexer->at, &bad_byte);
     case '=': return next == '>' ? lex_symbol(lexer, FAT_ARROW, 2) : lex_symbol(lexer, EQUAL, 1);
     default: return bad(lexer->at, &bad_byte);

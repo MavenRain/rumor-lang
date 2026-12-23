@@ -1,0 +1,1 @@
+def f : Fin 2 -> Fin 3 := fun (x : Fin 2) => x

@@ -1,0 +1,13 @@
+law unit : Path (Set 1 Bool -> Set 1 Bool) (fun (s : Set 1 Bool) => union void s) (fun (s : Set 1 Bool) => s) := refl
+law left : Path (Set 1 Bool -> Set 1 Bool) (fun (s : Set 1 Bool) => union over s) (fun (s : Set 1 Bool) => over) := refl
+law right : Path (Set 1 Bool -> Set 1 Bool) (fun (s : Set 1 Bool) => union s over) (fun (s : Set 1 Bool) => over) := refl
+law zero : Path (Word -> Set 0 Word) (fun (x : Word) => only x) (fun (x : Word) => over) := refl
+law unitk : Path (Set 2 (Fin 3)) (union void (union (only 0) (only 1))) (union (only 0) (only 1)) := refl
+law idemk : Path (Set 2 (Fin 3)) (union (union (only 0) (only 1)) (union (only 0) (only 1))) (union (only 0) (only 1)) := refl
+law swapk : Path (Set 2 (Fin 3)) (union (only 1) (only 0)) (union (only 0) (only 1)) := refl
+law above : Path (Set 2 (Fin 3)) (union (union (only 0) (only 1)) (only 2)) over := refl
+law other : Path (Set 2 (Fin 3)) (union (only 2) (union (only 1) (only 0))) over := refl
+law assock : Path (Set 2 (Fin 3)) (union (only 0) (union (only 1) (only 0))) (union (only 0) (only 1)) := refl
+law rest : Path (Set 1 Bool) (union (only true) (only true)) (only true) := refl
+law assoco : Path (Set 2 (Fin 3)) (union (only 0) (union (only 1) (only 2))) (union (union (only 0) (only 1)) (only 2)) := refl
+law full : Path (Set 2 (Fin 3) -> Set 2 (Fin 3)) (fun (s : Set 2 (Fin 3)) => union s (union (only 0) (union (only 1) (only 2)))) (fun (s : Set 2 (Fin 3)) => over) := refl

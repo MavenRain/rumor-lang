@@ -1,0 +1,6 @@
+def G : Presentation := present (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})
+def Q : Type := quot G
+law same : Path Q (unfold G 1) (unfold G 2) := refl
+law asked : Path (Fin 2) (observe (unfold G 0) {see 0}) 0 := refl
+law after : Path (Fin 2) (observe (unfold G 0) {see 0, see 0}) 1 := refl
+law short : Path Type (quot (cocell {see : Fin 1 -> Fin 2 := {0 -> 1, 1 -> 2, 1 -> 1}}) by (monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2})) Q := refl

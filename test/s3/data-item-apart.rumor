@@ -1,0 +1,2 @@
+def u : Unit := unit
+law bad : Path Type (List 1 Bool) (List 1 Unit) := refl

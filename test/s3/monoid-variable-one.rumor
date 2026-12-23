@@ -1,0 +1,1 @@
+def f : Monoid -> Fin 1 := fun (N : Monoid) => one N

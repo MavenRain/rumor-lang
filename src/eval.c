@@ -1,7 +1,7 @@
 /* Evaluation, readback and conversion of checked code. Values are
    closures, constructors and typed neutrals. Only a binder keeps code.
    No step in this file calls the checker. */
-#include "kernel.h"
+#include "finite.h"
 
 Code *code(Kernel *k, Op op, Code *a, Code *b)
 {
@@ -23,6 +23,13 @@ Code *reference(Kernel *k, unsigned key)
 {
     Code *e = code(k, K_VAR, NULL, NULL);
     e->key = key;
+    return e;
+}
+
+Code *constant(Kernel *k, Value *closed)
+{
+    Code *e = code(k, K_GLOBAL, NULL, NULL);
+    e->global = closed;
     return e;
 }
 
@@ -141,10 +148,6 @@ Value *eval(Kernel *k, Code *e, Env *env)
     case K_TYPE:
         v = universe_value(k, e->key);
         break;
-    case K_FIN:
-        v = value(k, K_FIN, NULL, NULL);
-        v->key = e->key;
-        break;
     case K_I:
         v = &k->interval;
         break;
@@ -191,6 +194,14 @@ Value *eval(Kernel *k, Code *e, Env *env)
         a = eval(k, e->a, env);
         v = lattice(k, e->op, a, eval(k, e->b, env));
         break;
+    case K_FINITE:
+        a = e->a != NULL ? eval(k, e->a, env) : NULL;
+        b = e->b != NULL ? eval(k, e->b, env) : NULL;
+        v = reduce_finite(k, (Operation)e->key, a, b, e->c != NULL ? eval(k, e->c, env) : NULL);
+        break;
+    case K_LITERAL: /* No code has this op. */
+        exhausted(k);
+        break;
     }
     leave(k);
     return v;
@@ -226,8 +237,15 @@ Code *quote(Kernel *k, Value *v)
         b = quote(k, v->b);
         e = code(k, v->op, a, b);
         break;
+    case K_FINITE:
+        a = v->a != NULL ? quote(k, v->a) : NULL;
+        b = v->b != NULL ? quote(k, v->b) : NULL;
+        e = operation(k, (Operation)v->key, a, b, v->c != NULL ? quote(k, v->c) : NULL);
+        break;
+    case K_LITERAL:
+        e = constant(k, v);
+        break;
     case K_TYPE:
-    case K_FIN:
     case K_I:
     case K_ZERO:
     case K_ONE:
@@ -351,11 +369,12 @@ static int convert(Kernel *k, Value *a, Value *b)
         right = project(k, b, i);
         return equal(k, left, right);
     }
+    if (is_operation(a, F_SQUASH) || is_operation(b, F_SQUASH))
+        return same_squash(k, a, b);
     if (a->op != b->op)
         return 0;
     switch (a->op) {
     case K_TYPE:
-    case K_FIN:
     case K_VAR:
         return a->key == b->key;
     case K_I:
@@ -369,6 +388,9 @@ static int convert(Kernel *k, Value *a, Value *b)
     case K_AT:
     case K_APP:
         return equal(k, a->a, b->a) && equal(k, a->b, b->b);
+    case K_FINITE:
+    case K_LITERAL:
+        return finite_equal(k, a, b);
     case K_FUN: /* The tests above handle these four ops. */
     case K_LINE:
     case K_MEET:

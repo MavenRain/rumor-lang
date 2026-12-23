@@ -1,0 +1,16 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+def C : Type := quot (cell {a : Map 2 Bool Bool := {1, 2, 0, 2, 1, 0, 0, 2, 1, 2}}) by M
+def ca : C := push a blank empty
+law wca : Path (carrier M) (fold ca) 1 := refl
+def cb : C := push a (put false false blank) empty
+law wcb : Path (carrier M) (fold cb) 2 := refl
+def cc : C := push a (put false true blank) empty
+law wcc : Path (carrier M) (fold cc) 0 := refl
+def cd : C := push a (put true false blank) empty
+law wcd : Path (carrier M) (fold cd) 2 := refl
+def ce : C := push a (put false true (put true false blank)) empty
+law wce : Path (carrier M) (fold ce) 0 := refl
+def cf : C := push a (put true true (put false true blank)) empty
+law wcf : Path (carrier M) (fold cf) 1 := refl
+def cg : C := push a over empty
+law wcg : Path (carrier M) (fold cg) 2 := refl

@@ -1,0 +1,5 @@
+def F : Bool -> Type := fun (x : Bool) => select x {Bool, Fin 3}
+def G : Bool -> Type := fun (x : Bool) => select x {trunc -1 Bool, trunc -1 (Fin 3)}
+law pairs : Path (Sigma Bool F -> Sigma Bool F) (fun (p : Sigma Bool F) => pair (first p) (second p)) (fun (p : Sigma Bool F) => p) := refl
+law props : Path (Sigma Bool G -> Sigma Bool G) (fun (p : Sigma Bool G) => pair (first p) (second p)) (fun (p : Sigma Bool G) => p) := refl
+law same : Path ((x : Bool) -> G x -> G x -> Sigma Bool G) (fun (x : Bool) => fun (u : G x) => fun (v : G x) => pair x u) (fun (x : Bool) => fun (u : G x) => fun (v : G x) => pair x v) := refl

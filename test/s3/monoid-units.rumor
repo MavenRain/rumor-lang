@@ -1,0 +1,3 @@
+def M : Monoid := monoid 3 0 {0, 1, 2, 1, 1, 2, 2, 1, 2}
+law left : Path (carrier M -> carrier M) (fun (x : carrier M) => times M (one M) x) (fun (x : carrier M) => x) := refl
+law right : Path (carrier M -> carrier M) (fun (x : carrier M) => times M x (one M)) (fun (x : carrier M) => x) := refl
