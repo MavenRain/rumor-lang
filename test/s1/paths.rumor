@@ -1,0 +1,2 @@
+law s:Path (Fin 2)0 1:=refl
+law d:PathP(fun(i:I)=>Fin 2) (meet 0 1) (join i j):=(Path A x y) z

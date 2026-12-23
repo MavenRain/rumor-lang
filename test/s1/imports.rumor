@@ -1,0 +1,5 @@
+import   "std/gossip.rumor"(X,needs ,publish)
+import "a b.rumor" import Gossip
+import std.peer
+import #0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF as
+  pinned

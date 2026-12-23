@@ -6,20 +6,24 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## S0 interface
+## S1 interface
 
-- `build/langc --version` prints `rumor-lang 0.0.0 (S0 stub)`.
+- `build/langc --version` prints `rumor-lang 0.0.1 (S1 parser)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
-  empty file passes with zero counts. A file with a definition gives
-  `NOT_YET`. A file fault gives `IO` and exit 2.
-- There is no parser, kernel, store, coder or network yet. S1 adds the
-  parser and the canonical printer.
+  empty file or a file with only comments passes with zero counts. A
+  parsed file with content gives `NOT_YET` and `counts.parsed`.
+- `build/langc fmt FILE` prints the canonical form. `build/langc fmt
+  --check FILE` gives `FMT_DIFF` and exit 1 on a difference.
+- Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault. The
+  grammar, the limits and the codes are in [SYNTAX.md](docs/SYNTAX.md).
+- There is no kernel, store, coder or network yet. S2 adds the kernel.
 
 ## Gate
 
-Run `make check TCC=tcc`. Require exit 0 and `s0 gate: ok`. The gate
-builds C99 with TinyCC and `-Wall -Werror`. Each test is an input file
-and an expected-output file.
+Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok` and
+`s1 gate: ok`. The gate builds C99 with TinyCC and `-Wall -Werror`. Each
+test is an input file and an expected-output file. In `test/s1/`, a
+`.rumor` file is valid and a `.bad` file is refused by the parser.
 
 ## Changes
 
@@ -43,9 +47,10 @@ and an expected-output file.
   S13.
 - Under `o[...]`, stage the work and do not commit. Only an explicit
   `oo[...]` requests review with ctxcat-review and Parley, fixes, a
-  signed-off commit and a push to the private origin.
-- Wait for an explicit instruction before publication, registry
-  submission, deployment, payment setup or a campaign.
+  signed-off commit and a push to the origin. The origin is public, so
+  each push is public at once.
+- Wait for an explicit instruction before registry submission,
+  deployment, payment setup or a campaign.
 
 ## Funding
 

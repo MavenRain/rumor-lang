@@ -6,9 +6,10 @@ checker that refuses each program that could fail at run time, and a
 compiler that writes one artifact for each peer: a WASM module, a Solo5
 unikernel or a microcontroller image.
 
-**S0 is a seed.** TinyCC builds a `langc` stub. The stub prints its
-version, accepts an empty file and refuses each definition with
-`NOT_YET`. There is no parser, checker, coder or network yet.
+**S1 is a parser and a formatter.** TinyCC builds `langc`. It parses the
+[syntax](docs/SYNTAX.md) and prints one canonical form. `langc check`
+refuses each parsed file with content with `NOT_YET`. There is no
+checker, coder or network yet.
 
 ## When to use Rumor
 
@@ -25,7 +26,7 @@ version, accepts an empty file and refuses each definition with
 | Reduce bandwidth with rational coefficients | Not expected. The numbers grow at each recoding. The plan measures this. |
 | Write a general network service | No. Use a general language. |
 
-## Build and try S0
+## Build and try S1
 
 Run these commands from the repository root with TinyCC on the search
 path.
@@ -33,10 +34,13 @@ path.
 ```text
 make check TCC=tcc
 build/langc --version
+build/langc fmt test/s1/gossip.rumor
+build/langc check --json test/s1/gossip.rumor
 ```
 
-The gate prints `s0 gate: ok`. The version line is
-`rumor-lang 0.0.0 (S0 stub)`.
+The gate prints `s0 gate: ok` and `s1 gate: ok`. The version line is
+`rumor-lang 0.0.1 (S1 parser)`. The last command gives `NOT_YET` and
+exit 1.
 
 ## Design and limits
 

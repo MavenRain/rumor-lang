@@ -1,0 +1,7 @@
+import "std/gossip.rumor" (Topic, Topology, Peer, ring, subscribe, relay)
+
+def news : Topic := topic (messages 32) (symbols 1024) (recodings 5) exact
+
+def net : Topology 8 := ring 8 memory
+
+def main : Peer net news Report := bind (subscribe news) (relay (inputs 4) (seconds 30))

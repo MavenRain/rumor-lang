@@ -1,0 +1,1 @@
+langc: LIMIT_SIZE: 0:0: the canonical text has more than 1048576 bytes (split the file and import the parts)

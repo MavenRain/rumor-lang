@@ -1,0 +1,1 @@
+def a : T := f "say \"hi\"\n" "" 10 std.text x' I #abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789

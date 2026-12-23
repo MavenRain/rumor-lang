@@ -1,0 +1,2 @@
+def a : T -> U
+def b : T := c

@@ -1,0 +1,5 @@
+def u : Type 1 := Type
+
+def f : Type := Fin 7
+
+def g : T := h (Type 2) Type Type 3 ((Type) 3)

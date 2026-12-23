@@ -1,0 +1,3 @@
+def p : T := line (i : I) => let x : A := at q i in transport F 0 i x
+
+def box : A := hcomp A u {i = 0 => at p 0, j = 1 => hcomp A v {}} y

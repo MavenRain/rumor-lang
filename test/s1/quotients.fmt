@@ -1,0 +1,5 @@
+def S : Type := quot (cell {grant : Scope, drop : Fin 2}) by (bool M)
+
+def W : Type := quot (cocell {read : Id -> Post}) by M
+
+def E : Type := quot (cell {}) by M

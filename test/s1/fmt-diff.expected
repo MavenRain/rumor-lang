@@ -1,0 +1,1 @@
+langc: FMT_DIFF: 1:6: the file is not in canonical form (run langc fmt FILE and save the output)

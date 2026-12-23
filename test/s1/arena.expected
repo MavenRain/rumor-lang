@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":0,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"LIMIT_SIZE","def":"a","line":32768,"col":1,"message":"the file has more than 65536 syntax parts","hint":"split the file and import the parts"}]}

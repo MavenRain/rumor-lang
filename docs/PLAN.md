@@ -28,13 +28,14 @@ seed. The other rows describe future work.
   owner run.
 - Report measured results as they are, also when coding costs more than
   plain gossip.
-- Close a slice with a green gate. S0 has explicit instructions for a
-  signed-off seed and a private push. For later slices wait for the
+- Close a slice with a green gate. S0 had explicit instructions for a
+  signed-off seed and a first push. For later slices wait for the
   owner's `oo[...]` instruction to review with Parley, fix findings,
   sign off the commit and push. Carry the rules into the next prompt.
-- Each outward action beyond the private repository needs an owner go.
-  This includes public visibility, any registry entry, a public peer,
-  deployment, payment setup and a campaign.
+- The repository is public since 2026-12-22, by order of the owner. Each
+  push is therefore public at once. Each other outward action needs an
+  owner go. This includes any registry entry, a public peer, deployment,
+  payment setup and a campaign.
 
 ## Slices
 
@@ -43,7 +44,7 @@ status, position, code and hint agree.
 
 | Slice | Deliverable | Gate |
 | --- | --- | --- |
-| S0 | Request, design, plan, README task table, AGENTS.md, licences and TinyCC stub. Private repository with Sponsors enabled. | `make check TCC=tcc` compares version, empty success, one-definition `NOT_YET` and a directory `IO` error. Require `s0 gate: ok`. Check private visibility, sponsor flag, main commit and tree. |
+| S0 | Request, design, plan, README task table, AGENTS.md, licences and TinyCC stub. Public repository with Sponsors enabled. | `make check TCC=tcc` compares version, empty success, one-definition `NOT_YET` and a directory `IO` error. Require `s0 gate: ok`. Check public visibility, sponsor flag, main commit and tree. |
 | S1 | Lexer, parser, grammar, canonical `fmt`, `fmt --check`, four import forms and `counts.parsed`. Reserve `topology` and `peer` for S7 and `prove` for S13. | Check all syntax forms, comments, order, depth and size limits. Print valid files twice and compare bytes. Refuse nonempty parsed input until S2. |
 | S2 | Kernel core: universes, Pi, normalisation by evaluation, definitional equality, Dedekind interval, Path, PathP, transport and hcomp on the finite fragment. | Check computation and boundary laws, exact `laws_discharged`, type refusals and `CHECK_FUEL`. |
 | S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, derived types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |

@@ -222,10 +222,12 @@ A topic names its observation, and this sets the cost of the wire:
 
 - `exact` (default): programs can observe rational rows. The numbers grow
   and the recoding cap applies.
-- `decode`: programs can observe only the decoded messages. No
-  observation can then tell a packet from its residue, so the runtime may
-  send residues. The width is fixed and there is no recoding cap. This is
-  classical RLNC over F_p (DECIDE-6).
+- `decode`: programs can observe only the decoded messages, and rank means
+  rank in F_p. The decoded messages never tell a packet from its residue,
+  so the runtime may send residues. The `NotYet` outcome can differ: the
+  rational rank of the same rows can be larger than their rank in F_p.
+  The width is fixed and there is no recoding cap. This is classical RLNC
+  over F_p (DECIDE-6).
 
 ### 5.7 What this coding costs
 

@@ -1,0 +1,8 @@
+-- head
+import M -- on import
+-- above
+def a : T := -- inside
+  b -- after
+-- next
+law c : T := d
+-- tail

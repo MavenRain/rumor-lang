@@ -1,0 +1,3 @@
+def k:(A:Type)->A->(A->A)->A:=fun(A:Type)=>fun (x:A)=>(f x) (g y) z
+def r:A->(B->C):=(fun (x:A)=>x) y
+def p:((x:A)->B)->C:=x

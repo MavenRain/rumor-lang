@@ -1,0 +1,2 @@
+usage: langc --version | langc check --json FILE | langc fmt [--check] FILE
+langc: IO: 0:0: cannot write the output (check the disk and the reader of stdout)

@@ -1,0 +1,167 @@
+#ifndef RUMOR_SYNTAX_H
+#define RUMOR_SYNTAX_H
+
+#include <stddef.h>
+
+enum {
+    MAX_BYTES = 1048576,
+    MAX_NAME = 255,
+    MAX_SLOTS = 65536,
+    MAX_DEPTH = 128
+};
+
+typedef struct {
+    unsigned line, col;
+} Position;
+
+/* Text points into the source and lives as long as the source. */
+typedef struct {
+    const char *data;
+    size_t len;
+} Text;
+
+typedef struct {
+    const char *code, *message, *hint;
+} Fault;
+
+typedef enum {
+    BAD, END, COMMENT, NAME, QUALIFIED, NUMBER, STRING, HASH,
+    LPAREN, RPAREN, LBRACE, RBRACE, COMMA, COLON, ASSIGN, ARROW, FAT_ARROW,
+    IMPORT, AS, DEF, LAW, CONTRACT, TOPOLOGY, PEER, PROVE,
+    FUN, TYPE, FIN, PATH, PATHP, INTERVAL, MEET, JOIN, REFL,
+    QUOT, CELL, COCELL, BY, LET, IN, LINE, AT, TRANSPORT, HCOMP, EQUAL
+} Kind;
+
+/* A BAD token has a fault, and its position is that of the bad byte. */
+typedef struct {
+    Kind kind;
+    Position at;
+    Text text;
+    const Fault *fault;
+} Token;
+
+/* A copy of a Lexer reads ahead without an effect on the original. */
+typedef struct {
+    Text source;
+    size_t pos;
+    Position at;
+} Lexer;
+
+typedef struct Term Term;
+typedef struct Arg Arg;
+typedef struct Field Field;
+typedef struct Face Face;
+typedef struct Selection Selection;
+typedef struct Item Item;
+typedef struct Comment Comment;
+
+struct Arg {
+    Term *term;
+    Arg *next;
+};
+
+struct Field {
+    Text name;
+    Term *type;
+    Field *next;
+};
+
+/* The dimension is a NAME, QUALIFIED, NUMBER or HASH. The end is a NUMBER. */
+struct Face {
+    Token dimension, end;
+    Term *tube;
+    Face *next;
+};
+
+typedef enum {
+    ATOM, UNIVERSE, FINITE, APPLY, LAMBDA, PI, FUNCTION,
+    SIMPLE_PATH, DEPENDENT_PATH, MEET_TERM, JOIN_TERM, QUOTIENT,
+    LET_TERM, LINE_TERM, AT_TERM, TRANSPORT_TERM, HCOMP_TERM
+} Form;
+
+struct Term {
+    Form form;
+    Position at;
+    union {
+        Token atom;
+        Text number;
+        struct { Term *head; Arg *first, *last; } app;
+        struct { Text name; Term *domain, *body; } binder;
+        struct { Term *family, *left, *right; } path;
+        struct { Term *left, *right; } pair;
+        struct { Kind kind; Field *fields; Term *monoid; } quotient;
+        struct { Text name; Term *type, *value, *body; } local;
+        struct { Term *path, *index; } use;
+        struct { Term *family, *from, *to, *value; } move;
+        struct { Term *type, *base; Face *faces; } box;
+    } as;
+};
+
+struct Selection {
+    Text name;
+    Selection *next;
+};
+
+/* An import by hash has a name. An import by path can have a selection. */
+struct Item {
+    Token start;
+    Text name;
+    unsigned end_line;
+    union {
+        struct { Token source; Selection *names; } import;
+        struct { Term *type, *body; } decl;
+    } as;
+    Item *next;
+};
+
+struct Comment {
+    Token token;
+    Comment *next;
+};
+
+typedef union {
+    Term term;
+    Arg arg;
+    Field field;
+    Face face;
+    Selection selection;
+    Item item;
+    Comment comment;
+} Slot;
+
+typedef struct {
+    const Fault *fault;
+    Text def;
+    Position at;
+} Diagnostic;
+
+/* The caller gives a zeroed arena of MAX_SLOTS slots. */
+typedef struct {
+    Text source;
+    Slot *arena;
+    size_t used;
+    Item *items;
+    Comment *comments;
+    unsigned parsed;
+    Diagnostic error;
+} File;
+
+typedef struct {
+    char *data;
+    size_t len;
+    int full;
+    unsigned depth;
+} Output;
+
+extern const Fault limit_size, limit_print, limit_parts;
+
+Lexer lexer_of(Text source);
+Token lex(Lexer *lexer);
+
+/* Returns 1, or 0 with file->error set. */
+int parse_file(File *file);
+
+/* Prints the canonical text. Sets out->full above MAX_BYTES. */
+void print_file(Output *out, const File *file);
+
+#endif
