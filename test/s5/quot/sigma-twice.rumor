@@ -1,0 +1,9 @@
+def A : Type := Sigma Bool (fun (x : Bool) => select x {Bool, Fin 3})
+def B : Type := Sigma Bool (fun (x : Bool) => select x {Bool, digits (Fin 3)})
+law types : Path Type A B := refl
+law inline : Path Type (Sigma Bool (fun (x : Bool) => select x {Bool, Fin 3})) (Sigma Bool (fun (x : Bool) => select x {Bool, Fin 3})) := refl
+def p : A := pair true 2
+def f : B -> Fin 5 := fun (z : B) => select z {0, 1, 2, 3, 4}
+law used : Path (Fin 5) (f p) 4 := refl
+law nested : Path Type (Sigma Bool (fun (x : Bool) => select x {A, Fin 3})) (Sigma Bool (fun (x : Bool) => select x {B, Fin 3})) := refl
+law boxes : Path Type (box (grid 2) 5) (box (grid 2) 5) := refl

@@ -13,7 +13,7 @@ static const Fault bad_order = {"MONOID_ASSOC", "product is not associative", "c
 static const Fault monoid_expect = {"MONOID_EXPECT", "expected a concrete monoid", "use a checked table or twist"};
 static const Fault twist_limit = {"TW_LIMIT", "twist exceeds the carrier limit", "use a base of at most 16 elements"};
 static const Fault grid_carrier = {"GRID_CARRIER", "a grid has no finite carrier", "use box M m"};
-static const Fault later_rule = {"NOT_YET", "the checker does not yet support one or times on grids or powers", "see docs/PLAN.md for S5 arithmetic"};
+static const Fault later_rule = {"NOT_YET", "the checker does not yet support one on a grid or power, or times on a power", "see docs/PLAN.md for S5 arithmetic"};
 
 /* Tables with different depths are different: a query can tell more
    states apart when the depth is larger. Count each descent through a
@@ -288,22 +288,24 @@ Code *product_code(Kernel *k, Monoid *m, Code *x, Code *y)
     return operation(k, F_TIMES, constant(k, monoid_value(k, m)), x, y);
 }
 
-/* A monoid by rule has a unit and a product, but this checker has no rule for
-   them yet. */
-static Monoid *table_monoid(Kernel *k, Scope *s, Term *t)
+/* A monoid by rule has a unit and a product. This checker has a rule only for
+   the product of a grid. */
+static Monoid *table_monoid(Kernel *k, Position at, Monoid *m)
 {
-    Monoid *m = evaluated_monoid(k, s, t);
     if (by_rule(m))
-        fault(k, t->at, &later_rule);
+        fault(k, at, &later_rule);
     return m;
 }
 
-static Judgement times_call(Kernel *k, Scope *s, Term **args)
+/* The product of a grid is a sum. */
+static Judgement times_call(Kernel *k, Scope *s, Position at, Term **args)
 {
-    Monoid *m = table_monoid(k, s, args[0]);
+    Monoid *m = evaluated_monoid(k, s, args[0]);
     Judgement j = {NULL, NULL};
     Code *x, *y;
-    j.type = carrier(k, m);
+    if (m->form == M_GRID)
+        return sum_term(k, s, at, m, args + 1);
+    j.type = carrier(k, table_monoid(k, args[0]->at, m));
     x = check(k, s, args[1], j.type);
     y = check(k, s, args[2], j.type);
     j.code = product_code(k, m, x, y);
@@ -337,11 +339,17 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         j = known(k, carrier(k, concrete_monoid(k, s, args[0])), universe_value(k, 0));
         break;
     case B_ONE:
-        m = table_monoid(k, s, args[0]);
+        m = table_monoid(k, args[0]->at, evaluated_monoid(k, s, args[0]));
         j = known(k, monoid_unit(k, m), carrier(k, m));
         break;
     case B_TIMES:
-        j = times_call(k, s, args);
+        j = times_call(k, s, at, args);
+        break;
+    case B_MINUS:
+        j = minus_term(k, s, at, args[0], expected);
+        break;
+    case B_WIDEN:
+        j = widen_term(k, s, at, args[0], expected);
         break;
     case B_TW:
         m = twist(k, at, concrete_monoid(k, s, args[0]));

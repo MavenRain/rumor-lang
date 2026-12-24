@@ -1,0 +1,3 @@
+law a : Path ((x : box (grid 0) 3) -> box (grid 0) 3) (fun (x : box (grid 0) 3) => times (grid 0) x 0) (fun (x : box (grid 0) 3) => x) := refl
+law b : Path ((x : box (grid 0) 3) -> (y : box (grid 0) 3) -> (z : box (grid 0) 3) -> box (grid 0) 9) (fun (x : box (grid 0) 3) => fun (y : box (grid 0) 3) => fun (z : box (grid 0) 3) => times (grid 0) (times (grid 0) x y) z) (fun (x : box (grid 0) 3) => fun (y : box (grid 0) 3) => fun (z : box (grid 0) 3) => times (grid 0) z (times (grid 0) y x)) := refl
+law c : Path (box (grid 1) 2) (times (grid 1) 1 1) 2 := refl

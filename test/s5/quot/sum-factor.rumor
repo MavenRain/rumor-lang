@@ -1,0 +1,23 @@
+def G : Monoid := grid 0
+
+def Z : Type := box G 0
+
+def twice : Z -> Z := fun (x : Z) => times G x x
+
+def square : (Z -> Z) -> Z -> Z := fun (f : Z -> Z) => fun (x : Z) => f (f x)
+
+def shift2 : Z -> Z := square twice
+
+def shift4 : Z -> Z := square shift2
+
+def shift8 : Z -> Z := square shift4
+
+def shift16 : Z -> Z := square shift8
+
+def shift32 : Z -> Z := square shift16
+
+def shift61 : Z -> Z := fun (x : Z) => shift32 (shift16 (shift8 (shift4 (twice x))))
+
+law fit : Path (Z -> Z) (fun (x : Z) => times G (shift61 x) (minus (shift61 x))) (fun (x : Z) => 0) := refl
+
+law extra : Path (Z -> Z) (fun (x : Z) => twice (shift61 x)) (fun (x : Z) => shift61 (twice x)) := refl

@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":12,"typed":11,"laws_discharged":1,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"POLY_LIMIT","def":"extra","line":23,"col":1,"message":"this number is too large to compare","hint":"use fewer open terms or smaller numbers"}]}

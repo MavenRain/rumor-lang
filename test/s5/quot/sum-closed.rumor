@@ -1,0 +1,1 @@
+law a : Path (box (grid 0) 2) (times (grid 0) 1 1) 1 := refl

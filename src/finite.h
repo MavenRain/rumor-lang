@@ -17,7 +17,8 @@ enum {
     SCALE_BOUND = 61,
     LENGTH_BOUND = 4096,
     LEAF_BOUND = 16384,
-    NEST_BOUND = 4
+    NEST_BOUND = 4,
+    PART_BOUND = 64
 };
 
 /* The largest size, 2^62 - 1. An enum constant is an int, so it cannot have
@@ -137,13 +138,18 @@ typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKin
    and a capacity. F_OVER has no part. Values have no type, so a capacity is
    an L_NUMBER in the last part. Each operation that reads a capacity holds
    its own, and equal compares it. F_SQUASH marks an element of a SQUASH. It
-   has that element, or no part when the source is squash x. */
+   has that element, or no part when the source is squash x. F_PLUS has two
+   numbers of a grid. F_SCALE has an L_GRID factor and a number. In a value
+   F_PLUS has one part and then the other parts, at most PART_BOUND in all.
+   The atoms of two parts are not known to be equal, and the constant is the
+   last part. No factor in a value is 0 or 1, and F_SCALE has an atom. */
 typedef enum {
     F_QUOT, F_MONOID, F_PRESENTATION, F_TIMES, F_PAIR, F_FIRST, F_SECOND, F_IMAGE, F_WRAP, F_FOLD,
     F_STATE, F_ANSWER, F_NEXT, F_NONE, F_SOME, F_LEFT, F_RIGHT, F_NIL, F_CONS,
     F_BLANK, F_PUT, F_ITEM, F_GET, F_CHOICE, F_BRANCH,
     F_VOID, F_ONLY, F_UNION, F_MEMBER, F_OVER,
-    F_SQUASH
+    F_SQUASH,
+    F_PLUS, F_SCALE
 } Operation;
 
 /* The built-in names. A local name or an earlier declaration with the
@@ -157,7 +163,7 @@ typedef enum {
     B_SET, B_VOID, B_ONLY, B_UNION, B_MEMBER, B_OVER,
     B_PRODUCT, B_SIGMA, B_SQUASH,
     B_CLASSES, B_DIGITS,
-    B_GRID, B_POWER, B_BOX
+    B_GRID, B_POWER, B_BOX, B_MINUS, B_WIDEN
 } Builtin;
 
 enum { BUILTIN_ARGUMENTS = 3 };
@@ -293,6 +299,18 @@ Judgement power_term(Kernel *k, Scope *s, Term **args);
 Judgement box_type(Kernel *k, Scope *s, Term **args);
 Judgement box_number(Kernel *k, Token token, Value *expected);
 Value *dyadic_value(Kernel *k, int64_t n, unsigned scale);
+
+/* The numbers of a grid. The bound of a sum is the sum of the bounds. minus_term
+   keeps the bound, and widen_term keeps the number. is_number is true for a
+   number with a constant, a factor or a sum. A number is a sum of parts, and
+   same_number compares the parts in any order. */
+Judgement sum_term(Kernel *k, Scope *s, Position at, Monoid *m, Term **args);
+Judgement minus_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected);
+Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected);
+int is_number(Value *v);
+Value *add_numbers(Kernel *k, Value *x, Value *y);
+Value *scale_number(Kernel *k, Value *factor, Value *x);
+int same_number(Kernel *k, Value *a, Value *b);
 
 /* The rank of an open element is the size of the monoid. */
 unsigned element_rank(Kernel *k, Monoid *m, Value *v);

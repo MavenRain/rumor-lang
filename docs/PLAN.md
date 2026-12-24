@@ -2,8 +2,8 @@
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
 seed. S0 to S4 exist. S5 has string literals, grids, powers, boxes and
-scalar box numerals. Grid arithmetic, the packet model and the later
-rows describe future work.
+scalar box numerals. It also checks sums, negation and widening on grids.
+Arithmetic on powers, the packet model and the later rows are future work.
 
 ## Rules for each slice and handoff
 

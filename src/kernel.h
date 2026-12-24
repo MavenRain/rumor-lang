@@ -229,6 +229,7 @@ size_t folder_length(const char *path);
 Judgement infer(Kernel *k, Scope *s, Term *t);
 Code *check(Kernel *k, Scope *s, Term *t, Value *expected);
 Judgement formation(Kernel *k, Scope *s, Term *t);
+int is_declared(Kernel *k, Scope *s, Text name);
 Judgement lookup(Kernel *k, Scope *s, Token name);
 Scope *bind_local(Kernel *k, Scope *s, Text name, Code *domain, Value *type, Code *definition);
 void require_type(Kernel *k, Position at, Value *actual, Value *expected);

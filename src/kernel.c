@@ -120,6 +120,22 @@ Global **global_slot(Kernel *k, Unit *unit, Text name)
     return slot;
 }
 
+static Scope *local_binding(Kernel *k, Scope *s, Text name)
+{
+    for (; s != NULL; s = s->outer) {
+        spend(k);
+        if (same_text(s->name, name))
+            return s;
+    }
+    return NULL;
+}
+
+/* Test for a shadowed built-in without allocating a reference. */
+int is_declared(Kernel *k, Scope *s, Text name)
+{
+    return local_binding(k, s, name) != NULL || *global_slot(k, k->unit, name) != NULL;
+}
+
 /* The code is NULL for a name that is neither local nor declared. */
 static Judgement resolve(Kernel *k, Scope *s, Token name)
 {
@@ -131,13 +147,11 @@ static Judgement resolve(Kernel *k, Scope *s, Token name)
     }
     if (name.kind != NAME)
         fault(k, name.at, &later_reference);
-    for (; s != NULL; s = s->outer) {
-        spend(k);
-        if (same_text(s->name, name.text)) {
-            j.code = reference(k, s->env->key);
-            j.type = s->type;
-            return j;
-        }
+    s = local_binding(k, s, name.text);
+    if (s != NULL) {
+        j.code = reference(k, s->env->key);
+        j.type = s->type;
+        return j;
     }
     g = *global_slot(k, k->unit, name.text);
     return g != NULL ? known(k, g->value, g->type) : j;

@@ -1,0 +1,5 @@
+law inverse : Path ((x : box (grid 0) 3) -> box (grid 0) 6) (fun (x : box (grid 0) 3) => times (grid 0) x (minus x)) (fun (x : box (grid 0) 3) => 0) := refl
+law twice : Path ((x : box (grid 0) 3) -> box (grid 0) 3) (fun (x : box (grid 0) 3) => minus (minus x)) (fun (x : box (grid 0) 3) => x) := refl
+law sum : Path ((x : box (grid 0) 3) -> (y : box (grid 0) 4) -> box (grid 0) 7) (fun (x : box (grid 0) 3) => fun (y : box (grid 0) 4) => minus (times (grid 0) x y)) (fun (x : box (grid 0) 3) => fun (y : box (grid 0) 4) => times (grid 0) (minus x) (minus y)) := refl
+def half : box (grid 1) 1 := 1
+law finer : Path (box (grid 2) 2) (widen half) 2 := refl

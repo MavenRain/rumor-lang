@@ -100,18 +100,15 @@ S5_NAMES := $(filter-out $(patsubst $(S5)/term-%.form,%,$(S5_FORMS)),$(patsubst 
 S5_VALID := $(patsubst %,$(S5)/term-%.valid,$(filter-out $(S5_ERRORS),$(S5_NAMES)))
 S5_REFUSED := $(patsubst %,$(S5)/term-%.refused,$(filter $(S5_ERRORS),$(S5_NAMES)))
 
-# The full s5-quot target includes the laws for grid arithmetic. Keep just
-# those cases out of s5 until the checker has times, minus and widen.
+# Grids, powers, boxes and the arithmetic on grids. The checker refuses each
+# program that has a .stderr file and accepts the others.
 S5_QUOT := test/s5/quot
 S5_QUOT_ERRORS := $(patsubst $(S5_QUOT)/%.stderr,%,$(wildcard $(S5_QUOT)/*.stderr))
 S5_QUOT_NAMES := $(patsubst $(S5_QUOT)/%.rumor,%,$(wildcard $(S5_QUOT)/*.rumor))
 S5_QUOT_VALID := $(patsubst %,$(S5)/quot-%.valid,$(filter-out $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
 S5_QUOT_REFUSED := $(patsubst %,$(S5)/quot-%.refused,$(filter $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
 
-S5_QUOT_ARITH := constant constant-0 first l11-below l11-bound narrow numeral-wrap ok rank sign
-S5_QUOT_PENDING := $(foreach name,$(S5_QUOT_ARITH),$(S5)/quot-$(name).%)
-
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot-types s5-quot strings-store clean
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot strings-store clean
 
 build: $(LANGC)
 
@@ -1641,7 +1638,7 @@ $(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/e
 	$(call s4_export_left,$@.dir,)
 	touch $@
 
-s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot-types
+s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot
 	@echo "s5 gate: ok"
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
@@ -1707,9 +1704,6 @@ $(S5_FORMS): $(S5)/term-%.form: $(S5_TERM)/%.rumor $(S5_TERM)/%.fmt $(LANGC) Mak
 	cmp $@.once $@.twice
 	$(LANGC) fmt --check $@.once
 	touch $@
-
-s5-quot-types: $(filter-out $(S5_QUOT_PENDING),$(S5_QUOT_VALID) $(S5_QUOT_REFUSED))
-	@echo "s5 quot types: ok"
 
 s5-quot: $(S5_QUOT_VALID) $(S5_QUOT_REFUSED)
 	@echo "s5 quot: ok"

@@ -1,0 +1,1 @@
+def a : box (grid 1) 3 -> box (grid 0) 100 := fun (x : box (grid 1) 3) => widen x

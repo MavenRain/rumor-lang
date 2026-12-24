@@ -1,0 +1,1 @@
+def a : box (power 2 (grid 0)) 3 -> box (power 2 (grid 0)) 3 := fun (x : box (power 2 (grid 0)) 3) => minus x

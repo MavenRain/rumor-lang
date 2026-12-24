@@ -196,7 +196,9 @@ These names are built in, and each one takes all its arguments:
 | `box M m` | The type of elements of a grid or power with each numerator between `-m` and `m`, inclusive. |
 | `carrier M` | The finite type of the elements of a table or twist. Its type is `Type`. |
 | `one M` | The unit of a table or twist. |
-| `times M x y` | The product of `x` and `y` in a table or twist. |
+| `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid. |
+| `minus x` | The number `-x`, with the type of `x`. |
+| `widen x` | The number `x` at the expected box type, which must hold each number of the type of `x`. |
 | `Tw M` | The twist of a table or twist. Its elements are pairs of elements of `M`. |
 | `act M c x` | The action of the pair `c` on `x`: `first c`, then `x`, then `second c`, multiplied in `M`. |
 | `pair x y` | The pair of `x` and `y`. |
@@ -239,8 +241,9 @@ The product of their lengths must be at most 16384, counting each zero
 as one for this limit.
 
 In `box (grid 2) 6`, the numeral `6` means `6 / 4`. The checker tests
-the numerator against the bound before reducing the fraction. A numeral
-needs an expected scalar box type. It cannot stand for a vector.
+the numerator against the bound before reducing the fraction. Outside a
+grid sum, a grid numeral needs an expected scalar box type. It cannot
+stand for a vector.
 
 ```rumor
 def Half : Type := box (grid 1) 2
@@ -250,6 +253,24 @@ def oneHalf : Half := 1
 def Row : Type := box (power 4 (grid 1)) 2
 
 law half : Path Half oneHalf 1 := refl
+```
+
+`times (grid e) x y` has the sum of the bounds of `x` and `y` as its
+bound. Both operands must use the same grid. A numeral `c` or `minus c`
+as an operand takes its grid from `times` and its bound is `c`.
+`minus x` keeps the bound of `x`.
+
+`widen x` changes the type and keeps the number. The checker must be
+able to infer the type of `x`, and `widen` needs an expected result type.
+If `x` has type `box (grid e) m` and the expected type is `box (grid f) n`,
+then `f` must be at least `e` and `n` must be at least `m * 2^(f - e)`.
+
+```rumor
+def Step : Type := box (grid 0) 3
+
+law cancel : Path (Step -> box (grid 0) 6) (fun (x : Step) => times (grid 0) x (minus x)) (fun (x : Step) => 0) := refl
+
+law finer : Path (Step -> box (grid 1) 6) (fun (x : Step) => widen (minus (minus x))) (fun (x : Step) => widen x) := refl
 ```
 
 Two box types agree only when the grid exponents, all vector lengths
@@ -263,7 +284,8 @@ The index of `select`, its branches when selecting a type, the parts of
 `Sigma`, `Set` and `Map`, the arguments of `classes`, `trunc -1` and
 `squash`, and the types in a cell or cocell table must be free of boxes.
 Grids and powers cannot serve as tables for `carrier`, `Tw`, `act` or
-`by`. The checker does not yet implement arithmetic on grids or powers.
+`by`. The checker does not yet implement `one` on a grid, or arithmetic
+on powers.
 
 `Fin`, `Unit`, `Bool`, `Option`, `Sum`, `Product`, `Sigma`, `List`,
 `Bytes`, `Word`, `Set` and `Map` are a stated exception to the rule that
@@ -291,8 +313,20 @@ element, `select x {a}` gives a value from `x : trunc -1 A`. Other levels
 give `NOT_YET`.
 
 A local name or an earlier declaration with the same name hides a
-built-in name. `M` must be a table, or a term that evaluates to one. A
-variable of the type `Monoid` is not sufficient.
+built-in name. `M` must be a table, or a term that evaluates to one. In
+`times`, it can also be a grid. A variable of the type `Monoid` is not
+sufficient.
+
+On a grid, the checker combines equal terms, drops terms with coefficient
+zero and compares the parts of a sum in any order. For a variable `x`,
+`times (grid 0) x x` has one part with coefficient 2. A nonzero constant
+counts as one part. Each intermediate sum can have at most 64 parts.
+The checker stores each coefficient and the constant as a fraction
+`n / 2^e`, with `abs(n)` at most `2^62 - 1` and `e` at most 61.
+Exceeding these limits gives `POLY_LIMIT`. The usual fuel limit also
+applies.
+
+The other rules of this section are for tables and twists.
 
 A product of known elements is an element. A product with a variable is
 a word. The checker removes the units from a word, moves the parentheses
@@ -573,6 +607,8 @@ for the total and `kernel limit reached` for each other limit.
 | `GRID_CARRIER` | A grid or power used where a table or twist is required. |
 | `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
 | `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
+| `WIDEN_SMALL` | A `widen` to a coarser grid, or to a bound that does not hold all the numbers. |
+| `POLY_LIMIT` | A grid sum has more than 64 parts or a coefficient or constant exceeds the comparison limits. |
 | `BOX_PART` | A box in a type that needs ranks, a count or a table of types. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
@@ -618,7 +654,7 @@ These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S5 | `one` and `times` on a grid or a power. |
+| S5 | `one` on a grid or a power. `times`, `minus` and `widen` on a power. |
 | S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |

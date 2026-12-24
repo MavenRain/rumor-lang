@@ -1,0 +1,9 @@
+def G : Monoid := grid 61
+
+def Limit : Type := box G 4611686018427387903
+
+law endpoints : Path (Product Limit Limit) (pair (times G 4611686018427387902 1) (times G (minus 4611686018427387902) (minus 1))) (pair 4611686018427387903 (minus 4611686018427387903)) := refl
+
+def whole : box (grid 0) 1 := 1
+
+law shift : Path (box G 2305843009213693952) (widen whole) 2305843009213693952 := refl

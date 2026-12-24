@@ -15,8 +15,8 @@ Rumor targets gossip networks that send coded packets. See the
   accepted definitions and laws. An accepted `law` also adds one to
   `counts.laws_discharged`.
 - `NOT_YET` marks a part of the language that a later slice adds.
-  `CHECK_FUEL`, `TRANSPORT_FILL` and `HCOMP_FILL` are limits of the
-  checker. They do not mean that a law is false.
+  `CHECK_FUEL`, `POLY_LIMIT`, `TRANSPORT_FILL` and `HCOMP_FILL` are limits
+  of the checker. They do not mean that a law is false.
 - `build/langc fmt FILE` prints the canonical form. `build/langc fmt
   --check FILE` gives `FMT_DIFF` and exit 1 on a difference.
 - Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault. The
@@ -53,9 +53,8 @@ accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
 `test/s3/`, `test/s5/strings/term/` and `test/s5/quot/`, a `.stderr` file beside a
 `.rumor` file means the checker must refuse it. In S3 and S5, a case
 with a `.fmt` file tests only formatting.
-`s5` runs `s5-quot-types`. The full `s5-quot` target also checks the
-pending arithmetic cases listed in `S5_QUOT_ARITH`. Remove each name
-from that list when its operation and law pass.
+`s5` runs `s5-quot`, which checks grids, powers, boxes and scalar
+arithmetic. Run `make s5-quot TCC=tcc` to check just those fixtures.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also
 means a refusal.

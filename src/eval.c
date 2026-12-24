@@ -371,6 +371,8 @@ static int convert(Kernel *k, Value *a, Value *b)
     }
     if (is_operation(a, F_SQUASH) || is_operation(b, F_SQUASH))
         return same_squash(k, a, b);
+    if (is_number(a) || is_number(b))
+        return same_number(k, a, b);
     if (a->op != b->op)
         return 0;
     switch (a->op) {

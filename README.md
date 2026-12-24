@@ -28,8 +28,10 @@ again only in the same run. The [store text](docs/STORE.md) gives the rules.
 **S5 adds string literals and bounded numbers.** In a term, `"Hi\n"` has three bytes.
 It fits `Bytes 3` or any larger capacity. Each literal can hold at most
 256 bytes after decoding escapes. In `box (grid 2) 6`, the numeral `6`
-means `6 / 4`. The checker also accepts vector types such as
-`box (power 4 (grid 2)) 6`. Arithmetic on grids and powers is still pending.
+means `6 / 4`. On a grid, `times` adds two numbers, `minus` changes the
+sign and `widen` keeps the value in a box that can hold the entire source
+range. The checker accepts vector types such as `box (power 4 (grid 2)) 6`.
+Arithmetic on vectors is still pending.
 
 ## When to use Rumor
 
@@ -76,10 +78,9 @@ checker accepts `all.rumor`, which imports a file. The six laws in
 `escapes.rumor` check the five escapes separately and together.
 `numeral-bound.rumor` checks zero and the largest allowed numerator.
 
-`make s5-quot-types` runs the grid and box checks included in the gate.
-`make -k s5-quot` also runs the ten tests written ahead of grid arithmetic.
-They still fail until the checker supports `times`, `minus` and `widen` on
-these numbers.
+`make s5-quot TCC=tcc` runs the grid, power, box and arithmetic checks
+included in the gate. See [the syntax guide](docs/SYNTAX.md) for the
+bounds on sums and the rules for widening.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds

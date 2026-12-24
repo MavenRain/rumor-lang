@@ -1,1 +1,1 @@
-langc: NOT_YET: 1:42: the checker does not yet support one or times on grids or powers (see docs/PLAN.md for S5 arithmetic)
+langc: NOT_YET: 1:42: the checker does not yet support one on a grid or power, or times on a power (see docs/PLAN.md for S5 arithmetic)

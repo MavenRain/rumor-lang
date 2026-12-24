@@ -1,0 +1,1 @@
+law a : Path (box (grid 0) 3) (minus 1) 1 := refl
