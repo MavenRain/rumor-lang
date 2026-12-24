@@ -1,0 +1,4 @@
+def A : Type := Product (box (grid 0) 3) Bool
+def C : Type := Option (box (grid 0) 3)
+def D : Type := Sum (box (grid 0) 3) Bool
+def E : Type := List 2 (box (grid 0) 3)

@@ -1,0 +1,1 @@
+law a : Path ((p : Product (box (grid 0) 1) (box (grid 0) 2)) -> box (grid 0) 3) (fun (p : Product (box (grid 0) 1) (box (grid 0) 2)) => times (grid 0) (first p) (second p)) (fun (p : Product (box (grid 0) 1) (box (grid 0) 2)) => times (grid 0) (second p) (first p)) := refl

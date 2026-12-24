@@ -2,7 +2,7 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/update.c src/query.c src/export.c
+SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/grid.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/update.c src/query.c src/export.c
 HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h
 
 S1 := $(BUILD)/s1
@@ -100,7 +100,18 @@ S5_NAMES := $(filter-out $(patsubst $(S5)/term-%.form,%,$(S5_FORMS)),$(patsubst 
 S5_VALID := $(patsubst %,$(S5)/term-%.valid,$(filter-out $(S5_ERRORS),$(S5_NAMES)))
 S5_REFUSED := $(patsubst %,$(S5)/term-%.refused,$(filter $(S5_ERRORS),$(S5_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 strings-store clean
+# The full s5-quot target includes the laws for grid arithmetic. Keep just
+# those cases out of s5 until the checker has times, minus and widen.
+S5_QUOT := test/s5/quot
+S5_QUOT_ERRORS := $(patsubst $(S5_QUOT)/%.stderr,%,$(wildcard $(S5_QUOT)/*.stderr))
+S5_QUOT_NAMES := $(patsubst $(S5_QUOT)/%.rumor,%,$(wildcard $(S5_QUOT)/*.rumor))
+S5_QUOT_VALID := $(patsubst %,$(S5)/quot-%.valid,$(filter-out $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
+S5_QUOT_REFUSED := $(patsubst %,$(S5)/quot-%.refused,$(filter $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
+
+S5_QUOT_ARITH := constant constant-0 first l11-below l11-bound narrow numeral-wrap ok rank sign
+S5_QUOT_PENDING := $(foreach name,$(S5_QUOT_ARITH),$(S5)/quot-$(name).%)
+
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot-types s5-quot strings-store clean
 
 build: $(LANGC)
 
@@ -1630,7 +1641,7 @@ $(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/e
 	$(call s4_export_left,$@.dir,)
 	touch $@
 
-s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store
+s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot-types
 	@echo "s5 gate: ok"
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
@@ -1697,21 +1708,31 @@ $(S5_FORMS): $(S5)/term-%.form: $(S5_TERM)/%.rumor $(S5_TERM)/%.fmt $(LANGC) Mak
 	$(LANGC) fmt --check $@.once
 	touch $@
 
+s5-quot-types: $(filter-out $(S5_QUOT_PENDING),$(S5_QUOT_VALID) $(S5_QUOT_REFUSED))
+	@echo "s5 quot types: ok"
+
+s5-quot: $(S5_QUOT_VALID) $(S5_QUOT_REFUSED)
+	@echo "s5 quot: ok"
+
 $(S5_VALID): $(S5)/term-%.valid: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(LANGC) Makefile | $(S5)
+$(S5_QUOT_VALID): $(S5)/quot-%.valid: $(S5_QUOT)/%.rumor $(S5_QUOT)/%.expected $(LANGC) Makefile | $(S5)
+$(S5_VALID) $(S5_QUOT_VALID):
 	$(LANGC) check --json $< > $@.json 2> $@.err
-	cmp $@.json $(S5_TERM)/$*.expected
+	cmp $@.json $(basename $<).expected
 	test ! -s $@.err
 	$(LANGC) fmt $< > $@.once
 	$(LANGC) fmt $@.once > $@.twice
 	cmp $@.once $@.twice
 	$(LANGC) check --json $@.once > $@.again
-	cmp $@.again $(S5_TERM)/$*.expected
+	cmp $@.again $(basename $<).expected
 	touch $@
 
 $(S5_REFUSED): $(S5)/term-%.refused: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(S5_TERM)/%.stderr $(LANGC) Makefile | $(S5)
+$(S5_QUOT_REFUSED): $(S5)/quot-%.refused: $(S5_QUOT)/%.rumor $(S5_QUOT)/%.expected $(S5_QUOT)/%.stderr $(LANGC) Makefile | $(S5)
+$(S5_REFUSED) $(S5_QUOT_REFUSED):
 	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
-	cmp $@.json $(S5_TERM)/$*.expected
-	cmp $@.err $(S5_TERM)/$*.stderr
+	cmp $@.json $(basename $<).expected
+	cmp $@.err $(basename $<).stderr
 	$(s2_same)
 
 clean:

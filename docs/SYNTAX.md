@@ -1,4 +1,4 @@
-# Rumor syntax (S3, S4 and the strings of S5)
+# Rumor syntax (S3, S4, S5 strings and bounded numbers)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -158,6 +158,7 @@ has these parts:
 - `transport` and `hcomp` in the fragment below.
 - The finite types `Fin n`, and numbers as their elements.
 - The monoids of checked tables, their elements and their products.
+- Grids, powers and boxes, with numerals in scalar boxes.
 - The quotients of cells and of cocells.
 - The built-in finite data types, such as `Option A` and `Set n A`.
 
@@ -189,11 +190,14 @@ These names are built in, and each one takes all its arguments:
 
 | Term | Meaning |
 | --- | --- |
-| `Monoid` | The type of the tables. Its type is `Type 1`. |
-| `carrier M` | The finite type of the elements of `M`. Its type is `Type`. |
-| `one M` | The unit of `M`. |
-| `times M x y` | The product of `x` and `y` in `M`. |
-| `Tw M` | The twist of `M`. Its elements are the pairs of elements of `M`. |
+| `Monoid` | The type of tables, their twists, grids and powers. Its type is `Type 1`. |
+| `grid e` | The monoid of numbers `n / 2^e` for integer `n`, with addition as the product. |
+| `power k M` | The monoid of vectors of length `k` over a grid or another power. |
+| `box M m` | The type of elements of a grid or power with each numerator between `-m` and `m`, inclusive. |
+| `carrier M` | The finite type of the elements of a table or twist. Its type is `Type`. |
+| `one M` | The unit of a table or twist. |
+| `times M x y` | The product of `x` and `y` in a table or twist. |
+| `Tw M` | The twist of a table or twist. Its elements are pairs of elements of `M`. |
 | `act M c x` | The action of the pair `c` on `x`: `first c`, then `x`, then `second c`, multiplied in `M`. |
 | `pair x y` | The pair of `x` and `y`. |
 | `first p` | The first part of a pair. |
@@ -228,6 +232,39 @@ These names are built in, and each one takes all its arguments:
 | `classes A` | The finite type with as many elements as `A`. Its size can be a formula. |
 | `digits (classes A)` | The type `Fin n`, where `n` is the number of elements of `A`. |
 
+**Grids and boxes.** The sizes `e`, `k` and `m` are decimal numerals. The
+largest exponent is 61 and the largest bound is 4611686018427387903
+(`2^62 - 1`). A power has length 0 to 4096. At most four powers can nest.
+The product of their lengths must be at most 16384, counting each zero
+as one for this limit.
+
+In `box (grid 2) 6`, the numeral `6` means `6 / 4`. The checker tests
+the numerator against the bound before reducing the fraction. A numeral
+needs an expected scalar box type. It cannot stand for a vector.
+
+```rumor
+def Half : Type := box (grid 1) 2
+
+def oneHalf : Half := 1
+
+def Row : Type := box (power 4 (grid 1)) 2
+
+law half : Path Half oneHalf 1 := refl
+```
+
+Two box types agree only when the grid exponents, all vector lengths
+and the bounds agree. There is no implicit widening. The checker accepts
+boxes in `Product`, `Option`, `Sum` and `List`. A `select` can return
+values of such a type. The checker does not assign ranks or compute
+class counts for a box or a type containing one. This rule also applies
+to a product with an empty factor or a list of capacity zero.
+
+The index of `select`, its branches when selecting a type, the parts of
+`Sigma`, `Set` and `Map`, the arguments of `classes`, `trunc -1` and
+`squash`, and the types in a cell or cocell table must be free of boxes.
+Grids and powers cannot serve as tables for `carrier`, `Tw`, `act` or
+`by`. The checker does not yet implement arithmetic on grids or powers.
+
 `Fin`, `Unit`, `Bool`, `Option`, `Sum`, `Product`, `Sigma`, `List`,
 `Bytes`, `Word`, `Set` and `Map` are a stated exception to the rule that
 data types come only from `quot`. A checked table has at most 16
@@ -238,8 +275,8 @@ a program defines come only from `quot`. See
 A size that is a formula has no digits. Thus `classes (Set 2 Word)` is
 accepted, although its size is too large to write. Two of these types are
 equal when their formulas are equal. `classes (Option Bool)` is not equal
-to `Fin 3`, but `digits (classes (Option Bool))` is. A number needs a size
-with digits.
+to `Fin 3`, but `digits (classes (Option Bool))` is. A numeral used as
+a rank needs a size with digits.
 
 In `Sigma A F`, `A` has 1 to 64 elements and `F` is a function from `A` to
 finite types. To write such a function, use `select` with types as
@@ -529,6 +566,14 @@ for the total and `kernel limit reached` for each other limit.
 | `FINITE_DIGITS` | A size or an element of a finite type with more than 128 digits. |
 | `FINITE_ARGS` | A built-in name with too few or too many arguments. |
 | `FINITE_BOUND` | A capacity that is not a number from 0 to 65535. |
+| `SIZE_EXPECT` | A grid exponent, vector length or box bound needs a decimal numeral. |
+| `SIZE_LIMIT` | A size above `2^62 - 1`. |
+| `GRID_LIMIT` | A grid exponent above 61. |
+| `GRID_EXPECT` | A box or power needs a known grid or power. |
+| `GRID_CARRIER` | A grid or power used where a table or twist is required. |
+| `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
+| `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
+| `BOX_PART` | A box in a type that needs ranks, a count or a table of types. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
 | `LIST_FULL` | A `cons` where a list of capacity 0 is expected, or a string with more bytes than the capacity of its type. |
@@ -573,6 +618,7 @@ These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
+| S5 | `one` and `times` on a grid or a power. |
 | S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |

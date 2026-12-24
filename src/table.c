@@ -66,7 +66,7 @@ static Schema *alphabet(Kernel *k, Scope *s, Term *t)
 {
     Judgement type = formation(k, s, t);
     Schema *p = schema_of(eval(k, type.code, environment(s)));
-    if (p == NULL || width(k, p) > ALPHABET_BOUND)
+    if (p == NULL || width(k, without_box(k, t->at, p)) > ALPHABET_BOUND)
         fault(k, t->at, &field_type);
     return p;
 }
@@ -383,7 +383,7 @@ Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
     Schema *p = schema_of(j.type);
     TableEntry *e = t->as.operation.entries;
     Code *branches = NULL, **tail = &branches;
-    unsigned n = p != NULL ? width(k, p) : 0;
+    unsigned n = p != NULL ? width(k, without_box(k, target->at, p)) : 0;
     if (n == 0 || n > ALPHABET_BOUND)
         fault(k, target->at, &select_index);
     for (; e != NULL && n > 0; e = e->next, n--) {
@@ -400,7 +400,7 @@ Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
             Schema *q = schema_of(eval(k, x, environment(s)));
             if (q == NULL)
                 fault(k, e->arg->at, &type_mismatch);
-            x = constant(k, presentation(k, q));
+            x = constant(k, presentation(k, without_box(k, e->arg->at, q)));
         } else if (!is_operation(expected, F_QUOT)) {
             fault(k, e->arg->at, &type_mismatch);
         }
@@ -532,7 +532,7 @@ static unsigned rank_value(Kernel *k, Schema *p, Value *v)
         break;
     case SIGMA:
         if (is_operation(v, F_PAIR) && (x = rank_value(k, p->a, v->a)) != OPEN_RANK) {
-            Value *b = p->family;
+            Value *b = p->as.family;
             unsigned before = 0;
             for (; x > 0; x--) {
                 spend(k);
@@ -545,6 +545,7 @@ static unsigned rank_value(Kernel *k, Schema *p, Value *v)
         }
         break;
     case SQUASH:
+    case BOX:
         break;
     }
     /* A type with one element has eta. */
@@ -590,7 +591,7 @@ Value *element(Kernel *k, Schema *p, unsigned rank)
     enter(k);
     switch (p->shape) {
     case SIGMA: {
-        Value *b = p->family;
+        Value *b = p->as.family;
         unsigned i = 0;
         while (rank >= (n = width(k, b->a->literal.schema))) {
             spend(k);
@@ -603,6 +604,9 @@ Value *element(Kernel *k, Schema *p, unsigned rank)
     }
     case SQUASH:
         v = reduce_finite(k, F_SQUASH, NULL, NULL, NULL);
+        break;
+    case BOX:
+        exhausted(k);
         break;
     case INDEXED:
     case CARRIER:

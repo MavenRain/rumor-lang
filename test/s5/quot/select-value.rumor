@@ -1,0 +1,2 @@
+def pick : Bool -> box (grid 1) 2 := fun (b : Bool) => select b {1, 2}
+law ends : Path (Product (box (grid 1) 2) (box (grid 1) 2)) (pair (pick false) (pick true)) (pair 1 2) := refl

@@ -261,7 +261,8 @@ static Judgement application(Kernel *k, Scope *s, Term *t, Value *expected)
 
 /* Where a finite type is expected, a number is one of its elements. The
    elements of a product are pairs and those of a cell quotient are
-   histories, so a number is not one of them. Elsewhere 0 and 1 are the
+   histories, so a number is not one of them. Where a box on `grid e` is
+   expected, the number n is the element n / 2^e. Elsewhere 0 and 1 are the
    ends of I, and another number has no type. Where I is expected, the
    fault for another number is a bad end. The lexer removes leading
    zeros, so 00 is the end 0 here too. */
@@ -270,7 +271,7 @@ static Judgement numeral(Kernel *k, Token token, Value *expected)
     int is_end = token.text.len == 1 && (token.text.data[0] == '0' || token.text.data[0] == '1');
     Schema *p = expected != NULL ? schema_of(expected) : NULL;
     Judgement j;
-    if (p != NULL && (p->shape == INDEXED || p->shape == CARRIER))
+    if (p != NULL && (p->shape == INDEXED || p->shape == CARRIER || p->shape == BOX))
         return finite_number(k, token, expected);
     if (!is_end && expected == NULL)
         fault(k, token.at, &number_expect);

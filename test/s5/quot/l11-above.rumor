@@ -1,0 +1,1 @@
+def a : box (grid 0) 6 := 7

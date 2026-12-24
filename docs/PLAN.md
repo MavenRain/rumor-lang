@@ -1,8 +1,9 @@
-# rumor-lang plan (updated in S4, 2026-12-23)
+# rumor-lang plan (updated in S5, 2026-12-24)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
-seed. S0 to S4 and the string literals of S5 exist. The rest of S5 and
-the later rows describe future work.
+seed. S0 to S4 exist. S5 has string literals, grids, powers, boxes and
+scalar box numerals. Grid arithmetic, the packet model and the later
+rows describe future work.
 
 ## Rules for each slice and handoff
 

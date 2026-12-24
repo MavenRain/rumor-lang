@@ -1,0 +1,4 @@
+def P : Monoid := power 4096 (power 4 (power 1 (power 1 (grid 61))))
+def A : Type := box P 0
+def Empty : Type := box (power 4096 (power 4 (power 0 (grid 0)))) 1
+law shape : Path Type A (box (power 4096 (power 4 (power 1 (power 1 (grid 61))))) 0) := refl

@@ -1,0 +1,1 @@
+def M : Monoid := power 4097 (grid 0)

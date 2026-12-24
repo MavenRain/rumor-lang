@@ -1,0 +1,1 @@
+def M : Monoid := power 1 (power 1 (power 1 (power 1 (power 1 (grid 0)))))

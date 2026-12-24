@@ -1,0 +1,1 @@
+def a : box (grid 0) 1 -> Fin 2 := fun (x : box (grid 0) 1) => select (squash x) {0}

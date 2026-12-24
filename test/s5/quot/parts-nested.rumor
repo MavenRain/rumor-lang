@@ -1,0 +1,1 @@
+def A : Type := classes (Option (Sum Bool (Product Unit (box (grid 0) 1))))

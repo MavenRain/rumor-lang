@@ -23,6 +23,7 @@ typedef struct Count Count;
 typedef struct Monoid Monoid;
 typedef struct Column Column;
 typedef struct FiniteBlock FiniteBlock;
+typedef struct Dyadic Dyadic;
 
 /* The key of a literal tells which one it has. See finite.h. */
 typedef union {
@@ -30,6 +31,7 @@ typedef union {
     Count *number;
     Monoid *monoid;
     Column *column;
+    Dyadic *dyadic;
 } Literal;
 
 /* For a binder, a is the domain and b is the body. For a path type, a

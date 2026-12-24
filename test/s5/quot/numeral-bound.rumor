@@ -1,0 +1,4 @@
+def B : Type := box (grid 61) 4611686018427387903
+def lo : B := 0
+def hi : B := 4611686018427387903
+law bounds : Path (Product B B) (pair lo hi) (pair 0 4611686018427387903) := refl

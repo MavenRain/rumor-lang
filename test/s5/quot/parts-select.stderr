@@ -1,0 +1,1 @@
+langc: BOX_PART: 1:71: a type with a box is not permitted here (use Product, Option, Sum or List)

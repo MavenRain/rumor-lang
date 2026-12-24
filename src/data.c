@@ -11,6 +11,7 @@ Schema *index_schema(Kernel *k, Count *count)
 
 enum { BYTE_VALUES = 256, WORD_BYTES = 32, STRING_BOUND = 256 };
 
+static const Fault box_part = {"BOX_PART", "a type with a box is not permitted here", "use Product, Option, Sum or List"};
 static const Fault finite_bound = {"FINITE_BOUND", "invalid capacity", "use a decimal capacity from 0 to 65535"};
 static const Fault list_full = {"LIST_FULL", "list capacity exhausted", "increase the capacity or use nil"};
 static const Fault string_full = {"LIST_FULL", "a string is longer than its type", "use a type with room for each byte"};
@@ -60,6 +61,9 @@ Schema *make_schema(Kernel *k, Shape shape, Schema *a, Schema *b, unsigned n)
     case SQUASH:
         p->count = natural(k, !count_equal(k, a->count, natural(k, 0)));
         break;
+    case BOX:
+        p->count = opaque_count(k);
+        break;
     }
     return p;
 }
@@ -77,7 +81,8 @@ unsigned map_count(Kernel *k, unsigned keys, unsigned items, unsigned room)
     return sum <= ALPHABET_BOUND ? sum : ALPHABET_BOUND + 1;
 }
 
-/* A type that is too large for a table has a width above ALPHABET_BOUND. */
+/* A type that is too large for a table has a width above ALPHABET_BOUND. A
+   BOX always has that width, because its elements have no ranks. */
 unsigned width(Kernel *k, Schema *p)
 {
     unsigned w = ALPHABET_BOUND + 1;
@@ -130,7 +135,7 @@ unsigned width(Kernel *k, Schema *p)
     case SIGMA: {
         Value *b;
         w = 0;
-        for (b = p->family; b != NULL && w <= ALPHABET_BOUND; b = b->b) {
+        for (b = p->as.family; b != NULL && w <= ALPHABET_BOUND; b = b->b) {
             spend(k);
             w += width(k, b->a->literal.schema);
         }
@@ -138,6 +143,8 @@ unsigned width(Kernel *k, Schema *p)
     }
     case SQUASH:
         w = width(k, p->a) > 0;
+        break;
+    case BOX:
         break;
     }
     if (w > ALPHABET_BOUND)
@@ -202,6 +209,22 @@ static Schema *part(Kernel *k, Scope *s, Term *t)
     return p;
 }
 
+/* Products, sums, options and lists keep an opaque count even when a
+   factor or a length is zero. Reading it once avoids walking shared parts. */
+Schema *without_box(Kernel *k, Position at, Schema *p)
+{
+    if (p->count->form == OPAQUE)
+        fault(k, at, &box_part);
+    return p;
+}
+
+/* As part, a NULL term gives NULL. */
+static Schema *ranked_part(Kernel *k, Scope *s, Term *t)
+{
+    Schema *p = part(k, s, t);
+    return p == NULL ? NULL : without_box(k, t->at, p);
+}
+
 Judgement data_type(Kernel *k, Scope *s, Shape shape, Term **args)
 {
     Schema *a = part(k, s, args[0]);
@@ -213,7 +236,7 @@ const Fault count_expect = {"COUNT_EXPECT", "expected a size with digits", "use 
 
 Judgement classes_type(Kernel *k, Scope *s, Term *t)
 {
-    Schema *p = part(k, s, t);
+    Schema *p = ranked_part(k, s, t);
     return known(k, quotient(k, index_schema(k, p->count)), universe_value(k, 0));
 }
 
@@ -227,7 +250,7 @@ Judgement digits_type(Kernel *k, Scope *s, Position at, Term *t)
 
 Value *fibre(Kernel *k, Schema *p, Value *first)
 {
-    Value *choice = reduce_finite(k, F_CHOICE, presentation(k, p->a), first, p->family);
+    Value *choice = reduce_finite(k, F_CHOICE, presentation(k, p->a), first, p->as.family);
     return reduce_finite(k, F_QUOT, choice, NULL, NULL);
 }
 
@@ -235,7 +258,7 @@ Value *fibre(Kernel *k, Schema *p, Value *first)
    does not change gives a PRODUCT. */
 Judgement sigma_type(Kernel *k, Scope *s, Term **args)
 {
-    Schema *a = part(k, s, args[0]), *p, *q;
+    Schema *a = ranked_part(k, s, args[0]), *p, *q;
     unsigned i, n = width(k, a);
     Judgement f;
     Value *fn, **tail;
@@ -247,25 +270,26 @@ Judgement sigma_type(Kernel *k, Scope *s, Term **args)
         fault(k, args[1]->at, &type_mismatch);
     fn = eval(k, f.code, environment(s));
     p = make_schema(k, SIGMA, a, NULL, 0);
-    tail = &p->family;
+    tail = &p->as.family;
     for (i = 0; i < n; i++) {
         spend(k);
         q = schema_of(apply(k, fn, element(k, a, i)));
         if (q == NULL)
             fault(k, args[1]->at, &type_mismatch);
+        without_box(k, args[1]->at, q);
         *tail = finite_node(k, F_BRANCH, presentation(k, q), NULL, NULL);
-        same = same && same_schema(k, p->family->a->literal.schema, q);
+        same = same && same_schema(k, p->as.family->a->literal.schema, q);
         p->count = sum_count(k, p->count, q->count);
         tail = &(*tail)->b;
     }
     if (same)
-        p = make_schema(k, PRODUCT, a, p->family->a->literal.schema, 0);
+        p = make_schema(k, PRODUCT, a, p->as.family->a->literal.schema, 0);
     return known(k, quotient(k, p), universe_value(k, 0));
 }
 
 Judgement squash_type(Kernel *k, Scope *s, Term *t)
 {
-    return known(k, quotient(k, make_schema(k, SQUASH, part(k, s, t), NULL, 0)), universe_value(k, 0));
+    return known(k, quotient(k, make_schema(k, SQUASH, ranked_part(k, s, t), NULL, 0)), universe_value(k, 0));
 }
 
 /* The element is checked, and then it is not kept. */
@@ -277,6 +301,7 @@ Judgement squash_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected
         p = schema_of(infer(k, s, t).type);
         if (p == NULL)
             fault(k, t->at, &type_mismatch);
+        without_box(k, t->at, p);
         expected = quotient(k, make_schema(k, SQUASH, p, NULL, 0));
     } else {
         p = schema_of(expected);
@@ -333,8 +358,8 @@ Judgement list_type(Kernel *k, Scope *s, Term *size, Term *item)
 Judgement store_type(Kernel *k, Scope *s, Shape shape, Term **args)
 {
     unsigned n = capacity(k, args[0]);
-    Schema *a = part(k, s, args[1]);
-    Schema *b = part(k, s, args[2]);
+    Schema *a = ranked_part(k, s, args[1]);
+    Schema *b = ranked_part(k, s, args[2]);
     return known(k, quotient(k, make_schema(k, shape, a, b, n)), universe_value(k, 0));
 }
 

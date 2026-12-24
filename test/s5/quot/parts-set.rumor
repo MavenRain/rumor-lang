@@ -1,0 +1,1 @@
+def A : Type := Set 2 (box (grid 0) 3)

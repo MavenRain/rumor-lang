@@ -146,8 +146,11 @@ Judgement finite_type(Kernel *k, Position at, Text size)
 /* The expected type has a schema. */
 Judgement finite_number(Kernel *k, Token token, Value *expected)
 {
-    Count *rank = decimal_count(k, token.at, token.text);
-    Count *size = schema_of(expected)->count;
+    Count *rank, *size;
+    if (schema_of(expected)->shape == BOX)
+        return box_number(k, token, expected);
+    rank = decimal_count(k, token.at, token.text);
+    size = schema_of(expected)->count;
     if (size->form != DECIMAL)
         fault(k, token.at, &count_expect);
     if (!decimal_less(rank->digits, size->digits))
@@ -173,7 +176,8 @@ static const BuiltinInfo builtins[] = {
     {"Set", B_SET, 2}, {"void", B_VOID, 0}, {"only", B_ONLY, 1}, {"union", B_UNION, 2}, {"member", B_MEMBER, 2},
     {"over", B_OVER, 0},
     {"Product", B_PRODUCT, 2}, {"Sigma", B_SIGMA, 2}, {"squash", B_SQUASH, 1},
-    {"classes", B_CLASSES, 1}, {"digits", B_DIGITS, 1}
+    {"classes", B_CLASSES, 1}, {"digits", B_DIGITS, 1},
+    {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}
 };
 
 static const BuiltinInfo *find_builtin(Kernel *k, Text name)
@@ -216,6 +220,9 @@ int same_schema(Kernel *k, Schema *a, Schema *b)
         return 0;
     enter(k);
     switch (a->shape) {
+    case BOX:
+        same = a->as.most == b->as.most && same_monoid(k, a->monoid, b->monoid);
+        break;
     case INDEXED:
         same = count_equal(k, a->count, b->count);
         break;
@@ -234,7 +241,7 @@ int same_schema(Kernel *k, Schema *a, Schema *b)
         same = same_schema(k, a->a, b->a);
         break;
     case SIGMA: {
-        Value *x = a->family, *y = b->family;
+        Value *x = a->as.family, *y = b->as.family;
         same = same_schema(k, a->a, b->a);
         for (; same && x != NULL && y != NULL; x = x->b, y = y->b) {
             spend(k);
@@ -417,7 +424,8 @@ Value *finite_node(Kernel *k, Operation op, Value *a, Value *b, Value *c)
     return node(k, op, a, b, c);
 }
 
-/* An operation stays neutral when no rule applies. */
+/* An operation stays neutral when no rule applies. Two NULL parts are equal,
+   so an operation without a value is an internal error. */
 Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
 {
     Value *v = NULL;
@@ -497,6 +505,8 @@ Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
             v = node(k, op, a, b, c);
         break;
     }
+    if (v == NULL)
+        exhausted(k);
     leave(k);
     return v;
 }
@@ -517,6 +527,8 @@ static int same_literal(Kernel *k, Value *a, Value *b)
         return same_monoid(k, a->literal.monoid, b->literal.monoid);
     case L_COLUMN:
         return same_column(k, a->literal.column, b->literal.column);
+    case L_GRID:
+        return a->literal.dyadic->n == b->literal.dyadic->n && a->literal.dyadic->scale == b->literal.dyadic->scale;
     }
     return 0;
 }

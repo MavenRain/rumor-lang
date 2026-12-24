@@ -1,0 +1,1 @@
+langc: VECTOR_LIMIT: 1:25: the length of a power is above 4096 (use a shorter row)

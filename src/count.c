@@ -51,8 +51,22 @@ static Count *compound(Kernel *k, CountForm form, Count *a, Count *b)
     return count;
 }
 
+Count *opaque_count(Kernel *k)
+{
+    return compound(k, OPAQUE, NULL, NULL);
+}
+
+/* This test comes before the rules for 0 and 1. A box always has an
+   element, but no rule here can say how many. */
+static int opaque(Count *a, Count *b)
+{
+    return a->form == OPAQUE || b->form == OPAQUE;
+}
+
 Count *sum_count(Kernel *k, Count *a, Count *b)
 {
+    if (opaque(a, b))
+        return opaque_count(k);
     if (is(a, '0'))
         return b;
     if (is(b, '0'))
@@ -62,6 +76,8 @@ Count *sum_count(Kernel *k, Count *a, Count *b)
 
 Count *product_count(Kernel *k, Count *a, Count *b)
 {
+    if (opaque(a, b))
+        return opaque_count(k);
     if (is(a, '0') || is(b, '0'))
         return natural(k, 0);
     if (is(a, '1'))
@@ -74,6 +90,8 @@ Count *product_count(Kernel *k, Count *a, Count *b)
 Count *choices_count(Kernel *k, Count *keys, Count *items, unsigned last)
 {
     Count *count;
+    if (opaque(keys, items))
+        exhausted(k);
     if (is(keys, '0') || is(items, '0') || last == 0)
         return natural(k, 1);
     count = compound(k, CHOICES, keys, items);
@@ -83,6 +101,8 @@ Count *choices_count(Kernel *k, Count *keys, Count *items, unsigned last)
 
 Count *series_count(Kernel *k, Count *base, Count *last)
 {
+    if (opaque(base, last))
+        return opaque_count(k);
     if (is(base, '0') || is(last, '0'))
         return natural(k, 1);
     return compound(k, SERIES, base, last);
@@ -91,12 +111,17 @@ Count *series_count(Kernel *k, Count *base, Count *last)
 int count_equal(Kernel *k, Count *a, Count *b)
 {
     int same = 0;
+    if (opaque(a, b))
+        exhausted(k);
     if (a == b)
         return 1;
     if (a->form != b->form)
         return 0;
     enter(k);
     switch (a->form) {
+    case OPAQUE:
+        exhausted(k);
+        break;
     case DECIMAL:
         same = same_text(a->digits, b->digits);
         break;
@@ -286,6 +311,9 @@ static Integer compute(Kernel *k, Count *count)
     Integer r = {0};
     enter(k);
     switch (count->form) {
+    case OPAQUE:
+        exhausted(k);
+        break;
     case DECIMAL:
         r = read_digits(k, count->digits);
         break;

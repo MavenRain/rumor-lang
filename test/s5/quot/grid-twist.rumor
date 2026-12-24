@@ -1,0 +1,1 @@
+def M : Monoid := Tw (grid 0)

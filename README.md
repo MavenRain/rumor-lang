@@ -25,9 +25,11 @@ item, and `langc query FORM ARG` reads the store. `langc export DIR` writes
 the modules of the store to source files. The checker uses a typing result
 again only in the same run. The [store text](docs/STORE.md) gives the rules.
 
-**S5 starts with string literals.** In a term, `"Hi\n"` has three bytes.
+**S5 adds string literals and bounded numbers.** In a term, `"Hi\n"` has three bytes.
 It fits `Bytes 3` or any larger capacity. Each literal can hold at most
-256 bytes after decoding escapes.
+256 bytes after decoding escapes. In `box (grid 2) 6`, the numeral `6`
+means `6 / 4`. The checker also accepts vector types such as
+`box (power 4 (grid 2)) 6`. Arithmetic on grids and powers is still pending.
 
 ## When to use Rumor
 
@@ -59,6 +61,7 @@ build/langc check --json test/s3/set-table.rumor
 build/langc hash test/s4/sets.rumor
 build/langc check --json test/s4/import/all.rumor
 build/langc check --json test/s5/strings/term/escapes.rumor
+build/langc check --json test/s5/quot/numeral-bound.rumor
 build/langc --db build/try.db add test/s4/store/base.rumor
 build/langc --db build/try.db check --json test/s4/from/module.rumor
 build/langc --db build/try.db query name base.two
@@ -71,6 +74,12 @@ laws in `lattice.rumor` and the 9 laws about sets and maps in
 `set-table.rumor`. The command `hash` prints one line for each item. The
 checker accepts `all.rumor`, which imports a file. The six laws in
 `escapes.rumor` check the five escapes separately and together.
+`numeral-bound.rumor` checks zero and the largest allowed numerator.
+
+`make s5-quot-types` runs the grid and box checks included in the gate.
+`make -k s5-quot` also runs the ten tests written ahead of grid arithmetic.
+They still fail until the checker supports `times`, `minus` and `widen` on
+these numbers.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds

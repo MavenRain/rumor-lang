@@ -1,0 +1,1 @@
+def A : Type := quot (cocell {a : Fin 1 -> box (grid 0) 3 := {0 -> 0}}) by (monoid 1 0 {0})

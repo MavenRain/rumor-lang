@@ -1,25 +1,36 @@
 #ifndef RUMOR_FINITE_H
 #define RUMOR_FINITE_H
 
+#include <stdint.h>
 #include "kernel.h"
 
 /* The rank of an element is its number, from 0. A table needs a type
-   with at most ALPHABET_BOUND elements. */
+   with at most ALPHABET_BOUND elements. A vector has at most LENGTH_BOUND
+   elements in a row, LEAF_BOUND numbers in all and NEST_BOUND rows in rows. */
 enum {
     ALPHABET_BOUND = 64,
     DIGIT_BOUND = 128,
     TABLE_BOUND = 16,
     QUERY_BOUND = 16,
     CAPACITY_BOUND = 65535,
-    FINITE_BYTES = 8388608
+    FINITE_BYTES = 8388608,
+    SCALE_BOUND = 61,
+    LENGTH_BOUND = 4096,
+    LEAF_BOUND = 16384,
+    NEST_BOUND = 4
 };
+
+/* The largest size, 2^62 - 1. An enum constant is an int, so it cannot have
+   this value. */
+#define SIZE_BOUND 4611686018427387903u
 
 /* The size of a finite type. Digits have no zero in front, so equal
    numbers have equal text. The other forms have parts and no digits.
    SERIES a b is 1 + a + ... + a^b, the lists of at most b elements.
    CHOICES a b is the sum of C(a, k) * b^k for k from 0 to last, the maps with
-   at most last keys. Only CHOICES has a last. */
-typedef enum { DECIMAL, PLUS, TIMES, CHOICES, SERIES } CountForm;
+   at most last keys. Only CHOICES has a last. OPAQUE is not a number. It has
+   no parts, and it is the size of each type that holds a BOX. */
+typedef enum { DECIMAL, PLUS, TIMES, CHOICES, SERIES, OPAQUE } CountForm;
 
 struct Count {
     CountForm form;
@@ -28,10 +39,19 @@ struct Count {
     Count *a, *b;
 };
 
-/* A checked table with 1 to TABLE_BOUND elements. The product of x and y
+/* A checked table has 1 to TABLE_BOUND elements. The product of x and y
    is at x * size + y. The depth is the length of the longest query. A
-   twisted monoid has a base and no table. Its elements are pairs. */
+   twisted monoid has a base and no table. Its elements are pairs. The other
+   two are monoids by rule: they have no size, no unit, no depth and no table.
+   M_GRID has the numbers n / 2^exponent, and its product is the sum. M_POWER
+   has length copies of its base, which is a monoid by rule. finite_space
+   gives zeros, so M_TABLE must stay the first form. The bits hold a
+   MonoidForm, SCALE_BOUND and LENGTH_BOUND. They are in one word, because
+   FINITE_BYTES counts each byte of a monoid. */
+typedef enum { M_TABLE, M_TWIST, M_GRID, M_POWER } MonoidForm;
+
 struct Monoid {
+    unsigned form : 2, exponent : 6, length : 13;
     unsigned size, unit, depth;
     unsigned char *table;
     Monoid *base;
@@ -55,8 +75,11 @@ struct Monoid {
    SIGMA has the pairs in which the type of the second part depends on the
    first part. family has one F_BRANCH with a presentation for each element of
    a. SQUASH is the propositional truncation of a: it has at most one
-   element. */
-typedef enum { INDEXED, CARRIER, PRODUCT, CELLS, COCELLS, SINGLE, LOGICAL, OPTIONAL, TAGGED, WORDS, MAPPING, SUBSET, SIGMA, SQUASH } Shape;
+   element. BOX has a monoid by rule. Its elements are the numbers n / 2^e with
+   abs(n) <= most, or the vectors of such numbers. Only a BOX has a most and
+   only a SIGMA has a family, so they share their bytes: test the shape
+   before the use of one of them. */
+typedef enum { INDEXED, CARRIER, PRODUCT, CELLS, COCELLS, SINGLE, LOGICAL, OPTIONAL, TAGGED, WORDS, MAPPING, SUBSET, SIGMA, SQUASH, BOX } Shape;
 
 struct Schema {
     Shape shape;
@@ -66,7 +89,10 @@ struct Schema {
     Count *count;
     Column *fields;
     unsigned char *labels, *representative;
-    Value *family;
+    union {
+        Value *family;
+        uint64_t most;
+    } as;
 };
 
 /* A field of a signature. For a cell, output has the rank of the image in
@@ -83,8 +109,15 @@ struct Column {
     Column *rest;
 };
 
-/* The key of a K_LITERAL value. */
-typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN } LiteralKind;
+/* The number n / 2^scale in lowest terms: n is odd or scale is 0. Thus equal
+   numbers have equal parts. */
+struct Dyadic {
+    int64_t n;
+    unsigned scale;
+};
+
+/* The key of a K_LITERAL value. L_GRID has a Dyadic. */
+typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKind;
 
 /* The key of K_FINITE code and of a K_FINITE value. F_MONOID and
    F_PRESENTATION are types and have no parts. F_TIMES has a monoid and two
@@ -123,7 +156,8 @@ typedef enum {
     B_MAP, B_BLANK, B_PUT, B_GET,
     B_SET, B_VOID, B_ONLY, B_UNION, B_MEMBER, B_OVER,
     B_PRODUCT, B_SIGMA, B_SQUASH,
-    B_CLASSES, B_DIGITS
+    B_CLASSES, B_DIGITS,
+    B_GRID, B_POWER, B_BOX
 } Builtin;
 
 enum { BUILTIN_ARGUMENTS = 3 };
@@ -152,6 +186,7 @@ Count *product_count(Kernel *k, Count *a, Count *b);
 Count *choices_count(Kernel *k, Count *keys, Count *items, unsigned last);
 Count *series_count(Kernel *k, Count *base, Count *last);
 int count_equal(Kernel *k, Count *a, Count *b);
+Count *opaque_count(Kernel *k);
 
 /* to_digits gives a DECIMAL count, or a fault above 128 digits. */
 Count *to_digits(Kernel *k, Position at, Count *count);
@@ -159,6 +194,10 @@ Count *to_digits(Kernel *k, Position at, Count *count);
 Schema *index_schema(Kernel *k, Count *count);
 Schema *make_schema(Kernel *k, Shape shape, Schema *a, Schema *b, unsigned n);
 unsigned width(Kernel *k, Schema *p);
+
+/* The same type, or a fault at the position when it holds a BOX. A place that
+   needs ranks, a count or a test of different elements uses it. */
+Schema *without_box(Kernel *k, Position at, Schema *p);
 
 /* The number of maps with at most room keys, or a number above
    ALPHABET_BOUND. A set is a map with one item. */
@@ -242,6 +281,18 @@ Value *multiply(Kernel *k, Value *monoid, Value *x, Value *y);
 Monoid *concrete_monoid(Kernel *k, Scope *s, Term *t);
 Value *carrier(Kernel *k, Monoid *m);
 Code *product_code(Kernel *k, Monoid *m, Code *x, Code *y);
+Value *monoid_value(Kernel *k, Monoid *m);
+
+/* The monoids by rule and their types. by_rule is true for M_GRID and M_POWER.
+   A size is a numeral up to SIZE_BOUND. box_number reads a numeral at a BOX
+   type. dyadic_value gives n / 2^scale in lowest terms. */
+int by_rule(Monoid *m);
+uint64_t size_term(Kernel *k, Term *t);
+Judgement grid_term(Kernel *k, Term *t);
+Judgement power_term(Kernel *k, Scope *s, Term **args);
+Judgement box_type(Kernel *k, Scope *s, Term **args);
+Judgement box_number(Kernel *k, Token token, Value *expected);
+Value *dyadic_value(Kernel *k, int64_t n, unsigned scale);
 
 /* The rank of an open element is the size of the monoid. */
 unsigned element_rank(Kernel *k, Monoid *m, Value *v);

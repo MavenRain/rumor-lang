@@ -1,0 +1,1 @@
+def A : Type := classes (List 0 (box (grid 0) 0))

@@ -1,0 +1,1 @@
+def a : box (grid 0) 3 -> box (grid 0) 2 := fun (x : box (grid 0) 3) => times (grid 0) x 18446744073709551615

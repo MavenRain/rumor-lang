@@ -1,0 +1,1 @@
+def A : Type := trunc -1 (box (grid 0) 3)

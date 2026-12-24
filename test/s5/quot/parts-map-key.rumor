@@ -1,0 +1,1 @@
+def A : Type := Map 2 (box (grid 0) 1) Bool

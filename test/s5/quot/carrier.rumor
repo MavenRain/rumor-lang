@@ -1,0 +1,1 @@
+def A : Type := carrier (grid 0)

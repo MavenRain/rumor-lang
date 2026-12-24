@@ -1,0 +1,1 @@
+def M : Monoid := grid 62

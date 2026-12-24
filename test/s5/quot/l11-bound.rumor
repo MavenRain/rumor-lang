@@ -1,0 +1,2 @@
+law up : Path (box (grid 0) 6) (times (grid 0) 3 3) 6 := refl
+law down : Path (box (grid 0) 6) (times (grid 0) (minus 3) (minus 3)) (minus 6) := refl

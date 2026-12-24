@@ -1,0 +1,1 @@
+def a : box (power 2 (grid 0)) 0 := one (power 2 (grid 0))

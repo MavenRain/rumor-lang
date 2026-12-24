@@ -6,7 +6,7 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3, S4 and S5 strings)
+## Interface (S3, S4, S5 strings and bounded numbers)
 
 - `build/langc --version` prints `rumor-lang 0.1.0 (S4 store)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
@@ -27,6 +27,8 @@ Rumor targets gossip networks that send coded packets. See the
 - In a term, a string literal must fit both the 256-byte limit and the
   capacity of `Bytes n`. Each escape counts as one byte. Without an
   expected type, the checker sets `n` to the decoded length.
+- In `box (grid e) m`, a numeral `n` means `n / 2^e` and must fit `m`
+  before reduction. A power is a vector and has no scalar numerals.
 - `build/langc hash FILE` prints `HASH TYPEHASH NAME` for each item of an
   accepted file. `check` and `hash` load imports of files. A diagnostic in
   an imported file has a `file` field. [STORE.md](docs/STORE.md) gives the
@@ -48,9 +50,12 @@ Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
 builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
 accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
-`test/s3/` and `test/s5/strings/term/`, a `.stderr` file beside a
+`test/s3/`, `test/s5/strings/term/` and `test/s5/quot/`, a `.stderr` file beside a
 `.rumor` file means the checker must refuse it. In S3 and S5, a case
 with a `.fmt` file tests only formatting.
+`s5` runs `s5-quot-types`. The full `s5-quot` target also checks the
+pending arithmetic cases listed in `S5_QUOT_ARITH`. Remove each name
+from that list when its operation and law pass.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also
 means a refusal.

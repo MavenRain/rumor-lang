@@ -12,6 +12,8 @@ static const Fault bad_total = {"MONOID_TOTAL", "incomplete or excess product ta
 static const Fault bad_order = {"MONOID_ASSOC", "product is not associative", "check both products of each triple"};
 static const Fault monoid_expect = {"MONOID_EXPECT", "expected a concrete monoid", "use a checked table or twist"};
 static const Fault twist_limit = {"TW_LIMIT", "twist exceeds the carrier limit", "use a base of at most 16 elements"};
+static const Fault grid_carrier = {"GRID_CARRIER", "a grid has no finite carrier", "use box M m"};
+static const Fault later_rule = {"NOT_YET", "the checker does not yet support one or times on grids or powers", "see docs/PLAN.md for S5 arithmetic"};
 
 /* Tables with different depths are different: a query can tell more
    states apart when the depth is larger. Count each descent through a
@@ -19,20 +21,39 @@ static const Fault twist_limit = {"TW_LIMIT", "twist exceeds the carrier limit",
    limit alone cannot bound the recursion. */
 int same_monoid(Kernel *k, Monoid *m, Monoid *n)
 {
-    int same;
-    enter(k);
+    int same = 0;
     if (m == n)
-        same = 1;
-    else if (m->size != n->size || m->unit != n->unit || m->depth != n->depth)
-        same = 0;
-    else if (m->base != NULL && n->base != NULL)
-        same = same_monoid(k, m->base, n->base);
-    else if (m->base != NULL || n->base != NULL)
-        same = 0;
-    else
-        same = memcmp(m->table, n->table, m->size * m->size) == 0;
+        return 1;
+    if (m->form != n->form)
+        return 0;
+    enter(k);
+    switch (m->form) {
+    case M_TABLE:
+        same = m->size == n->size && m->unit == n->unit && m->depth == n->depth
+            && memcmp(m->table, n->table, m->size * m->size) == 0;
+        break;
+    case M_TWIST:
+        same = m->size == n->size && m->unit == n->unit && m->depth == n->depth
+            && same_monoid(k, m->base, n->base);
+        break;
+    case M_GRID:
+        same = m->exponent == n->exponent;
+        break;
+    case M_POWER:
+        same = m->length == n->length && same_monoid(k, m->base, n->base);
+        break;
+    }
     leave(k);
     return same;
+}
+
+/* A monoid by rule has no ranks, so it must never come to a function that
+   reads a table or a twist. */
+static int twisted(Kernel *k, Monoid *m)
+{
+    if (by_rule(m))
+        exhausted(k);
+    return m->form == M_TWIST;
 }
 
 static unsigned product(Monoid *m, unsigned x, unsigned y)
@@ -104,14 +125,27 @@ Judgement read_monoid(Kernel *k, Term *t)
     return known(k, v, monoid_type(k));
 }
 
-/* A carrier and its operations need the table, so an open monoid is
-   refused here. */
-Monoid *concrete_monoid(Kernel *k, Scope *s, Term *t)
+int by_rule(Monoid *m)
+{
+    return m->form == M_GRID || m->form == M_POWER;
+}
+
+/* An open monoid is refused here. A monoid by rule is not. */
+static Monoid *evaluated_monoid(Kernel *k, Scope *s, Term *t)
 {
     Value *v = eval(k, check(k, s, t, monoid_type(k)), environment(s));
     if (!is_literal(v, L_MONOID))
         fault(k, t->at, &monoid_expect);
     return v->literal.monoid;
+}
+
+/* A carrier and its operations need the table. */
+Monoid *concrete_monoid(Kernel *k, Scope *s, Term *t)
+{
+    Monoid *m = evaluated_monoid(k, s, t);
+    if (by_rule(m))
+        fault(k, t->at, &grid_carrier);
+    return m;
 }
 
 /* The rank of an open element is the size. */
@@ -125,7 +159,7 @@ unsigned multiply_rank(Kernel *k, Monoid *m, unsigned x, unsigned y)
 {
     unsigned rank;
     enter(k);
-    if (m->base == NULL) {
+    if (!twisted(k, m)) {
         rank = product(m, x, y);
     } else {
         unsigned n = m->base->size;
@@ -140,7 +174,7 @@ unsigned multiply_rank(Kernel *k, Monoid *m, unsigned x, unsigned y)
 unsigned element_rank(Kernel *k, Monoid *m, Value *v)
 {
     unsigned n, l, r;
-    if (m->base == NULL)
+    if (!twisted(k, m))
         return rank_of(k, m, v);
     if (!is_operation(v, F_PAIR))
         return m->size;
@@ -156,7 +190,7 @@ Value *monoid_element(Kernel *k, Monoid *m, unsigned rank)
 {
     unsigned n;
     Value *l, *r;
-    if (m->base == NULL)
+    if (!twisted(k, m))
         return number_value(k, natural(k, rank));
     n = m->base->size;
     enter(k);
@@ -171,7 +205,7 @@ Value *monoid_unit(Kernel *k, Monoid *m)
     return monoid_element(k, m, m->unit);
 }
 
-static Value *monoid_value(Kernel *k, Monoid *m)
+Value *monoid_value(Kernel *k, Monoid *m)
 {
     Value *v = literal(k, L_MONOID);
     v->literal.monoid = m;
@@ -196,7 +230,7 @@ Value *multiply(Kernel *k, Value *monoid, Value *x, Value *y)
 {
     Monoid *m = monoid->literal.monoid;
     unsigned l, r;
-    if (m->base != NULL)
+    if (twisted(k, m))
         return multiply_pairs(k, m->base, x, y);
     l = rank_of(k, m, x);
     r = rank_of(k, m, y);
@@ -221,6 +255,7 @@ static Monoid *twist(Kernel *k, Position at, Monoid *m)
     if (m->size > TABLE_BOUND)
         fault(k, at, &twist_limit);
     tw = finite_space(k, sizeof *tw);
+    tw->form = M_TWIST;
     tw->base = m;
     tw->size = m->size * m->size;
     tw->unit = m->unit * m->size + m->unit;
@@ -232,7 +267,7 @@ static Schema *carrier_schema(Kernel *k, Monoid *m)
 {
     Schema *p;
     enter(k);
-    if (m->base != NULL) {
+    if (twisted(k, m)) {
         Schema *a = carrier_schema(k, m->base);
         p = make_schema(k, PRODUCT, a, a, 0);
     } else {
@@ -253,9 +288,19 @@ Code *product_code(Kernel *k, Monoid *m, Code *x, Code *y)
     return operation(k, F_TIMES, constant(k, monoid_value(k, m)), x, y);
 }
 
+/* A monoid by rule has a unit and a product, but this checker has no rule for
+   them yet. */
+static Monoid *table_monoid(Kernel *k, Scope *s, Term *t)
+{
+    Monoid *m = evaluated_monoid(k, s, t);
+    if (by_rule(m))
+        fault(k, t->at, &later_rule);
+    return m;
+}
+
 static Judgement times_call(Kernel *k, Scope *s, Term **args)
 {
-    Monoid *m = concrete_monoid(k, s, args[0]);
+    Monoid *m = table_monoid(k, s, args[0]);
     Judgement j = {NULL, NULL};
     Code *x, *y;
     j.type = carrier(k, m);
@@ -292,7 +337,7 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         j = known(k, carrier(k, concrete_monoid(k, s, args[0])), universe_value(k, 0));
         break;
     case B_ONE:
-        m = concrete_monoid(k, s, args[0]);
+        m = table_monoid(k, s, args[0]);
         j = known(k, monoid_unit(k, m), carrier(k, m));
         break;
     case B_TIMES:
@@ -355,6 +400,15 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         break;
     case B_DIGITS:
         j = digits_type(k, s, at, args[0]);
+        break;
+    case B_GRID:
+        j = grid_term(k, args[0]);
+        break;
+    case B_POWER:
+        j = power_term(k, s, args);
+        break;
+    case B_BOX:
+        j = box_type(k, s, args);
         break;
     case B_UNIT:
         j = known(k, number_value(k, natural(k, 0)), quotient(k, make_schema(k, SINGLE, NULL, NULL, 0)));

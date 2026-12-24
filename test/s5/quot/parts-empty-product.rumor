@@ -1,0 +1,1 @@
+def A : Type := classes (Product (Fin 0) (box (grid 0) 0))

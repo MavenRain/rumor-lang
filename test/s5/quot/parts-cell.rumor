@@ -1,0 +1,1 @@
+def A : Type := quot (cell {a : box (grid 0) 0 := {0}}) by (monoid 1 0 {0})

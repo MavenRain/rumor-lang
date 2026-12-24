@@ -1,0 +1,1 @@
+def A : Type := box (monoid 1 0 {0}) 3
