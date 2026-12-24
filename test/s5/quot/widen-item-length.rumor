@@ -1,0 +1,2 @@
+def a : box (power 2 (power 3 (grid 0))) 3 -> box (power 2 (power 4 (grid 0))) 3 := fun (v : box (power 2 (power 3 (grid 0))) 3) =>
+  widen v

@@ -1,0 +1,2 @@
+law a : Path (Product (box (power 1 (grid 0)) 3) Bool -> Product (box (power 1 (grid 0)) 3) Bool) (fun (p : Product (box (power 1 (grid 0)) 3) Bool) => pair (table (fun (i : Fin 1) => 0)) (second p)) (fun (p : Product (box (power 1 (grid 0)) 3) Bool) => p) :=
+  refl

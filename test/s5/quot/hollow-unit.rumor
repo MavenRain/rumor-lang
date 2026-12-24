@@ -1,0 +1,1 @@
+law unit : Path (Fin 2 -> box (power 0 (grid 0)) 0) (fun (i : Fin 2) => nth (one (power 2 (power 0 (grid 0)))) i) (fun (i : Fin 2) => one (power 0 (grid 0))) := refl

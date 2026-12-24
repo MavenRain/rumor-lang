@@ -196,8 +196,12 @@ Value *eval(Kernel *k, Code *e, Env *env)
         break;
     case K_FINITE:
         a = e->a != NULL ? eval(k, e->a, env) : NULL;
+        if (e->key == F_TABLE && e->c != NULL) {
+            v = read_row(k, a, e->c, env);
+            break;
+        }
         b = e->b != NULL ? eval(k, e->b, env) : NULL;
-        v = reduce_finite(k, (Operation)e->key, a, b, e->c != NULL ? eval(k, e->c, env) : NULL);
+        v = reduce_typed(k, (Operation)e->key, a, b, e->c != NULL ? eval(k, e->c, env) : NULL, e->result_type);
         break;
     case K_LITERAL: /* No code has this op. */
         exhausted(k);
@@ -238,9 +242,15 @@ Code *quote(Kernel *k, Value *v)
         e = code(k, v->op, a, b);
         break;
     case K_FINITE:
+        if (v->key == F_TABLE) {
+            e = quote_row(k, v);
+            break;
+        }
         a = v->a != NULL ? quote(k, v->a) : NULL;
         b = v->b != NULL ? quote(k, v->b) : NULL;
         e = operation(k, (Operation)v->key, a, b, v->c != NULL ? quote(k, v->c) : NULL);
+        if (v->key == F_NTH || v->key == F_CHOICE)
+            e->result_type = v->type;
         break;
     case K_LITERAL:
         e = constant(k, v);
@@ -347,6 +357,19 @@ static int same_body(Kernel *k, Value *a, Value *b, Value *type)
     return equal(k, left, right);
 }
 
+static int convert(Kernel *k, Value *a, Value *b);
+
+/* The heads of two spines. If their types have one element, then the types of
+   the spines have one element too, and equal finds that without this cost. */
+static int same_head(Kernel *k, Value *a, Value *b)
+{
+    int ok;
+    enter(k);
+    ok = convert(k, a, b);
+    leave(k);
+    return ok;
+}
+
 /* Compare normal forms. Eta opens a function or a line only when one
    side is an introduction. Two neutral spines stay finite. */
 static int convert(Kernel *k, Value *a, Value *b)
@@ -371,6 +394,10 @@ static int convert(Kernel *k, Value *a, Value *b)
     }
     if (is_operation(a, F_SQUASH) || is_operation(b, F_SQUASH))
         return same_squash(k, a, b);
+    if (is_operation(a, F_TABLE) || is_operation(b, F_TABLE))
+        return same_row(k, a, b);
+    if (is_operation(a, F_PAIR) != is_operation(b, F_PAIR))
+        return same_pair(k, a, b);
     if (is_number(a) || is_number(b))
         return same_number(k, a, b);
     if (a->op != b->op)
@@ -389,7 +416,7 @@ static int convert(Kernel *k, Value *a, Value *b)
         return same_body(k, a->a, b->a, &k->interval) && equal(k, a->b, b->b) && equal(k, a->c, b->c);
     case K_AT:
     case K_APP:
-        return equal(k, a->a, b->a) && equal(k, a->b, b->b);
+        return same_head(k, a->a, b->a) && equal(k, a->b, b->b);
     case K_FINITE:
     case K_LITERAL:
         return finite_equal(k, a, b);
@@ -408,7 +435,7 @@ int equal(Kernel *k, Value *a, Value *b)
 {
     int ok;
     enter(k);
-    ok = convert(k, a, b);
+    ok = convert(k, a, b) || same_empty(k, a, b);
     leave(k);
     return ok;
 }

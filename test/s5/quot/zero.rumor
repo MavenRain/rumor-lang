@@ -1,0 +1,9 @@
+def V : Type := box (power 3 (grid 0)) 3
+
+def E : Type := box (power 0 (grid 0)) 3
+
+law hollow : Path (E -> E -> E) (fun (x : E) => fun (y : E) => x) (fun (x : E) => fun (y : E) => y) := refl
+
+law tail : Path (V -> V) (fun (v : V) => concat v (pick v 3 1 0)) (fun (v : V) => v) := refl
+
+law whole : Path (V -> V) (fun (v : V) => concat (pick v 0 1 1) (pick v 1 1 2)) (fun (v : V) => v) := refl

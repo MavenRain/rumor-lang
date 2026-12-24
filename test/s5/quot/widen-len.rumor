@@ -1,0 +1,2 @@
+def a : box (power 3 (grid 0)) 3 -> box (power 3 (grid 0)) 6 -> box (power 6 (grid 0)) 6 := fun (v : box (power 3 (grid 0)) 3) => fun (z : box (power 3 (grid 0)) 6) =>
+  concat (widen v) z

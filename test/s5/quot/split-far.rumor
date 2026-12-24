@@ -1,0 +1,1 @@
+def a : (i : Fin 2) -> Path (Fin 2) i (select i {0, 1}) := fun (i : Fin 2) => let y : Fin 2 := i in let z : Fin 2 := 0 in select i {refl, refl}

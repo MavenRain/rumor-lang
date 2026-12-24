@@ -1,0 +1,5 @@
+def E : Type := box (power 0 (grid 0)) 3
+
+def P : Type := Product E Bool
+
+law inside : Path (P -> P -> Fin 2 -> Option P) (fun (p : P) => fun (q : P) => fun (i : Fin 2) => select i {some p, some q}) (fun (p : P) => fun (q : P) => fun (i : Fin 2) => some (pair (first p) (second (select i {p, q})))) := refl

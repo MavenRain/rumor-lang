@@ -22,6 +22,8 @@ static const Fault cocell_expect = {"COCELL_EXPECT", "expected a behaviour", "us
 static const Fault query_field = {"OBS_FIELD", "unknown observation", "use a field of this cocell signature"};
 const Fault select_index = {"SELECT_INDEX", "invalid index type", "use a finite type with 1 to 64 elements"};
 static const Fault select_size = {"SELECT_SIZE", "wrong number of branches", "give one branch for each element of the index type"};
+static const Fault select_scope = {"SELECT_SCOPE", "a name after the index of this select uses the index",
+    "move a let into each branch; an argument that uses the index has no case split"};
 static const Fault query_limit = {"OBS_LIMIT", "observation length is out of range", "use 1 observation or more, up to the depth of the monoid"};
 
 static Column *find_field(Kernel *k, Column *p, Text name)
@@ -373,9 +375,84 @@ Judgement observe_term(Kernel *k, Scope *s, Term *t)
     return j;
 }
 
+/* A bound variable has its own key, so it is never the variable of the key. */
+static int mentions(Kernel *k, Code *e, unsigned key)
+{
+    int found;
+    if (e == NULL)
+        return 0;
+    enter(k);
+    if (e->op == K_VAR)
+        found = e->key == key;
+    else
+        found = mentions(k, e->a, key) || mentions(k, e->b, key) || mentions(k, e->c, key);
+    leave(k);
+    return found;
+}
+
+/* The scope of a variable that has no definition, or NULL. */
+static Scope *open_variable(Kernel *k, Scope *s, Code *e)
+{
+    if (e->op != K_VAR)
+        return NULL;
+    for (; s != NULL && s->env->key != e->key; s = s->outer)
+        spend(k);
+    return s != NULL && s->definition == NULL ? s : NULL;
+}
+
+/* A path between elements of a finite type, by the cases of a variable i of a
+   type Fin n. Branch j has the type at i = j, and there i is a let with the
+   value j. The number of branches is compared with n: without a branch, its case
+   has no proof. A name after i keeps its value at the open i, so its type and
+   its definition must not use i. All these tests are before the first branch. */
+static Judgement split_term(Kernel *k, Scope *s, Term *t, Judgement j, Value *expected)
+{
+    Schema *p = schema_of(j.type);
+    Scope *own = open_variable(k, s, j.code), *inner;
+    TableEntry *e;
+    Value *member;
+    Code *type, *branches = NULL, **tail = &branches;
+    unsigned n, count = 0;
+    if (own == NULL || p == NULL || p->shape != INDEXED || p->count->form != DECIMAL)
+        fault(k, t->at, &type_mismatch);
+    n = width(k, p);
+    if (n == 0 || n > ALPHABET_BOUND)
+        fault(k, t->as.operation.target->at, &select_index);
+    for (e = t->as.operation.entries; e != NULL; e = e->next) {
+        spend(k);
+        count++;
+    }
+    if (count != n)
+        fault(k, t->at, &select_size);
+    member = apply(k, expected->a, fresh(k, &k->interval));
+    if (schema_of(member) == NULL || !equal(k, member, apply(k, expected->a, &k->zero)))
+        fault(k, t->at, &type_mismatch);
+    for (inner = s; inner != own; inner = inner->outer) {
+        spend(k);
+        if (mentions(k, inner->domain, j.code->key) || mentions(k, inner->definition, j.code->key))
+            fault(k, t->at, &select_scope);
+    }
+    type = quote(k, expected);
+    count = 0;
+    for (e = t->as.operation.entries; e != NULL; e = e->next) {
+        Value *rank = number_value(k, natural(k, count));
+        Value *goal = eval(k, type, extend(k, environment(s), j.code->key, rank));
+        Scope *local = bind_local(k, s, own->name, own->domain, own->type, constant(k, rank));
+        Code *x = check(k, local, e->arg, goal);
+        x = binder_code(k, K_LET, local->env->key, constant(k, rank), x);
+        *tail = operation(k, F_BRANCH, x, NULL, NULL);
+        tail = &(*tail)->b;
+        count++;
+    }
+    j.code = operation(k, F_SPLIT, j.code, type, branches);
+    j.type = expected;
+    return j;
+}
+
 /* Without an expected type, the first branch gives it. The interval is not
    permitted: its normal form has no rule for a neutral choice. In a universe
-   each branch is a finite type, and the choice is one of presentations. */
+   each branch is a finite type, and the choice is one of presentations. For an
+   expected path type, see split_term. */
 Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
 {
     Term *target = t->as.operation.target;
@@ -383,7 +460,10 @@ Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
     Schema *p = schema_of(j.type);
     TableEntry *e = t->as.operation.entries;
     Code *branches = NULL, **tail = &branches;
-    unsigned n = p != NULL ? width(k, without_box(k, target->at, p)) : 0;
+    unsigned n;
+    if (expected != NULL && expected->op == K_PATH)
+        return split_term(k, s, t, j, expected);
+    n = p != NULL ? width(k, without_box(k, target->at, p)) : 0;
     if (n == 0 || n > ALPHABET_BOUND)
         fault(k, target->at, &select_index);
     for (; e != NULL && n > 0; e = e->next, n--) {
@@ -412,6 +492,11 @@ Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
     j.code = operation(k, F_CHOICE, constant(k, presentation(k, p)), j.code, branches);
     if (expected->op == K_TYPE)
         j.code = operation(k, F_QUOT, j.code, NULL, NULL);
+    else {
+        Schema *result = schema_of(expected);
+        if (result != NULL && result->count->form == OPAQUE)
+            j.code->result_type = expected;
+    }
     j.type = expected;
     return j;
 }
@@ -557,7 +642,7 @@ static unsigned rank_value(Kernel *k, Schema *p, Value *v)
 
 /* At an open index, equal branches give that branch, and a choice of present
    values is present. NULL is a neutral choice. */
-Value *choose(Kernel *k, Schema *p, Value *index, Value *branches)
+Value *choose(Kernel *k, Schema *p, Value *index, Value *branches, Value *type)
 {
     unsigned rank = rank_value(k, p, index);
     Value *b, *items = NULL, **tail = &items;
@@ -580,7 +665,16 @@ Value *choose(Kernel *k, Schema *p, Value *index, Value *branches)
         *tail = reduce_finite(k, F_BRANCH, b->a->a, NULL, NULL);
         tail = &(*tail)->b;
     }
-    return b == NULL ? reduce_finite(k, F_SOME, reduce_finite(k, F_CHOICE, presentation(k, p), index, items), NULL, NULL) : NULL;
+    if (b != NULL)
+        return NULL;
+    /* Moving the choice inside some also moves it to the item type. */
+    if (type != NULL) {
+        Schema *result = schema_of(type);
+        if (result == NULL || result->shape != OPTIONAL)
+            exhausted(k);
+        type = quotient(k, result->a);
+    }
+    return reduce_finite(k, F_SOME, reduce_typed(k, F_CHOICE, presentation(k, p), index, items, type), NULL, NULL);
 }
 
 /* The element with a rank. It is the inverse of rank_value. */

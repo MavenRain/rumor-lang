@@ -1,0 +1,2 @@
+def X : Type := box (power 2 (grid 0)) 3
+def e : (i : Fin 2) -> (v : X) -> Path (box (grid 0) 6) (times (grid 0) (nth v i) (nth v 0)) (times (grid 0) (nth v 0) (nth v i)) := fun (i : Fin 2) => fun (v : X) => refl

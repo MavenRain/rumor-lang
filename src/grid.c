@@ -14,8 +14,6 @@ static const Fault leaf_limit = {"VECTOR_LIMIT", "a vector has more than 16384 p
 static const Fault nest_limit = {"VECTOR_LIMIT", "too many nested powers", "nest at most 4 powers"};
 static const Fault poly_limit = {"POLY_LIMIT", "this number is too large to compare", "use fewer open terms or smaller numbers"};
 static const Fault widen_small = {"WIDEN_SMALL", "the new type does not hold all these numbers", "use a grid at least as fine and a bound that fits the rescaled numbers"};
-static const Fault later_power = {"NOT_YET", "the checker does not yet support minus or widen on powers", "see docs/PLAN.md for S5 arithmetic"};
-static const Fault repeat_power = {"NOT_YET", "the checker does not yet support repeat on powers", "see docs/PLAN.md for S5 arithmetic"};
 
 /* Each digit is compared with the bound before the conversion, so no step
    is above the bound. The result is 0 for a number above it. */
@@ -89,25 +87,36 @@ static unsigned nesting(Monoid *m)
     return n;
 }
 
-/* The base is in the limits, so the product of its leaves and a length up to
-   LENGTH_BOUND is at most 2^26. */
-Judgement power_term(Kernel *k, Scope *s, Term **args)
+unsigned row_length(Kernel *k, Position at, uint64_t length)
 {
-    uint64_t length = size_term(k, args[0]);
-    Monoid *m;
     if (length > LENGTH_BOUND)
-        fault(k, args[0]->at, &length_limit);
-    m = rule(k, M_POWER);
-    m->length = (unsigned)length;
-    m->base = rule_monoid(k, s, args[1]);
-    if (leaves(m) > LEAF_BOUND)
-        fault(k, args[0]->at, &leaf_limit);
-    if (nesting(m) > NEST_BOUND)
-        fault(k, args[1]->at, &nest_limit);
-    return known(k, monoid_value(k, m), monoid_type(k));
+        fault(k, at, &length_limit);
+    return (unsigned)length;
 }
 
-static Value *box_of(Kernel *k, Monoid *m, uint64_t most)
+/* The base is in the limits, so the product of its leaves and a length up to
+   LENGTH_BOUND is at most 2^26. */
+Monoid *power_of(Kernel *k, Position at, Position part, uint64_t length, Monoid *base)
+{
+    Monoid *m = rule(k, M_POWER);
+    m->length = row_length(k, at, length);
+    m->base = base;
+    if (leaves(m) > LEAF_BOUND)
+        fault(k, at, &leaf_limit);
+    if (nesting(m) > NEST_BOUND)
+        fault(k, part, &nest_limit);
+    return m;
+}
+
+/* The fault of the length comes before a fault of the base. */
+Judgement power_term(Kernel *k, Scope *s, Term **args)
+{
+    unsigned length = row_length(k, args[0]->at, size_term(k, args[0]));
+    Monoid *base = rule_monoid(k, s, args[1]);
+    return known(k, monoid_value(k, power_of(k, args[0]->at, args[1]->at, length, base)), monoid_type(k));
+}
+
+Value *box_of(Kernel *k, Monoid *m, uint64_t most)
 {
     Schema *p = make_schema(k, BOX, NULL, NULL, 0);
     p->monoid = m;
@@ -162,14 +171,13 @@ typedef struct {
     uint64_t most;
 } Summand;
 
-static int is_numeral(Term *t)
+int is_numeral(Term *t)
 {
     return t->form == ATOM && t->as.atom.kind == NUMBER;
 }
 
-/* The numeral c of the term `minus c`, or NULL for another term. A program can
-   declare its own minus, and that name comes first. */
-static Term *minus_numeral(Kernel *k, Scope *s, Term *t)
+/* A program can declare its own minus, and that name comes first. */
+Term *minus_numeral(Kernel *k, Scope *s, Term *t)
 {
     Text minus = {"minus", 5};
     Term *head;
@@ -186,11 +194,13 @@ static Term *minus_numeral(Kernel *k, Scope *s, Term *t)
 }
 
 /* A numeral c has no type of its own. Here it is c / 2^e, and c is its bound.
-   The term `minus c` is -c / 2^e with the same bound. */
+   The term `minus c` is -c / 2^e with the same bound. Neither is a vector. */
 static Summand summand(Kernel *k, Scope *s, Monoid *m, Term *t)
 {
     Summand x;
     Term *negative = minus_numeral(k, s, t);
+    if (m->form != M_GRID && (negative != NULL || is_numeral(t)))
+        fault(k, t->at, &type_mismatch);
     if (negative != NULL) {
         x.most = size_term(k, negative);
         x.code = constant(k, dyadic_value(k, -(int64_t)x.most, m->exponent));
@@ -216,20 +226,17 @@ Judgement sum_term(Kernel *k, Scope *s, Position at, Monoid *m, Term **args)
     Judgement j;
     if (x.most > SIZE_BOUND - y.most)
         fault(k, at, &size_limit);
-    j.code = operation(k, F_PLUS, x.code, y.code, NULL);
+    j.code = operation(k, F_PLUS, x.code, y.code, power_lengths(k, m));
     j.type = box_of(k, m, x.most + y.most);
     return j;
 }
 
-/* The type must be a box on a grid. The fault for another type is at `part`,
-   and the fault for a box on a power is at the built-in name. */
-static Schema *grid_box(Kernel *k, Position at, Position part, Value *type)
+/* The type must be a box. The fault for another type is at `part`. */
+static Schema *rule_box(Kernel *k, Position part, Value *type)
 {
     Schema *p = schema_of(type);
     if (p == NULL || p->shape != BOX)
         fault(k, part, &type_mismatch);
-    if (p->monoid->form != M_GRID)
-        fault(k, at, &later_power);
     return p;
 }
 
@@ -237,31 +244,54 @@ static Schema *grid_box(Kernel *k, Position at, Position part, Value *type)
 Judgement minus_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
 {
     Judgement j = {NULL, expected};
+    Monoid *m;
     if (expected != NULL) {
-        grid_box(k, at, at, expected);
+        m = rule_box(k, at, expected)->monoid;
         j.code = check(k, s, t, expected);
     } else {
         j = infer(k, s, t);
-        grid_box(k, at, t->at, j.type);
+        m = rule_box(k, t->at, j.type)->monoid;
     }
-    j.code = operation(k, F_SCALE, constant(k, dyadic_value(k, -1, 0)), j.code, NULL);
+    j.code = operation(k, F_SCALE, constant(k, dyadic_value(k, -1, 0)), j.code, power_lengths(k, m));
     return j;
+}
+
+/* The grid of the numbers in a vector. Only this node has the exponent. */
+static Monoid *leaf_grid(Monoid *m)
+{
+    while (m->form == M_POWER)
+        m = m->base;
+    return m;
+}
+
+int same_lengths(Monoid *m, Monoid *n)
+{
+    while (m->form == M_POWER && n->form == M_POWER && m->length == n->length) {
+        m = m->base;
+        n = n->base;
+    }
+    return m->form == M_GRID && n->form == M_GRID;
 }
 
 /* On a grid with d more bits, n is n * 2^d, and the number n / 2^e does not
    change. The new bound is divided by 2^d, because the product with the old
-   bound can wrap. d is at most SCALE_BOUND. */
+   bound can wrap. d is at most SCALE_BOUND. The value does not change, so the
+   two types must have the same lengths. */
 Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
 {
     Judgement j;
     Schema *from, *to;
+    unsigned old, new;
     if (expected == NULL)
         fault(k, at, &type_mismatch);
-    to = grid_box(k, at, at, expected);
+    to = rule_box(k, at, expected);
     j = infer(k, s, t);
-    from = grid_box(k, at, t->at, j.type);
-    if (to->monoid->exponent < from->monoid->exponent
-        || from->as.most > to->as.most >> (to->monoid->exponent - from->monoid->exponent))
+    from = rule_box(k, t->at, j.type);
+    if (!same_lengths(from->monoid, to->monoid))
+        fault(k, t->at, &type_mismatch);
+    old = leaf_grid(from->monoid)->exponent;
+    new = leaf_grid(to->monoid)->exponent;
+    if (new < old || from->as.most > to->as.most >> (new - old))
         fault(k, at, &widen_small);
     j.type = expected;
     return j;
@@ -290,30 +320,40 @@ static Judgement operand(Kernel *k, Scope *s, Term *t, const Fault *other)
     return j;
 }
 
+/* The same lengths, on a grid with another exponent. */
+static Monoid *with_exponent(Kernel *k, Monoid *m, unsigned exponent)
+{
+    Monoid *copy = rule(k, m->form);
+    if (m->form == M_POWER) {
+        copy->length = m->length;
+        copy->base = with_exponent(k, m->base, exponent);
+    } else
+        copy->exponent = exponent;
+    return copy;
+}
+
 /* The product of a / 2^e and b / 2^f is a * b / 2^(e + f). Each exponent is at
    most SCALE_BOUND, so their sum does not wrap. The test of the bounds comes
-   before their product, so that product is at most SIZE_BOUND. */
+   before their product, so that product is at most SIZE_BOUND. The first
+   operand is one number, and the second one can be a vector. */
 Judgement repeat_term(Kernel *k, Scope *s, Position at, Term **args)
 {
     Judgement g, x, j;
     Schema *p, *q;
-    Monoid *m;
+    unsigned exponent;
     g = operand(k, s, args[0], &type_mismatch);
     p = schema_of(g.type);
     if (p->monoid->form != M_GRID)
         fault(k, args[0]->at, &type_mismatch);
     x = operand(k, s, args[1], &repeat_expect);
     q = schema_of(x.type);
-    if (q->monoid->form != M_GRID)
-        fault(k, at, &repeat_power);
-    if (p->monoid->exponent + q->monoid->exponent > SCALE_BOUND)
+    exponent = (unsigned)p->monoid->exponent + leaf_grid(q->monoid)->exponent;
+    if (exponent > SCALE_BOUND)
         fault(k, at, &grid_limit);
     if (p->as.most != 0 && q->as.most > SIZE_BOUND / p->as.most)
         fault(k, at, &size_limit);
-    m = rule(k, M_GRID);
-    m->exponent = p->monoid->exponent + q->monoid->exponent;
-    j.code = operation(k, F_MUL, g.code, x.code, NULL);
-    j.type = box_of(k, m, p->as.most * q->as.most);
+    j.code = operation(k, F_MUL, g.code, x.code, power_lengths(k, q->monoid));
+    j.type = box_of(k, with_exponent(k, q->monoid, exponent), p->as.most * q->as.most);
     return j;
 }
 
@@ -324,10 +364,9 @@ typedef struct {
     Value *part[PART_BOUND];
 } Parts;
 
-/* The neutral values that can have a BOX type. */
-static int is_atom(Value *v)
+int is_atom(Value *v)
 {
-    return v->op == K_VAR || v->op == K_APP || v->op == K_AT
+    return v->op == K_VAR || v->op == K_APP || v->op == K_AT || is_operation(v, F_NTH)
         || is_operation(v, F_FIRST) || is_operation(v, F_SECOND) || is_operation(v, F_CHOICE);
 }
 

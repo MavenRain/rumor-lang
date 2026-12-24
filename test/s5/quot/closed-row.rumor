@@ -1,0 +1,1 @@
+def r : box (power 2 (grid 0)) 4 := concat (table (fun (i : Fin 1) => 4)) (table (fun (i : Fin 1) => minus 1))

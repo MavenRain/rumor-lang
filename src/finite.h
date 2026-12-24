@@ -143,19 +143,32 @@ typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKin
    its own, and equal compares it. F_SQUASH marks an element of a SQUASH. It
    has that element, or no part when the source is squash x. F_PLUS has two
    numbers of a grid. F_SCALE has an L_GRID factor and a number. F_MUL has two
-   numbers of grids. In a value F_PLUS has one part and then the other parts,
+   numbers of grids. Their code for vectors has a third part: an F_ITEM with the
+   length and the F_ITEM of the items, which is NULL when the items are numbers.
+   There F_PLUS has two vectors, and F_SCALE and F_MUL have one number and a
+   vector. In a value F_PLUS has one part and then the other parts,
    at most PART_BOUND in all. The products of two parts are not known to be
    equal, and the constant is the last part. No factor in a value is 0 or 1,
    and F_SCALE has a product. A product is one atom, or F_MUL with an atom and
    then a product, at most DEGREE_BOUND atoms in all. The order of the atoms
-   has no meaning, but the number of times that each one occurs has. */
+   has no meaning, but the number of times that each one occurs has. F_TABLE has
+   a length and a function. Its value has a Row and no part, and the code that
+   quote gives has the length and a tree of F_PART with the items. F_NTH has a
+   vector and a rank. F_CONCAT has two vectors and an F_ITEM with their lengths.
+   F_PICK has a vector and an F_ITEM with the start, the direction (0 is down, 1
+   is up) and the length. F_CONCAT, F_PICK and F_PART are not in a value. F_SPLIT
+   has an index of a type Fin n, the path type at that index and the first
+   F_BRANCH. Each branch is a path. The type of its value is the second part, so
+   that it computes at each end. */
 typedef enum {
     F_QUOT, F_MONOID, F_PRESENTATION, F_TIMES, F_PAIR, F_FIRST, F_SECOND, F_IMAGE, F_WRAP, F_FOLD,
     F_STATE, F_ANSWER, F_NEXT, F_NONE, F_SOME, F_LEFT, F_RIGHT, F_NIL, F_CONS,
     F_BLANK, F_PUT, F_ITEM, F_GET, F_CHOICE, F_BRANCH,
     F_VOID, F_ONLY, F_UNION, F_MEMBER, F_OVER,
     F_SQUASH,
-    F_PLUS, F_SCALE, F_MUL
+    F_PLUS, F_SCALE, F_MUL,
+    F_TABLE, F_PART, F_NTH, F_CONCAT, F_PICK,
+    F_SPLIT
 } Operation;
 
 /* The built-in names. A local name or an earlier declaration with the
@@ -169,10 +182,11 @@ typedef enum {
     B_SET, B_VOID, B_ONLY, B_UNION, B_MEMBER, B_OVER,
     B_PRODUCT, B_SIGMA, B_SQUASH,
     B_CLASSES, B_DIGITS,
-    B_GRID, B_POWER, B_BOX, B_MINUS, B_WIDEN, B_REPEAT
+    B_GRID, B_POWER, B_BOX, B_MINUS, B_WIDEN, B_REPEAT,
+    B_TABLE, B_NTH, B_CONCAT, B_PICK
 } Builtin;
 
-enum { BUILTIN_ARGUMENTS = 3 };
+enum { BUILTIN_ARGUMENTS = 4 };
 
 extern const Fault select_index;
 extern const Fault count_expect;
@@ -321,6 +335,70 @@ Value *scale_number(Kernel *k, Value *factor, Value *x);
 Value *multiply_numbers(Kernel *k, Value *x, Value *y);
 int same_number(Kernel *k, Value *a, Value *b);
 
+/* box_of gives the type of a monoid by rule and a bound. is_atom is true for the
+   neutral values that can have a BOX type. */
+Value *box_of(Kernel *k, Monoid *m, uint64_t most);
+int is_atom(Value *v);
+
+/* The items of a vector. */
+struct Row {
+    unsigned length;
+    Value **items;
+};
+
+/* row_item gives item j of a row, or F_NTH with the rank j for an atom. A read
+   outside a row stops the check. zero_value is the unit of a monoid by rule.
+   The next four functions evaluate F_TABLE, F_NTH, F_CONCAT and F_PICK. */
+Value *row_item(Kernel *k, Value *x, unsigned j);
+Value *zero_value(Kernel *k, Monoid *m);
+Value *table_value(Kernel *k, Value *length, Value *f);
+Value *nth_value(Kernel *k, Value *x, Value *i, Value *type);
+Value *concat_value(Kernel *k, Value *x, Value *y, Value *lengths);
+Value *pick_value(Kernel *k, Value *x, Value *steps);
+
+/* vector_operation evaluates F_PLUS, F_SCALE and F_MUL. With no lengths the
+   parts are numbers. Else the result is a row, and each of its numbers is made
+   by the operation on numbers. power_lengths gives the lengths of a monoid by
+   rule as code, or NULL for a grid. */
+Value *vector_operation(Kernel *k, Operation op, Value *x, Value *y, Value *lengths);
+Code *power_lengths(Kernel *k, Monoid *m);
+
+/* quote_row and read_row are inverse. same_row needs one row or two, and it
+   compares the items. */
+int closed_row(Kernel *k, Value *v);
+Code *quote_row(Kernel *k, Value *v);
+Value *read_row(Kernel *k, Value *length, Code *items, Env *env);
+int same_row(Kernel *k, Value *a, Value *b);
+
+/* same_empty is the rule for two atoms of a type with a length 0. same_pair
+   compares a pair with a value that is not a pair, part by part. */
+int same_empty(Kernel *k, Value *a, Value *b);
+int same_pair(Kernel *k, Value *a, Value *b);
+int same_lengths(Monoid *m, Monoid *n);
+
+/* builtin_parts is true for a built-in name with all its arguments, when the
+   name has no other meaning. minus_numeral gives the numeral c of the term
+   `minus c`, or NULL for another term. */
+int builtin_parts(Kernel *k, Scope *s, Term *t, Builtin *fn, Term **args);
+int is_numeral(Term *t);
+Term *minus_numeral(Kernel *k, Scope *s, Term *t);
+
+/* row_length and power_of have the limits of a vector. The faults are at the
+   first position, and the fault for the nesting is at the second. */
+unsigned row_length(Kernel *k, Position at, uint64_t length);
+Monoid *power_of(Kernel *k, Position at, Position part, uint64_t length, Monoid *base);
+
+/* The types of the operations on vectors. row_schema gives a box on a power,
+   or a fault at the position. vector_type changes only the length of that box.
+   vector_length reads the length of a term from its text, or from its type. */
+Schema *row_schema(Kernel *k, Position at, Value *type);
+Value *vector_type(Kernel *k, Position at, uint64_t length, Schema *p);
+uint64_t vector_length(Kernel *k, Scope *s, Term *t);
+Judgement table_term(Kernel *k, Scope *s, Position at, Term *f, Value *expected);
+Judgement nth_term(Kernel *k, Scope *s, Position at, Term **args);
+Judgement concat_term(Kernel *k, Scope *s, Position at, Term **args, Value *expected);
+Judgement pick_term(Kernel *k, Scope *s, Position at, Term **args);
+
 /* The rank of an open element is the size of the monoid. */
 unsigned element_rank(Kernel *k, Monoid *m, Value *v);
 Value *monoid_element(Kernel *k, Monoid *m, unsigned rank);
@@ -338,7 +416,7 @@ Judgement fold_term(Kernel *k, Scope *s, Position at, Term *t);
 Judgement unfold_term(Kernel *k, Scope *s, Position at, Term **args);
 Judgement observe_term(Kernel *k, Scope *s, Term *t);
 Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected);
-Value *choose(Kernel *k, Schema *p, Value *index, Value *branches);
+Value *choose(Kernel *k, Schema *p, Value *index, Value *branches, Value *type);
 Value *state_value(Kernel *k, Schema *p, Value *v);
 Value *column_step(Kernel *k, Operation op, Column *col, Value *state, Value *arg);
 Value *column_image(Kernel *k, Column *col, Value *v);
@@ -349,6 +427,7 @@ Value *finite_node(Kernel *k, Operation op, Value *a, Value *b, Value *c);
 
 /* The steps of eval, quote and convert. */
 Code *operation(Kernel *k, Operation op, Code *a, Code *b, Code *c);
+Value *reduce_typed(Kernel *k, Operation op, Value *a, Value *b, Value *c, Value *type);
 Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c);
 int finite_equal(Kernel *k, Value *a, Value *b);
 

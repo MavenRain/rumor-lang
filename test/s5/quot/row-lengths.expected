@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":3,"typed":2,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"PATH_BOUNDARY","def":"e","line":4,"col":3,"message":"wrong path value at 1","hint":"check the second endpoint"}]}

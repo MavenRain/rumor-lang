@@ -1,0 +1,5 @@
+def B : Type := box (power 0 (grid 0)) 3
+
+def P : Type := Product B Bool
+
+law a : Path (P -> B -> P) (fun (p : P) => fun (x : B) => pair x (second p)) (fun (p : P) => fun (x : B) => p) := refl

@@ -1,0 +1,2 @@
+def a : box (power 3 (grid 0)) 3 -> box (power 3 (grid 0)) 4 := fun (v : box (power 3 (grid 0)) 3) =>
+  times (power 3 (grid 0)) 1 v

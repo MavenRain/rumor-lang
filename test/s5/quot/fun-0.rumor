@@ -1,0 +1,3 @@
+def F : Type := Fin 2 -> box (power 0 (grid 0)) 3
+
+law a : Path (F -> F -> F) (fun (f : F) => fun (g : F) => f) (fun (f : F) => fun (g : F) => g) := refl

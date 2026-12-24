@@ -1,0 +1,13 @@
+def P : Monoid := power 3 (grid 0)
+
+def V : Type := box P 3
+
+law comm : Path (V -> V -> box P 6) (fun (v : V) => fun (w : V) => times P v w) (fun (v : V) => fun (w : V) => times P w v) := refl
+
+law twice : Path (V -> V) (fun (v : V) => minus (minus v)) (fun (v : V) => v) := refl
+
+law doubled : Path (V -> box (grid 0) 6) (fun (v : V) => nth (repeat 2 v) 1) (fun (v : V) => repeat 2 (nth v 1)) := refl
+
+law negated : Path (V -> box (grid 0) 3) (fun (v : V) => nth (minus v) 0) (fun (v : V) => minus (nth v 0)) := refl
+
+law finer : Path (V -> box (grid 1) 6) (fun (v : V) => let u : box (power 3 (grid 1)) 6 := widen v in nth u 2) (fun (v : V) => widen (nth v 2)) := refl

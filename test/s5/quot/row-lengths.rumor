@@ -1,0 +1,4 @@
+def P : box (power 3 (grid 0)) 3 := table (fun (r : Fin 3) => 1)
+def Q : box (power 2 (grid 0)) 3 := table (fun (r : Fin 2) => 1)
+def e : (i : Fin 3) -> (j : Fin 2) -> Path (box (grid 0) 3) (nth P i) (nth Q j) := fun (i : Fin 3) => fun (j : Fin 2) =>
+  refl

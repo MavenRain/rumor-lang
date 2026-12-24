@@ -1,0 +1,5 @@
+def M : Monoid := power 2 (power 3 (grid 0))
+
+def N : Type := box M 3
+
+law a : Path (N -> N -> box (grid 0) 6) (fun (x : N) => fun (y : N) => nth (nth (times M x y) 0) 1) (fun (x : N) => fun (y : N) => times (grid 0) (nth (nth x 0) 1) (nth (nth y 0) 1)) := refl

@@ -1,0 +1,1 @@
+langc: SELECT_SCOPE: 1:123: a name after the index of this select uses the index (move a let into each branch; an argument that uses the index has no case split)

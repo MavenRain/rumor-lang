@@ -1,0 +1,2 @@
+law a : Path (box (power 0 (power 2 (grid 0))) 1 -> box (power 0 (power 3 (grid 0))) 1 -> Fin 0 -> box (grid 0) 1) (fun (x : box (power 0 (power 2 (grid 0))) 1) => fun (y : box (power 0 (power 3 (grid 0))) 1) => fun (i : Fin 0) => nth (nth x i) 0) (fun (x : box (power 0 (power 2 (grid 0))) 1) => fun (y : box (power 0 (power 3 (grid 0))) 1) => fun (i : Fin 0) => nth (nth y i) 0) :=
+  refl

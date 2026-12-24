@@ -24,25 +24,30 @@ typedef struct Monoid Monoid;
 typedef struct Column Column;
 typedef struct FiniteBlock FiniteBlock;
 typedef struct Dyadic Dyadic;
+typedef struct Row Row;
 
-/* The key of a literal tells which one it has. See finite.h. */
+/* The key of a literal tells which one it has. An operation F_TABLE has a row.
+   See finite.h. */
 typedef union {
     Schema *schema;
     Count *number;
     Monoid *monoid;
     Column *column;
     Dyadic *dyadic;
+    Row *row;
 } Literal;
 
 /* For a binder, a is the domain and b is the body. For a path type, a
    is the family, b and c are the ends. For a let, a is the value. For
-   a finite operation, the key is the operation. A literal is closed, so
-   its code is that of a global. */
+   a finite operation, the key is the operation. F_NTH and F_CHOICE can
+   carry a closed result type for the length-zero rule. A literal is
+   closed, so its code is that of a global. */
 struct Code {
     Op op;
     unsigned key;
     Code *a, *b, *c;
     Value *global;
+    Value *result_type;
 };
 
 /* For a binder, a is the domain, and body and env are the closure. The

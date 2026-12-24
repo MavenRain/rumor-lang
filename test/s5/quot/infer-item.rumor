@@ -1,0 +1,3 @@
+def X : Type := box (power 1 (grid 0)) 3
+def Y : Type := box (power 1 (grid 1)) 3
+def e : X -> Y -> box (grid 0) 3 := fun (x : X) => fun (y : Y) => nth (concat x y) 0

@@ -1,0 +1,7 @@
+def E : Type := box (power 0 (grid 0)) 3
+
+def P : Type := Product Bool E
+
+def row : E -> box (power 2 (power 0 (grid 0))) 3 := fun (x : E) => table (fun (j : Fin 2) => x)
+
+def readBoth : (p : P) -> (q : P) -> (i : Fin 2) -> Fin 2 -> Path (Product E E) (pair (nth (row (second p)) i) (second (select i {p, q}))) (pair (second p) (second q)) := fun (p : P) => fun (q : P) => fun (i : Fin 2) => fun (j : Fin 2) => select j {refl, refl}

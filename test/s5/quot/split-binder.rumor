@@ -1,0 +1,1 @@
+def a : (i : Fin 2) -> (h : (j : Fin 2) -> Path (Fin 2) i j) -> Path (Fin 2) i (select i {0, 1}) := fun (i : Fin 2) => fun (h : (j : Fin 2) -> Path (Fin 2) i j) => select i {refl, refl}

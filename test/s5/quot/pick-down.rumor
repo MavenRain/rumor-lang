@@ -1,0 +1,2 @@
+def X : Type := box (power 4 (grid 0)) 3
+law e : Path (X -> box (grid 0) 3) (fun (v : X) => nth (pick v 1 (minus 1) 2) 1) (fun (v : X) => nth v 0) := refl

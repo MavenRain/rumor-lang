@@ -1,0 +1,1 @@
+def e : (b : Bool) -> Path Bool b b := fun (b : Bool) => select b {refl, refl}

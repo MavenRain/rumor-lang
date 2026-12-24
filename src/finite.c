@@ -178,7 +178,8 @@ static const BuiltinInfo builtins[] = {
     {"Product", B_PRODUCT, 2}, {"Sigma", B_SIGMA, 2}, {"squash", B_SQUASH, 1},
     {"classes", B_CLASSES, 1}, {"digits", B_DIGITS, 1},
     {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}, {"minus", B_MINUS, 1}, {"widen", B_WIDEN, 1},
-    {"repeat", B_REPEAT, 2}
+    {"repeat", B_REPEAT, 2},
+    {"table", B_TABLE, 1}, {"nth", B_NTH, 2}, {"concat", B_CONCAT, 2}, {"pick", B_PICK, 4}
 };
 
 static const BuiltinInfo *find_builtin(Kernel *k, Text name)
@@ -195,19 +196,41 @@ static const BuiltinInfo *find_builtin(Kernel *k, Text name)
     return NULL;
 }
 
-Judgement builtin_call(Kernel *k, Scope *s, Position at, Token name, Arg *arg, Value *expected)
+/* True when the number of arguments is correct. */
+static int read_arguments(Kernel *k, const BuiltinInfo *info, Arg *arg, Term **args)
 {
-    const BuiltinInfo *info = find_builtin(k, name.text);
-    Term *args[BUILTIN_ARGUMENTS] = {NULL, NULL, NULL};
     unsigned n = 0;
-    if (info == NULL)
-        fault(k, name.at, &unknown_name);
     for (; arg != NULL && n < info->arguments; arg = arg->next) {
         spend(k);
         args[n] = arg->term;
         n++;
     }
-    if (arg != NULL || n != info->arguments)
+    return arg == NULL && n == info->arguments;
+}
+
+int builtin_parts(Kernel *k, Scope *s, Term *t, Builtin *fn, Term **args)
+{
+    const BuiltinInfo *info;
+    Term *head;
+    if (t->form != APPLY)
+        return 0;
+    head = t->as.app.head;
+    if (head->form != ATOM || head->as.atom.kind != NAME || is_declared(k, s, head->as.atom.text))
+        return 0;
+    info = find_builtin(k, head->as.atom.text);
+    if (info == NULL || !read_arguments(k, info, t->as.app.first, args))
+        return 0;
+    *fn = info->fn;
+    return 1;
+}
+
+Judgement builtin_call(Kernel *k, Scope *s, Position at, Token name, Arg *arg, Value *expected)
+{
+    const BuiltinInfo *info = find_builtin(k, name.text);
+    Term *args[BUILTIN_ARGUMENTS] = {NULL, NULL, NULL, NULL};
+    if (info == NULL)
+        fault(k, name.at, &unknown_name);
+    if (!read_arguments(k, info, arg, args))
         fault(k, at, &finite_args);
     return monoid_call(k, s, at, info->fn, args, expected);
 }
@@ -309,6 +332,14 @@ int is_closed(Kernel *k, Value *v)
     case F_SQUASH:
         closed = 1;
         break;
+    case F_TABLE:
+        closed = closed_row(k, v);
+        break;
+    case F_PART:
+    case F_NTH:
+    case F_CONCAT:
+    case F_PICK:
+    case F_SPLIT:
     case F_QUOT:
     case F_MONOID:
     case F_PRESENTATION:
@@ -428,9 +459,29 @@ Value *finite_node(Kernel *k, Operation op, Value *a, Value *b, Value *c)
     return node(k, op, a, b, c);
 }
 
+/* At a closed index, the branch with that rank. At an open index the split is
+   neutral, also when all branches are equal, and its type gives the ends. NULL
+   is a rank without a branch. */
+static Value *split_value(Kernel *k, Value *index, Value *type, Value *branches)
+{
+    Value *v;
+    if (is_literal(index, L_NUMBER)) {
+        Count *number = index->literal.number;
+        unsigned rank = number->form == DECIMAL ? bounded(k, number->digits, ALPHABET_BOUND) : ALPHABET_BOUND;
+        for (; rank > 0 && branches != NULL; rank--) {
+            spend(k);
+            branches = branches->b;
+        }
+        return branches != NULL ? branches->a : NULL;
+    }
+    v = node(k, F_SPLIT, index, type, branches);
+    v->type = type;
+    return v;
+}
+
 /* An operation stays neutral when no rule applies. Two NULL parts are equal,
    so an operation without a value is an internal error. */
-Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
+Value *reduce_typed(Kernel *k, Operation op, Value *a, Value *b, Value *c, Value *type)
 {
     Value *v = NULL;
     enter(k);
@@ -462,9 +513,11 @@ Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
         v = set_member(k, a, b, c);
         break;
     case F_CHOICE:
-        v = choose(k, a->literal.schema, b, c);
-        if (v == NULL)
+        v = choose(k, a->literal.schema, b, c, type);
+        if (v == NULL) {
             v = node(k, op, a, b, c);
+            v->type = type;
+        }
         break;
     case F_PUT:
         v = put_binding(k, a, b, c);
@@ -509,19 +562,37 @@ Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
             v = node(k, op, a, b, c);
         break;
     case F_PLUS:
-        v = add_numbers(k, a, b);
-        break;
     case F_SCALE:
-        v = scale_number(k, a, b);
-        break;
     case F_MUL:
-        v = multiply_numbers(k, a, b);
+        v = vector_operation(k, op, a, b, c);
+        break;
+    case F_TABLE:
+        v = table_value(k, a, b);
+        break;
+    case F_NTH:
+        v = nth_value(k, a, b, type);
+        break;
+    case F_CONCAT:
+        v = concat_value(k, a, b, c);
+        break;
+    case F_PICK:
+        v = pick_value(k, a, b);
+        break;
+    case F_SPLIT:
+        v = split_value(k, a, b, c);
+        break;
+    case F_PART: /* Only read_row reads this code. */
         break;
     }
     if (v == NULL)
         exhausted(k);
     leave(k);
     return v;
+}
+
+Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
+{
+    return reduce_typed(k, op, a, b, c, NULL);
 }
 
 static int same_part(Kernel *k, Value *a, Value *b)
@@ -557,5 +628,7 @@ int finite_equal(Kernel *k, Value *a, Value *b)
         return same_map(k, a, b);
     if (a->key == F_UNION)
         return same_set(k, a, b);
+    if (a->key == F_TABLE)
+        return same_row(k, a, b);
     return same_part(k, a->a, b->a) && same_part(k, a->b, b->b) && same_part(k, a->c, b->c);
 }

@@ -1,4 +1,4 @@
-# Rumor syntax (S3, S4, S5 strings and bounded numbers)
+# Rumor syntax (S3, S4, S5 strings, bounded numbers and vectors)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -159,6 +159,8 @@ has these parts:
 - The finite types `Fin n`, and numbers as their elements.
 - The monoids of checked tables, their elements and their products.
 - Grids, powers and boxes, with numerals in scalar boxes.
+- Vectors, their parts and their arithmetic.
+- The case split of a path on a variable of a type `Fin n`.
 - The quotients of cells and of cocells.
 - The built-in finite data types, such as `Option A` and `Set n A`.
 
@@ -195,11 +197,15 @@ These names are built in, and each one takes all its arguments:
 | `power k M` | The monoid of vectors of length `k` over a grid or another power. |
 | `box M m` | The type of elements of a grid or power with each numerator between `-m` and `m`, inclusive. |
 | `carrier M` | The finite type of the elements of a table or twist. Its type is `Type`. |
-| `one M` | The unit of a table or twist. |
-| `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid. |
-| `minus x` | The number `-x`, with the type of `x`. |
-| `widen x` | The number `x` at the expected box type, which must hold each number of the type of `x`. |
-| `repeat g x` | The product of the numbers `g` and `x`. Its grid exponent is the sum of the two exponents. |
+| `one M` | The unit of a table or twist, or the zero of a grid or power. On a grid or power its type is `box M 0`. |
+| `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid or power. |
+| `minus x` | The number or vector `-x`, with the type of `x`. |
+| `widen x` | The number or vector `x` at the expected box type, which must hold each element of the type of `x`. |
+| `repeat g x` | The product of the number `g` and the number or vector `x`. Its grid exponent is the sum of the two exponents. |
+| `table f` | The vector with the element `f i` at each position `i`. |
+| `nth x i` | The element of the vector `x` at the position `i`. |
+| `concat x y` | The elements of the vector `x`, then the elements of the vector `y`. |
+| `pick x s d n` | The vector of `n` elements of `x`, from the position `s` with the step `d`. |
 | `Tw M` | The twist of a table or twist. Its elements are pairs of elements of `M`. |
 | `act M c x` | The action of the pair `c` on `x`: `first c`, then `x`, then `second c`, multiplied in `M`. |
 | `pair x y` | The pair of `x` and `y`. |
@@ -274,15 +280,16 @@ law cancel : Path (Step -> box (grid 0) 6) (fun (x : Step) => times (grid 0) x (
 law finer : Path (Step -> box (grid 1) 6) (fun (x : Step) => widen (minus (minus x))) (fun (x : Step) => widen x) := refl
 ```
 
-`repeat g x` multiplies two numbers. If `g` has type `box (grid e) p` and
-`x` has type `box (grid f) q`, the result has type
-`box (grid (e + f)) (p * q)`. A numeral `c` or `minus c` as an operand is
-on `grid 0` and its bound is `c`. The checker must be able to infer the
-type of each other operand. If `e + f` is above 61, the code is
-`GRID_LIMIT`. If `p * q` is above `2^62 - 1`, the code is `SIZE_LIMIT`.
+`repeat g x` multiplies a number or a vector `x` by the number `g`.
+If `g` has type `box (grid e) p` and `x` has type `box (grid f) q`, the
+result has type `box (grid (e + f)) (p * q)`. A numeral `c` or `minus c`
+as an operand is on `grid 0` and its bound is `c`. The checker must be
+able to infer the type of each other operand. If `e + f` is above 61, the
+code is `GRID_LIMIT`. If `p * q` is above `2^62 - 1`, the code is `SIZE_LIMIT`.
 The first operand must be a scalar. A vector there gives `TYPE_MISMATCH`.
-The checker does not yet implement `repeat` with a vector as its second
-operand, so that case gives `NOT_YET`.
+The second operand can be a vector. Then `repeat` multiplies each element
+by `g`, and the length does not change. The rules for the exponent and
+the bound are the same.
 
 The checker expands a product of sums before it compares numbers. The order
 of the factors in a product has no meaning, but each factor counts as many
@@ -295,6 +302,91 @@ def Side : Type := box (grid 0) 3
 law area : Path (Side -> Side -> box (grid 0) 18) (fun (x : Side) => fun (y : Side) => repeat x (times (grid 0) x y)) (fun (x : Side) => fun (y : Side) => times (grid 0) (repeat y x) (repeat x x)) := refl
 ```
 
+**Vectors.** A vector is an element of a `box` on a power. Its positions
+start at 0. `table f` needs a function from `Fin n` to `box M m`, and it
+gives an element of `box (power n M) m`. `nth x i` needs a vector of
+length `n` and an index in `Fin n`. The index can be a variable.
+`concat x y` needs two vectors with the same `M` and the same `m`. Its
+length is the sum of the two lengths.
+
+The checker compares vectors one entry at a time. If any dimension has
+length zero, there are no numbers to compare. All values of that box
+are equal, including entries read at a variable index. For example,
+`box (power 2 (power 0 (grid 0))) 3` has one value, a vector of two empty
+vectors. Its outer length is still two.
+
+`pick x s d n` reads `n` positions of `x`: first `s`, then `s + d`, and so
+on. `s` and `n` are decimal numerals. The step `d` is `1` or `minus 1`. A
+different step gives `PICK_STEP`. A position outside `x` gives
+`PICK_RANGE`. If `n` is 0, `s` must not be larger than the length of `x`.
+
+```rumor
+def Pair : Type := box (power 2 (grid 0)) 5
+
+def row : Pair := table (fun (i : Fin 2) => select i {3, minus 5})
+
+law last : Path (box (grid 0) 5) (nth row 1) (minus 5) := refl
+
+law turned : Path Pair (pick row 1 (minus 1) 2) (table (fun (i : Fin 2) => select i {minus 5, 3})) := refl
+
+law joined : Path (box (power 4 (grid 0)) 5) (concat row row) (table (fun (i : Fin 4) => select i {3, minus 5, 3, minus 5})) := refl
+```
+
+On a power, `one M` is the vector of zeros. `times`, `minus` and `widen`
+operate on each position, and their bounds obey the rules for numbers. A
+numeral cannot be an operand of `times` on a power. It gives
+`TYPE_MISMATCH`.
+
+```rumor
+def Scalar : Type := box (grid 0) 3
+
+def Pair : Type := box (power 2 (grid 0)) 3
+
+law zero : Path (Pair -> Pair) (fun (x : Pair) => times (power 2 (grid 0)) x (one (power 2 (grid 0)))) (fun (x : Pair) => x) := refl
+
+law part : Path (Pair -> Pair -> box (grid 0) 6) (fun (x : Pair) => fun (y : Pair) => nth (times (power 2 (grid 0)) x y) 1) (fun (x : Pair) => fun (y : Pair) => times (grid 0) (nth x 1) (nth y 1)) := refl
+
+law scaled : Path (Scalar -> Pair -> box (power 2 (grid 0)) 18) (fun (g : Scalar) => fun (x : Pair) => repeat g (times (power 2 (grid 0)) x x)) (fun (g : Scalar) => fun (x : Pair) => times (power 2 (grid 0)) (repeat g x) (repeat g x)) := refl
+```
+
+`refl` does not prove each true law about vectors. In the law `part`, the
+position is the known number 1. If the position is a variable `i`, `refl`
+gives `PATH_BOUNDARY`, although the law is true. Thus a refusal of `refl`
+does not show that a law about vectors is false. For a variable position,
+use a case split.
+
+**Case split.** Where a `Path` type is expected, a `select` on a variable
+`i` of type `Fin n` needs one proof for each of the `n` cases. In branch
+`j`, the variable `i` has the value `j`, also in the expected type.
+For example, the following proof has two cases.
+
+```rumor
+def Pair : Type := box (power 2 (grid 0)) 3
+
+def byCases : (x : Pair) -> (y : Pair) -> (i : Fin 2) -> Path (box (grid 0) 6) (nth (times (power 2 (grid 0)) x y) i) (times (grid 0) (nth x i) (nth y i)) := fun (x : Pair) => fun (y : Pair) => fun (i : Fin 2) => select i {refl, refl}
+
+law whole : Path (Pair -> Pair -> Fin 2 -> box (grid 0) 6) (fun (x : Pair) => fun (y : Pair) => fun (i : Fin 2) => nth (times (power 2 (grid 0)) x y) i) (fun (x : Pair) => fun (y : Pair) => fun (i : Fin 2) => times (grid 0) (nth x i) (nth y i)) := line (t : I) => fun (x : Pair) => fun (y : Pair) => fun (i : Fin 2) => at (byCases x y i) t
+```
+
+The checker does these tests in this order, before it checks a branch:
+
+1. The index is a local variable without a definition. If not, the code is
+   `TYPE_MISMATCH`.
+2. The type of the index is `Fin n`, and `n` has digits. If not, the code
+   is `TYPE_MISMATCH`. Thus an index of the type `classes A` is refused.
+3. `n` is 1 to 64. If not, the code is `SELECT_INDEX`. Thus an index of the
+   type `Fin 0` is refused.
+4. There is one branch for each element. If not, the code is
+   `SELECT_SIZE`.
+5. The path is between elements of a finite type, of a box, or of a data
+   type that contains a box, and this type does not change along the path.
+   If not, the code is `TYPE_MISMATCH`.
+6. No name bound after the index uses the index in its type or in its
+   definition. If one does, the code is `SELECT_SCOPE`.
+
+Because of test 6, put a `let` that uses the index into each branch. If
+the type of a later argument uses the index, there is no case split.
+
 Two box types agree only when the grid exponents, all vector lengths
 and the bounds agree. There is no implicit widening. The checker accepts
 boxes in `Product`, `Option`, `Sum` and `List`. A `select` can return
@@ -306,8 +398,7 @@ The index of `select`, its branches when selecting a type, the parts of
 `Sigma`, `Set` and `Map`, the arguments of `classes`, `trunc -1` and
 `squash`, and the types in a cell or cocell table must be free of boxes.
 Grids and powers cannot serve as tables for `carrier`, `Tw`, `act` or
-`by`. The checker does not yet implement `one` on a grid, or arithmetic
-on powers.
+`by`.
 
 `Fin`, `Unit`, `Bool`, `Option`, `Sum`, `Product`, `Sigma`, `List`,
 `Bytes`, `Word`, `Set` and `Map` are a stated exception to the rule that
@@ -336,8 +427,8 @@ give `NOT_YET`.
 
 A local name or an earlier declaration with the same name hides a
 built-in name. `M` must be a table, or a term that evaluates to one. In
-`times`, it can also be a grid. A variable of the type `Monoid` is not
-sufficient.
+`one` and `times`, it can also be a grid or a power. A variable of the
+type `Monoid` is not sufficient.
 
 On a grid, the checker combines equal terms, drops terms with coefficient
 zero and compares the parts of a sum in any order. For a variable `x`,
@@ -529,7 +620,9 @@ The branches have the expected type, or else the type of the first
 branch. They can give elements of one finite type. They can also give
 types in `Type` if each branch evaluates to a known finite type, as in
 `select x {Bool, Fin 3}` for the `Sigma` example. An interval, a universe
-or a function type in place of a finite type gives `TYPE_MISMATCH`.
+or a function type in place of a finite type gives `TYPE_MISMATCH`. If
+the expected type is a `Path`, `select` is a case split, with the rules
+above under "Case split".
 
 When `x` is a variable, equal branches give that branch, and
 `select x {some a, some b}` is `some (select x {a, b})`. All other
@@ -631,6 +724,8 @@ for the total and `kernel limit reached` for each other limit.
 | `GRID_EXPECT` | A box or power needs a known grid or power, or the last operand of `repeat` does not have a box type. |
 | `GRID_CARRIER` | A grid or power used where a table or twist is required. |
 | `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
+| `PICK_RANGE` | A `pick` that reads a position outside the vector. |
+| `PICK_STEP` | A `pick` with a step that is not `1` or `minus 1`. |
 | `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
 | `WIDEN_SMALL` | A `widen` to a coarser grid, or to a bound that does not hold all the numbers. |
 | `POLY_LIMIT` | A grid sum has more than 64 parts, a product has more than 8 open factors, or a coefficient or constant exceeds the comparison limits. |
@@ -649,6 +744,7 @@ for the total and `kernel limit reached` for each other limit.
 | `OBS_LIMIT` | An `observe` with no observation, or with more than the depth of the monoid. |
 | `SELECT_INDEX` | A `select` at a term whose type is not finite with 1 to 64 elements. |
 | `SELECT_SIZE` | A `select` without exactly one branch for each element. |
+| `SELECT_SCOPE` | A case split where a name bound after the index uses the index in its type or its definition. |
 | `MONOID_SIZE` | A table with a size outside 1 to 16. |
 | `MONOID_UNIT` | A unit that is not an element, or not a unit on both sides. |
 | `MONOID_CLOSED` | A product in a table that is not an element. |
@@ -679,7 +775,6 @@ These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S5 | `one` on a grid or a power. `times`, `minus`, `widen` and `repeat` on a power. |
 | S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |

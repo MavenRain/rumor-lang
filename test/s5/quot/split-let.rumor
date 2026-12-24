@@ -1,0 +1,1 @@
+law a : Path (Fin 2 -> Fin 2) (fun (i : Fin 2) => i) (fun (i : Fin 2) => select i {0, 1}) := line (t : I) => fun (i : Fin 2) => let p : Path (Fin 2) i (select i {0, 1}) := select i {line (s : I) => i, line (s : I) => i} in at p t

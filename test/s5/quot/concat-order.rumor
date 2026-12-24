@@ -1,0 +1,5 @@
+def X : Type := box (power 1 (grid 0)) 3
+def ones : box (power 2 (grid 0)) 3 := table (fun (i : Fin 2) => 1)
+def inside : (z : X) -> Path (box (grid 0) 3) (nth (concat ones z) 1) 1 := fun (z : X) => refl
+def bad : (z : X) -> Path (box (grid 0) 3) (nth (concat ones z) 0) (nth z 0) := fun (z : X) =>
+  refl

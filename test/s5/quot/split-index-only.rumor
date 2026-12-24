@@ -1,0 +1,2 @@
+def u : (p : Path (Fin 2) 0 0) -> (q : Path (Fin 2) 0 0) -> (i : Fin 2) -> Path (Fin 2) 0 0 := fun (p : Path (Fin 2) 0 0) => fun (q : Path (Fin 2) 0 0) => fun (i : Fin 2) => select i {p, q}
+def e : (p : Path (Fin 2) 0 0) -> (q : Path (Fin 2) 0 0) -> (i : Fin 2) -> (j : Fin 2) -> Path (Path (Fin 2) 0 0) (u p q i) (u p q j) := fun (p : Path (Fin 2) 0 0) => fun (q : Path (Fin 2) 0 0) => fun (i : Fin 2) => fun (j : Fin 2) => refl

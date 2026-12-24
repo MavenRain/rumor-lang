@@ -1,0 +1,5 @@
+def T : Type := box (power 3 (power 0 (grid 0))) 3
+
+law whole : Path (T -> T -> T) (fun (x : T) => fun (y : T) => x) (fun (x : T) => fun (y : T) => y) := refl
+
+law entry : Path (T -> T -> box (power 0 (grid 0)) 3) (fun (x : T) => fun (y : T) => nth x 1) (fun (x : T) => fun (y : T) => nth y 2) := refl

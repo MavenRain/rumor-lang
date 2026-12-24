@@ -1,0 +1,1 @@
+def e : (i : Fin 2) -> Path Type (Fin 2) (Fin 2) := fun (i : Fin 2) => select i {absent, refl}

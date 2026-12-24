@@ -1,0 +1,2 @@
+def a : box (power 3 (grid 0)) 3 -> box (grid 0) 3 := fun (v : box (power 3 (grid 0)) 3) =>
+  nth (table (fun (i : Fin 4294967299) => nth v 0)) 0

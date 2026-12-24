@@ -1,0 +1,2 @@
+def B : Type := box (power 4 (grid 0)) 3
+def g : (v : B) -> Path B v v := fun (v : B) => let h : Path B (pick v 3 (minus 1) 4) (pick v 3 (minus 1) 4) := refl in at (line (s : I) => h) 0

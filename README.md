@@ -25,13 +25,19 @@ item, and `langc query FORM ARG` reads the store. `langc export DIR` writes
 the modules of the store to source files. The checker uses a typing result
 again only in the same run. The [store text](docs/STORE.md) gives the rules.
 
-**S5 adds string literals and bounded numbers.** In a term, `"Hi\n"` has three bytes.
+**S5 adds string literals, bounded numbers and vectors.** In a term,
+`"Hi\n"` has three bytes.
 It fits `Bytes 3` or any larger capacity. Each literal can hold at most
 256 bytes after decoding escapes. In `box (grid 2) 6`, the numeral `6`
 means `6 / 4`. On a grid, `times` adds two numbers, `repeat` multiplies
 two numbers, `minus` changes the sign and `widen` keeps the value in a box
-that can hold the entire source range. The checker accepts vector types such as `box (power 4 (grid 2)) 6`.
-Arithmetic on vectors is still pending.
+that can hold the entire source range.
+
+A value of `box (power 4 (grid 2)) 6` is a vector of four such numbers.
+Use `table` to build a vector, `nth` to read one entry, `concat` to join
+two vectors and `pick` to take a slice in either direction. On vectors,
+`one` gives zeros, `times` adds and `repeat` scales by a number. A proof
+about a variable index can use `select` to check each case.
 
 ## When to use Rumor
 
@@ -78,9 +84,9 @@ checker accepts `all.rumor`, which imports a file. The six laws in
 `escapes.rumor` check the five escapes separately and together.
 `numeral-bound.rumor` checks zero and the largest allowed numerator.
 
-`make s5-quot TCC=tcc` runs the grid, power, box and arithmetic checks
-included in the gate. See [the syntax guide](docs/SYNTAX.md) for the
-bounds on sums and products and the rules for widening.
+`make s5-quot TCC=tcc` checks grids, boxes, vector operations and case
+splits. See [the syntax guide](docs/SYNTAX.md) for the arithmetic bounds,
+the rules for widening and examples of proofs by cases.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds

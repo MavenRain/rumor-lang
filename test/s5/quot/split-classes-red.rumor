@@ -1,0 +1,1 @@
+def a : (i : classes (Option (Fin 2))) -> Path (Fin 2) 0 0 := fun (i : classes (Option (Fin 2))) => select i {refl, refl, refl}

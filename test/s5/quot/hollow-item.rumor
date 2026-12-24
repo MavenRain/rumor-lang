@@ -1,0 +1,5 @@
+def E : Type := box (power 0 (grid 0)) 3
+
+def row : E -> box (power 2 (power 0 (grid 0))) 3 := fun (x : E) => table (fun (j : Fin 2) => x)
+
+law item : Path (E -> Fin 2 -> E) (fun (x : E) => fun (i : Fin 2) => nth (row x) i) (fun (x : E) => fun (i : Fin 2) => x) := refl

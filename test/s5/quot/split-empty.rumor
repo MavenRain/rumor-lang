@@ -1,0 +1,1 @@
+def e : (i : Fin 0) -> Path (Fin 2) 0 1 := fun (i : Fin 0) => select i {}

@@ -1,0 +1,2 @@
+law a : Path (box (power 3 (grid 0)) 3 -> box (power 3 (grid 0)) 3 -> box (power 6 (grid 0)) 3) (fun (v : box (power 3 (grid 0)) 3) => fun (w : box (power 3 (grid 0)) 3) => concat v w) (fun (v : box (power 3 (grid 0)) 3) => fun (w : box (power 3 (grid 0)) 3) => concat w v) :=
+  refl

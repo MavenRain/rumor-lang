@@ -1,0 +1,7 @@
+def A : Type := Product (box (power 1 (grid 0)) 3) Bool
+
+def E : Type := Product (box (power 0 (grid 0)) 3) Bool
+
+law single : Path (A -> A) (fun (p : A) => pair (table (fun (i : Fin 1) => nth (first p) i)) (second p)) (fun (p : A) => p) := refl
+
+law hollow : Path (E -> E) (fun (p : E) => pair (first p) (second p)) (fun (p : E) => p) := refl

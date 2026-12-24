@@ -1,0 +1,2 @@
+law a : Path ((Fin 2 -> box (power 1 (grid 0)) 3) -> (Fin 2 -> box (power 1 (grid 0)) 3) -> (Fin 2 -> box (power 1 (grid 0)) 3)) (fun (f : (Fin 2 -> box (power 1 (grid 0)) 3)) => fun (g : (Fin 2 -> box (power 1 (grid 0)) 3)) => f) (fun (f : (Fin 2 -> box (power 1 (grid 0)) 3)) => fun (g : (Fin 2 -> box (power 1 (grid 0)) 3)) => g) :=
+  refl

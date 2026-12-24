@@ -1,0 +1,1 @@
+law a : Path (box (grid 0) 0) (nth (one (power 2 (grid 0))) 1) 0 := refl

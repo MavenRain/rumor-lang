@@ -1,1 +1,1 @@
-{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"NOT_YET","def":"a","line":1,"col":44,"message":"the checker does not yet support one on a grid or power, or times on a power","hint":"see docs/PLAN.md for S5 arithmetic"}]}
+{"schema":"rumor-check-v1","ok":true,"counts":{"parsed":1,"typed":1,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[]}

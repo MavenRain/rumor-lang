@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"SELECT_SCOPE","def":"a","line":1,"col":123,"message":"a name after the index of this select uses the index","hint":"move a let into each branch; an argument that uses the index has no case split"}]}

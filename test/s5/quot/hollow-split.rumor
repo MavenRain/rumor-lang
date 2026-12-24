@@ -1,0 +1,5 @@
+def E : Type := box (power 0 (grid 0)) 3
+
+def f : (x : E) -> Path E x x -> Fin 2 -> Path E x x := fun (x : E) => fun (p : Path E x x) => fun (i : Fin 2) => select i {p, p}
+
+law split : Path ((x : E) -> Path E x x -> Fin 2 -> Path E x x) f (fun (x : E) => fun (p : Path E x x) => fun (i : Fin 2) => p) := refl

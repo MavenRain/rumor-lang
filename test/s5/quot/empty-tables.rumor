@@ -1,0 +1,1 @@
+def A : Type := box (power 4096 (power 4096 (power 0 (grid 0)))) 0

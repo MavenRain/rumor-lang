@@ -1,0 +1,4 @@
+def z : (i : Fin 2) -> Path (Fin 2) 0 0 := fun (i : Fin 2) => select i {refl, refl}
+def s : (i : Fin 2) -> Path (Fin 2) i i := fun (i : Fin 2) => select i {refl, refl}
+def e : (t : I) -> (i : Fin 2) -> Path (Fin 2) (at (z i) t) (at (s i) t) := fun (t : I) => fun (i : Fin 2) => refl
+law no : Path (Fin 2) 0 1 := e 0 1

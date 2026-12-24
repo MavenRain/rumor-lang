@@ -1,0 +1,3 @@
+def B : Type := box (power 4 (grid 0)) 3
+def C : Type := box (power 5 (grid 0)) 3
+def g : B -> C := fun (v : B) => pick v 0 1 5

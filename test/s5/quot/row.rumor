@@ -1,0 +1,7 @@
+def P : Monoid := power 1032 (grid 0)
+
+def r : box P 1 := table (fun (i : Fin 1032) => 1)
+
+def s : box P 2 := table (fun (i : Fin 1032) => 2)
+
+law sum : Path (box P 3) (times P r s) (table (fun (i : Fin 1032) => 3)) := refl
