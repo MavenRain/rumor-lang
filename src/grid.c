@@ -7,6 +7,7 @@ static const Fault size_limit = {"SIZE_LIMIT", "this size is above 2^62 - 1", "u
 static const Fault size_expect = {"SIZE_EXPECT", "expected a size", "use a decimal numeral"};
 static const Fault grid_limit = {"GRID_LIMIT", "the exponent of a grid is above 61", "use a smaller exponent"};
 static const Fault grid_expect = {"GRID_EXPECT", "expected a grid or a power of a grid", "use grid e or power n M"};
+static const Fault repeat_expect = {"GRID_EXPECT", "repeat expects a number on a grid", "use a numeral or a value of type box (grid e) m"};
 static const Fault box_bound = {"BOX_BOUND", "this number is above the bound of its type", "use a larger bound"};
 static const Fault length_limit = {"VECTOR_LIMIT", "the length of a power is above 4096", "use a shorter row"};
 static const Fault leaf_limit = {"VECTOR_LIMIT", "a vector has more than 16384 positions", "reduce the product of the lengths, counting 0 as 1"};
@@ -14,6 +15,7 @@ static const Fault nest_limit = {"VECTOR_LIMIT", "too many nested powers", "nest
 static const Fault poly_limit = {"POLY_LIMIT", "this number is too large to compare", "use fewer open terms or smaller numbers"};
 static const Fault widen_small = {"WIDEN_SMALL", "the new type does not hold all these numbers", "use a grid at least as fine and a bound that fits the rescaled numbers"};
 static const Fault later_power = {"NOT_YET", "the checker does not yet support minus or widen on powers", "see docs/PLAN.md for S5 arithmetic"};
+static const Fault repeat_power = {"NOT_YET", "the checker does not yet support repeat on powers", "see docs/PLAN.md for S5 arithmetic"};
 
 /* Each digit is compared with the bound before the conversion, so no step
    is above the bound. The result is 0 for a number above it. */
@@ -119,17 +121,24 @@ Judgement box_type(Kernel *k, Scope *s, Term **args)
     return known(k, box_of(k, m, size_term(k, args[1])), universe_value(k, 0));
 }
 
+/* Cancel powers of two shared by the numerator and the denominator. */
+static int64_t cancel_twos(Kernel *k, int64_t n, unsigned *scale)
+{
+    if (n == 0)
+        *scale = 0;
+    while (*scale > 0 && n % 2 == 0) {
+        spend(k);
+        n /= 2;
+        (*scale)--;
+    }
+    return n;
+}
+
 Value *dyadic_value(Kernel *k, int64_t n, unsigned scale)
 {
     Value *v = literal(k, L_GRID);
-    if (n == 0)
-        scale = 0;
-    for (; scale > 0 && n % 2 == 0; scale--) {
-        spend(k);
-        n /= 2;
-    }
     v->literal.dyadic = finite_space(k, sizeof *v->literal.dyadic);
-    v->literal.dyadic->n = n;
+    v->literal.dyadic->n = cancel_twos(k, n, &scale);
     v->literal.dyadic->scale = scale;
     return v;
 }
@@ -258,8 +267,58 @@ Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
     return j;
 }
 
-/* The parts of a number: atoms, atoms with a factor, and the constant. The
-   number 0 has no part. */
+/* An operand of `repeat`. A numeral c and the term `minus c` are numbers of the
+   grid 0 with the bound c. Another term must have a box type, and `other` is
+   the fault for each other type. */
+static Judgement operand(Kernel *k, Scope *s, Term *t, const Fault *other)
+{
+    Judgement j;
+    Schema *p;
+    if (is_numeral(t) || minus_numeral(k, s, t) != NULL) {
+        Monoid *m = rule(k, M_GRID);
+        Summand c;
+        m->exponent = 0;
+        c = summand(k, s, m, t);
+        j.code = c.code;
+        j.type = box_of(k, m, c.most);
+        return j;
+    }
+    j = infer(k, s, t);
+    p = schema_of(j.type);
+    if (p == NULL || p->shape != BOX)
+        fault(k, t->at, other);
+    return j;
+}
+
+/* The product of a / 2^e and b / 2^f is a * b / 2^(e + f). Each exponent is at
+   most SCALE_BOUND, so their sum does not wrap. The test of the bounds comes
+   before their product, so that product is at most SIZE_BOUND. */
+Judgement repeat_term(Kernel *k, Scope *s, Position at, Term **args)
+{
+    Judgement g, x, j;
+    Schema *p, *q;
+    Monoid *m;
+    g = operand(k, s, args[0], &type_mismatch);
+    p = schema_of(g.type);
+    if (p->monoid->form != M_GRID)
+        fault(k, args[0]->at, &type_mismatch);
+    x = operand(k, s, args[1], &repeat_expect);
+    q = schema_of(x.type);
+    if (q->monoid->form != M_GRID)
+        fault(k, at, &repeat_power);
+    if (p->monoid->exponent + q->monoid->exponent > SCALE_BOUND)
+        fault(k, at, &grid_limit);
+    if (p->as.most != 0 && q->as.most > SIZE_BOUND / p->as.most)
+        fault(k, at, &size_limit);
+    m = rule(k, M_GRID);
+    m->exponent = p->monoid->exponent + q->monoid->exponent;
+    j.code = operation(k, F_MUL, g.code, x.code, NULL);
+    j.type = box_of(k, m, p->as.most * q->as.most);
+    return j;
+}
+
+/* The parts of a number: products, products with a factor, and the constant.
+   The number 0 has no part. */
 typedef struct {
     unsigned length;
     Value *part[PART_BOUND];
@@ -274,11 +333,61 @@ static int is_atom(Value *v)
 
 int is_number(Value *v)
 {
-    return is_literal(v, L_GRID) || is_operation(v, F_PLUS) || is_operation(v, F_SCALE);
+    return is_literal(v, L_GRID) || is_operation(v, F_PLUS) || is_operation(v, F_SCALE) || is_operation(v, F_MUL);
 }
 
-/* The atom of a part. The constant has none. */
-static Value *atom_of(Value *part)
+/* The atoms of a product, each as many times as it occurs. */
+typedef struct {
+    unsigned degree;
+    Value *atom[DEGREE_BOUND];
+} Factors;
+
+/* NULL is the product of the constant, and it has no atom. A product that is
+   not in normal form is an internal error, as in read_parts. */
+static void read_factors(Kernel *k, Value *product, Factors *f)
+{
+    f->degree = 0;
+    while (product != NULL) {
+        int more = is_operation(product, F_MUL);
+        Value *atom = more ? product->a : product;
+        if (f->degree == DEGREE_BOUND || !is_atom(atom))
+            exhausted(k);
+        f->atom[f->degree] = atom;
+        f->degree++;
+        if (more)
+            spend(k);
+        product = more ? product->b : NULL;
+    }
+}
+
+/* Two products are equal if each atom of one takes a different equal atom of
+   the other, and no atom is left. The order of the atoms has no meaning. */
+static int same_product(Kernel *k, Value *a, Value *b)
+{
+    Factors p, q;
+    unsigned i, used = 0;
+    if (!is_operation(a, F_MUL) && !is_operation(b, F_MUL))
+        return equal(k, a, b);
+    read_factors(k, a, &p);
+    read_factors(k, b, &q);
+    if (p.degree != q.degree)
+        return 0;
+    for (i = 0; i < p.degree; i++) {
+        unsigned j;
+        for (j = 0; j < q.degree; j++) {
+            spend(k);
+            if ((used >> j & 1) == 0 && equal(k, p.atom[i], q.atom[j]))
+                break;
+        }
+        if (j == q.degree)
+            return 0;
+        used |= 1u << j;
+    }
+    return 1;
+}
+
+/* The product of a part. The constant has none. */
+static Value *product_of(Value *part)
 {
     if (is_literal(part, L_GRID))
         return NULL;
@@ -297,13 +406,14 @@ static Dyadic factor_of(Value *part)
    comparison depends on that form. */
 static void read_parts(Kernel *k, Value *v, Parts *p)
 {
+    Factors f;
     p->length = 0;
     while (v != NULL) {
         Value *part = is_operation(v, F_PLUS) ? v->a : v;
-        Value *atom = atom_of(part);
         spend(k);
-        if (p->length == PART_BOUND || (atom != NULL && !is_atom(atom)))
+        if (p->length == PART_BOUND)
             exhausted(k);
+        read_factors(k, product_of(part), &f);
         if (factor_of(part).n != 0) {
             p->part[p->length] = part;
             p->length++;
@@ -320,15 +430,16 @@ static void add_part(Kernel *k, Parts *p, Value *part)
     p->length++;
 }
 
-/* The first part of p that is not used and has this atom, or the length of p.
-   NULL is the atom of the constant, and it is equal only to NULL. */
-static unsigned find_part(Kernel *k, Parts *p, uint64_t used, Value *atom)
+/* The first part of p that is not used and has this product, or the length of
+   p. NULL is the product of the constant, and it is equal only to NULL. */
+static unsigned find_part(Kernel *k, Parts *p, uint64_t used, Value *product)
 {
     unsigned i;
     for (i = 0; i < p->length; i++) {
-        Value *other = atom_of(p->part[i]);
+        Value *other = product_of(p->part[i]);
         spend(k);
-        if ((used >> i & 1) == 0 && (atom == other || (atom != NULL && other != NULL && equal(k, atom, other))))
+        if ((used >> i & 1) == 0
+            && (product == other || (product != NULL && other != NULL && same_product(k, product, other))))
             break;
     }
     return i;
@@ -344,7 +455,7 @@ static Value *join_parts(Kernel *k, Parts *p)
     for (i = p->length; i > 0; i--) {
         Value *part = p->part[i - 1];
         spend(k);
-        if (atom_of(part) != NULL)
+        if (product_of(part) != NULL)
             v = v == NULL ? part : finite_node(k, F_PLUS, part, v, NULL);
     }
     return v == NULL ? dyadic_value(k, 0, 0) : v;
@@ -382,26 +493,31 @@ static Value *add_factors(Kernel *k, Dyadic a, Dyadic b)
     return bounded_factor(k, numerator(k, a, scale) + numerator(k, b, scale), scale);
 }
 
+/* Either numerator can cancel bits of the common denominator. Test the
+   remaining factors before multiplying, even when the box bound is zero. */
 static Value *multiply_factors(Kernel *k, Dyadic a, Dyadic b)
 {
+    unsigned scale = a.scale + b.scale;
+    a.n = cancel_twos(k, a.n, &scale);
+    b.n = cancel_twos(k, b.n, &scale);
     if (a.n != 0 && magnitude(b.n) > SIZE_BOUND / magnitude(a.n))
         fault(k, k->start, &poly_limit);
-    return bounded_factor(k, a.n * b.n, a.scale + b.scale);
+    return bounded_factor(k, a.n * b.n, scale);
 }
 
-/* A part with the factor 1 is its atom. A factor of 0 gives NULL, because then
-   there is no part. */
-static Value *make_part(Kernel *k, Value *factor, Value *atom)
+/* A part with the factor 1 is its product. A factor of 0 gives NULL, because
+   then there is no part. */
+static Value *make_part(Kernel *k, Value *factor, Value *product)
 {
     Dyadic *d = factor->literal.dyadic;
     if (d->n == 0)
         return NULL;
-    if (atom == NULL)
+    if (product == NULL)
         return factor;
-    return d->n == 1 && d->scale == 0 ? atom : finite_node(k, F_SCALE, factor, atom, NULL);
+    return d->n == 1 && d->scale == 0 ? product : finite_node(k, F_SCALE, factor, product, NULL);
 }
 
-/* Add the factors of equal atoms, and keep each other part. */
+/* Add the factors of equal products, and keep each other part. */
 Value *add_numbers(Kernel *k, Value *x, Value *y)
 {
     Parts a, b, sum;
@@ -411,12 +527,12 @@ Value *add_numbers(Kernel *k, Value *x, Value *y)
     read_parts(k, y, &b);
     sum.length = 0;
     for (i = 0; i < a.length; i++) {
-        Value *part = a.part[i], *atom = atom_of(part);
+        Value *part = a.part[i], *product = product_of(part);
         spend(k);
-        j = find_part(k, &b, used, atom);
+        j = find_part(k, &b, used, product);
         if (j < b.length) {
             used |= (uint64_t)1 << j;
-            part = make_part(k, add_factors(k, factor_of(part), factor_of(b.part[j])), atom);
+            part = make_part(k, add_factors(k, factor_of(part), factor_of(b.part[j])), product);
         }
         if (part != NULL)
             add_part(k, &sum, part);
@@ -439,7 +555,7 @@ Value *scale_number(Kernel *k, Value *factor, Value *x)
     read_parts(k, x, &a);
     product.length = 0;
     for (i = 0; i < a.length; i++) {
-        Value *part = make_part(k, multiply_factors(k, *factor->literal.dyadic, factor_of(a.part[i])), atom_of(a.part[i]));
+        Value *part = make_part(k, multiply_factors(k, *factor->literal.dyadic, factor_of(a.part[i])), product_of(a.part[i]));
         spend(k);
         if (part != NULL)
             add_part(k, &product, part);
@@ -447,9 +563,82 @@ Value *scale_number(Kernel *k, Value *factor, Value *x)
     return join_parts(k, &product);
 }
 
+/* All atoms of the two products. The test of the degree comes first, so the
+   result has at most DEGREE_BOUND atoms. */
+static Value *join_products(Kernel *k, Value *a, Value *b)
+{
+    Factors p, q;
+    unsigned i;
+    read_factors(k, a, &p);
+    read_factors(k, b, &q);
+    if (p.degree + q.degree > DEGREE_BOUND)
+        fault(k, k->start, &poly_limit);
+    for (i = p.degree; i > 0; i--) {
+        spend(k);
+        b = b == NULL ? p.atom[i - 1] : finite_node(k, F_MUL, p.atom[i - 1], b, NULL);
+    }
+    return b;
+}
+
+/* A single multiplier preserves distinct products. For two sums of atoms
+   with no atom in common, each pair is also unique. Only swapping the
+   atoms could give the same product in another row. */
+static int distinct_products(Kernel *k, Parts *a, Parts *b)
+{
+    unsigned i;
+    if (a->length <= 1 || b->length <= 1)
+        return 1;
+    for (i = 0; i < b->length; i++) {
+        spend(k);
+        if (!is_atom(b->part[i]))
+            return 0;
+    }
+    for (i = 0; i < a->length; i++) {
+        spend(k);
+        if (!is_atom(a->part[i]) || find_part(k, b, 0, a->part[i]) < b->length)
+            return 0;
+    }
+    return 1;
+}
+
+/* Collect distinct products in one pass. Otherwise merge each row before
+   adding the next, so equal products combine and may cancel. */
+Value *multiply_numbers(Kernel *k, Value *x, Value *y)
+{
+    Parts a, b, row;
+    Value *sum;
+    int distinct;
+    unsigned i, j;
+    if (is_literal(x, L_GRID))
+        return scale_number(k, x, y);
+    if (is_literal(y, L_GRID))
+        return scale_number(k, y, x);
+    read_parts(k, x, &a);
+    read_parts(k, y, &b);
+    distinct = distinct_products(k, &a, &b);
+    sum = NULL;
+    row.length = 0;
+    for (i = 0; i < a.length; i++) {
+        spend(k);
+        for (j = 0; j < b.length; j++) {
+            Value *factor = multiply_factors(k, factor_of(a.part[i]), factor_of(b.part[j]));
+            Value *part = make_part(k, factor, join_products(k, product_of(a.part[i]), product_of(b.part[j])));
+            spend(k);
+            if (part != NULL)
+                add_part(k, &row, part);
+        }
+        if (!distinct) {
+            Value *v = join_parts(k, &row);
+            sum = sum == NULL ? v : add_numbers(k, sum, v);
+            row.length = 0;
+        }
+    }
+    return distinct ? join_parts(k, &row) : sum;
+}
+
 /* One side is a number form. Two numbers are equal if each part of one has a
-   different part of the other with an equal atom and an equal factor, and no
-   part is left. The constant is one of the parts. */
+   different part of the other with an equal product and an equal factor, and
+   no part is left. The constant is one of the parts. */
 int same_number(Kernel *k, Value *a, Value *b)
 {
     Parts p, q;
@@ -462,7 +651,7 @@ int same_number(Kernel *k, Value *a, Value *b)
     if (p.length != q.length)
         return 0;
     for (i = 0; i < p.length; i++) {
-        unsigned j = find_part(k, &q, used, atom_of(p.part[i]));
+        unsigned j = find_part(k, &q, used, product_of(p.part[i]));
         Dyadic x = factor_of(p.part[i]), y;
         spend(k);
         if (j == q.length)

@@ -1,0 +1,4 @@
+def M : Monoid := monoid 2 0 {0, 1, 1, 0}
+
+def a : carrier M -> carrier M := fun (c : carrier M) =>
+  repeat (minus 1) c

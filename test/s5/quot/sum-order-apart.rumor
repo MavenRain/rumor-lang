@@ -1,0 +1,9 @@
+def G : Monoid := grid 0
+
+def Row : Type := Fin 5 -> box G 3
+
+def nested : Row -> box G 15 := fun (f : Row) => times G (times G (times G (times G (f 0) (f 1)) (f 2)) (f 3)) (f 4)
+
+def double : Row -> box G 15 := fun (f : Row) => times G (times G (times G (times G (f 0) (f 1)) (f 2)) (f 3)) (f 3)
+
+law wrong : Path (Row -> box G 15) nested double := refl

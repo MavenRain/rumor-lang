@@ -1,0 +1,4 @@
+def half : box (grid 1) 1 := 1
+
+law halved : Path (box (grid 0) 3 -> box (grid 1) 6) (fun (x : box (grid 0) 3) => widen (repeat half x)) (fun (x : box (grid 0) 3) => widen x) :=
+  refl

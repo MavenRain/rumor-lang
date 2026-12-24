@@ -177,7 +177,8 @@ static const BuiltinInfo builtins[] = {
     {"over", B_OVER, 0},
     {"Product", B_PRODUCT, 2}, {"Sigma", B_SIGMA, 2}, {"squash", B_SQUASH, 1},
     {"classes", B_CLASSES, 1}, {"digits", B_DIGITS, 1},
-    {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}, {"minus", B_MINUS, 1}, {"widen", B_WIDEN, 1}
+    {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}, {"minus", B_MINUS, 1}, {"widen", B_WIDEN, 1},
+    {"repeat", B_REPEAT, 2}
 };
 
 static const BuiltinInfo *find_builtin(Kernel *k, Text name)
@@ -325,6 +326,7 @@ int is_closed(Kernel *k, Value *v)
     case F_MEMBER:
     case F_PLUS:
     case F_SCALE:
+    case F_MUL:
         break;
     }
     leave(k);
@@ -511,6 +513,9 @@ Value *reduce_finite(Kernel *k, Operation op, Value *a, Value *b, Value *c)
         break;
     case F_SCALE:
         v = scale_number(k, a, b);
+        break;
+    case F_MUL:
+        v = multiply_numbers(k, a, b);
         break;
     }
     if (v == NULL)

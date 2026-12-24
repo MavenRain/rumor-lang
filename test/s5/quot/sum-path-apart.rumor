@@ -1,0 +1,9 @@
+def B : Type := box (grid 0) 3
+
+def Both : Type := (a : B) -> (b : B) -> (p : Path B a b) -> (q : Path B a b) -> (i : I) -> box (grid 0) 6
+
+def mixed : Both := fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (q : Path B a b) => fun (i : I) => times (grid 0) (at p i) (at q i)
+
+def double : Both := fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (q : Path B a b) => fun (i : I) => times (grid 0) (at p i) (at p i)
+
+law wrong : Path Both mixed double := refl

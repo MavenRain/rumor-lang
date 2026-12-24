@@ -1,0 +1,7 @@
+def G : Monoid := grid 0
+
+def Row : Type := Fin 7 -> box G 1
+
+def sumRow : Row -> box G 7 := fun (f : Row) => times G (times G (times G (times G (times G (times G (f 0) (f 1)) (f 2)) (f 3)) (f 4)) (f 5)) (f 6)
+
+law partial : Path (Row -> Row -> box G 196) (fun (f : Row) => fun (g : Row) => repeat (times G (sumRow f) (sumRow g)) (times G (sumRow f) (minus (sumRow g)))) (fun (f : Row) => fun (g : Row) => repeat (times G (sumRow f) (minus (sumRow g))) (times G (sumRow f) (sumRow g))) := refl

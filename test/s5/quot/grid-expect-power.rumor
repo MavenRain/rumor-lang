@@ -1,0 +1,1 @@
+def M : Monoid := power 2 (monoid 1 0 {0})

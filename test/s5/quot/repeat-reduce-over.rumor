@@ -1,0 +1,5 @@
+def Z : Type := box (grid 0) 0
+
+def factor : box (grid 3) 17 := 17
+
+law overLimit : Path (Z -> box (grid 3) 0) (fun (x : Z) => repeat (repeat 2305843009213693952 x) factor) (fun (x : Z) => repeat factor (repeat 2305843009213693952 x)) := refl

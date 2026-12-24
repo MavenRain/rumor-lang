@@ -1,0 +1,6 @@
+def Z : Type := box (grid 0) 0
+def two : Z -> Z := fun (x : Z) => times (grid 0) x x
+def up4 : Z -> Z := fun (x : Z) => two (two (two (two x)))
+def up16 : Z -> Z := fun (x : Z) => up4 (up4 (up4 (up4 x)))
+def up61 : Z -> Z := fun (x : Z) => up16 (up16 (up16 (up4 (up4 (up4 (two x))))))
+law a : Path (Z -> Z) (fun (x : Z) => two (up61 x)) (fun (x : Z) => up61 (two x)) := refl

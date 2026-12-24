@@ -1,0 +1,35 @@
+def X : Type := box (grid 0) 3
+
+def U : Type := box (grid 0) 1
+
+def half : box (grid 1) 1 := 1
+
+def edge : box (grid 0) 2147483647 -> box (grid 0) 2147483649 -> box (grid 0) 4611686018427387903 := fun (x : box (grid 0) 2147483647) => fun (y : box (grid 0) 2147483649) => repeat x y
+
+def fine : box (grid 1) 1 -> box (grid 60) 1 -> box (grid 61) 1 := fun (g : box (grid 1) 1) => fun (x : box (grid 60) 1) => repeat g x
+
+law twice : Path (X -> box (grid 0) 6) (fun (x : X) => times (grid 0) x x) (fun (x : X) => repeat 2 x) := refl
+
+law swap : Path (X -> X -> box (grid 0) 9) (fun (x : X) => fun (y : X) => repeat x y) (fun (x : X) => fun (y : X) => repeat y x) := refl
+
+law halves : Path (X -> box (grid 1) 6) (fun (x : X) => repeat half (times (grid 0) x x)) (fun (x : X) => widen x) := refl
+
+law spread : Path (X -> X -> X -> box (grid 0) 18) (fun (x : X) => fun (y : X) => fun (z : X) => repeat x (times (grid 0) y z)) (fun (x : X) => fun (y : X) => fun (z : X) => times (grid 0) (repeat x y) (repeat x z)) := refl
+
+law group : Path (X -> X -> X -> box (grid 0) 27) (fun (x : X) => fun (y : X) => fun (z : X) => repeat (repeat x y) z) (fun (x : X) => fun (y : X) => fun (z : X) => repeat x (repeat y z)) := refl
+
+law square : Path (X -> X -> box (grid 0) 36) (fun (x : X) => fun (y : X) => repeat (times (grid 0) x y) (times (grid 0) x y)) (fun (x : X) => fun (y : X) => times (grid 0) (times (grid 0) (repeat x x) (repeat 2 (repeat x y))) (repeat y y)) := refl
+
+law difference : Path (X -> X -> box (grid 0) 36) (fun (x : X) => fun (y : X) => repeat (times (grid 0) x y) (times (grid 0) x (minus y))) (fun (x : X) => fun (y : X) => widen (times (grid 0) (repeat x x) (minus (repeat y y)))) := refl
+
+law sign : Path (X -> X) (fun (x : X) => repeat (minus 1) x) (fun (x : X) => minus x) := refl
+
+law zero : Path (X -> box (grid 0) 0) (fun (x : X) => repeat x 0) (fun (x : X) => 0) := refl
+
+law gone : Path (X -> box (grid 0) 0) (fun (x : X) => repeat 0 x) (fun (x : X) => 0) := refl
+
+law numbers : Path (box (grid 0) 12) (repeat 3 (minus 4)) (minus 12) := refl
+
+law quarter : Path (box (grid 2) 1) (repeat half half) 1 := refl
+
+law eight : Path (U -> U) (fun (x : U) => let a : U := repeat x x in let b : U := repeat a a in repeat b b) (fun (x : U) => let a : U := repeat x x in let b : U := repeat a a in repeat (repeat b a) a) := refl

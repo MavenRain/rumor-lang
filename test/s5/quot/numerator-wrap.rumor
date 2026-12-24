@@ -1,0 +1,7 @@
+def Z : Type := box (grid 0) 0
+
+def eighth : box (grid 3) 1 := 1
+
+def fine : Z -> box (grid 3) 0 := fun (x : Z) => widen x
+
+law wrap : Path (Z -> box (grid 3) 0) (fun (x : Z) => times (grid 3) (fine (repeat 2305843009213693952 x)) (repeat eighth x)) (fun (x : Z) => repeat eighth x) := refl

@@ -1,0 +1,11 @@
+def G : Monoid := grid 0
+
+def Row : Type := Fin 8 -> box G 1
+
+def Board : Type := Fin 8 -> Row
+
+def sumRow : Row -> box G 8 := fun (f : Row) => times G (times G (times G (times G (times G (times G (times G (f 0) (f 1)) (f 2)) (f 3)) (f 4)) (f 5)) (f 6)) (f 7)
+
+def total : Board -> box G 64 := fun (b : Board) => let row : Fin 8 -> box G 8 := fun (i : Fin 8) => sumRow (b i) in times G (times G (times G (times G (times G (times G (times G (row 0) (row 1)) (row 2)) (row 3)) (row 4)) (row 5)) (row 6)) (row 7)
+
+law extra : Path (Board -> box G 1 -> box G 65) (fun (b : Board) => fun (x : box G 1) => times G (total b) x) (fun (b : Board) => fun (x : box G 1) => times G x (total b)) := refl

@@ -1,0 +1,1 @@
+langc: WIDEN_SMALL: 1:92: the new type does not hold all these numbers (use a grid at least as fine and a bound that fits the rescaled numbers)

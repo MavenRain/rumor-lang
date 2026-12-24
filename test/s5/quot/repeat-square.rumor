@@ -1,0 +1,4 @@
+def X : Type := box (grid 0) 3
+
+law square : Path (X -> box (grid 0) 9) (fun (x : X) => repeat x x) (fun (x : X) => widen x) :=
+  refl

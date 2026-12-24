@@ -199,6 +199,7 @@ These names are built in, and each one takes all its arguments:
 | `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid. |
 | `minus x` | The number `-x`, with the type of `x`. |
 | `widen x` | The number `x` at the expected box type, which must hold each number of the type of `x`. |
+| `repeat g x` | The product of the numbers `g` and `x`. Its grid exponent is the sum of the two exponents. |
 | `Tw M` | The twist of a table or twist. Its elements are pairs of elements of `M`. |
 | `act M c x` | The action of the pair `c` on `x`: `first c`, then `x`, then `second c`, multiplied in `M`. |
 | `pair x y` | The pair of `x` and `y`. |
@@ -242,8 +243,8 @@ as one for this limit.
 
 In `box (grid 2) 6`, the numeral `6` means `6 / 4`. The checker tests
 the numerator against the bound before reducing the fraction. Outside a
-grid sum, a grid numeral needs an expected scalar box type. It cannot
-stand for a vector.
+grid sum or a `repeat`, a grid numeral needs an expected scalar box type.
+It cannot stand for a vector.
 
 ```rumor
 def Half : Type := box (grid 1) 2
@@ -271,6 +272,27 @@ def Step : Type := box (grid 0) 3
 law cancel : Path (Step -> box (grid 0) 6) (fun (x : Step) => times (grid 0) x (minus x)) (fun (x : Step) => 0) := refl
 
 law finer : Path (Step -> box (grid 1) 6) (fun (x : Step) => widen (minus (minus x))) (fun (x : Step) => widen x) := refl
+```
+
+`repeat g x` multiplies two numbers. If `g` has type `box (grid e) p` and
+`x` has type `box (grid f) q`, the result has type
+`box (grid (e + f)) (p * q)`. A numeral `c` or `minus c` as an operand is
+on `grid 0` and its bound is `c`. The checker must be able to infer the
+type of each other operand. If `e + f` is above 61, the code is
+`GRID_LIMIT`. If `p * q` is above `2^62 - 1`, the code is `SIZE_LIMIT`.
+The first operand must be a scalar. A vector there gives `TYPE_MISMATCH`.
+The checker does not yet implement `repeat` with a vector as its second
+operand, so that case gives `NOT_YET`.
+
+The checker expands a product of sums before it compares numbers. The order
+of the factors in a product has no meaning, but each factor counts as many
+times as it occurs: `x * x * y` is not `x * y * y`. A product can have at
+most 8 open factors. Above this limit, the code is `POLY_LIMIT`.
+
+```rumor
+def Side : Type := box (grid 0) 3
+
+law area : Path (Side -> Side -> box (grid 0) 18) (fun (x : Side) => fun (y : Side) => repeat x (times (grid 0) x y)) (fun (x : Side) => fun (y : Side) => times (grid 0) (repeat y x) (repeat x x)) := refl
 ```
 
 Two box types agree only when the grid exponents, all vector lengths
@@ -320,11 +342,14 @@ sufficient.
 On a grid, the checker combines equal terms, drops terms with coefficient
 zero and compares the parts of a sum in any order. For a variable `x`,
 `times (grid 0) x x` has one part with coefficient 2. A nonzero constant
-counts as one part. Each intermediate sum can have at most 64 parts.
-The checker stores each coefficient and the constant as a fraction
-`n / 2^e`, with `abs(n)` at most `2^62 - 1` and `e` at most 61.
-Exceeding these limits gives `POLY_LIMIT`. The usual fuel limit also
-applies.
+counts as one part, and a product of open terms is also one part. Each
+intermediate sum can have at most 64 parts, even when some parts cancel
+later in a `repeat`. The checker stores each coefficient and the constant
+as a fraction `n / 2^e`, with `abs(n)` at most `2^62 - 1` and `e` at most 61.
+When multiplying coefficients it cancels powers of two against the
+denominator before checking the numerator limit. This does not change
+the check on the product of the box bounds. Exceeding the comparison
+limits gives `POLY_LIMIT`. The usual fuel limit also applies.
 
 The other rules of this section are for tables and twists.
 
@@ -601,14 +626,14 @@ for the total and `kernel limit reached` for each other limit.
 | `FINITE_ARGS` | A built-in name with too few or too many arguments. |
 | `FINITE_BOUND` | A capacity that is not a number from 0 to 65535. |
 | `SIZE_EXPECT` | A grid exponent, vector length or box bound needs a decimal numeral. |
-| `SIZE_LIMIT` | A size above `2^62 - 1`. |
-| `GRID_LIMIT` | A grid exponent above 61. |
-| `GRID_EXPECT` | A box or power needs a known grid or power. |
+| `SIZE_LIMIT` | A size above `2^62 - 1`, also as the bound of a sum or a `repeat`. |
+| `GRID_LIMIT` | A grid exponent above 61, also as the exponent of a `repeat`. |
+| `GRID_EXPECT` | A box or power needs a known grid or power, or the last operand of `repeat` does not have a box type. |
 | `GRID_CARRIER` | A grid or power used where a table or twist is required. |
 | `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
 | `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
 | `WIDEN_SMALL` | A `widen` to a coarser grid, or to a bound that does not hold all the numbers. |
-| `POLY_LIMIT` | A grid sum has more than 64 parts or a coefficient or constant exceeds the comparison limits. |
+| `POLY_LIMIT` | A grid sum has more than 64 parts, a product has more than 8 open factors, or a coefficient or constant exceeds the comparison limits. |
 | `BOX_PART` | A box in a type that needs ranks, a count or a table of types. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
@@ -654,7 +679,7 @@ These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S5 | `one` on a grid or a power. `times`, `minus` and `widen` on a power. |
+| S5 | `one` on a grid or a power. `times`, `minus`, `widen` and `repeat` on a power. |
 | S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |

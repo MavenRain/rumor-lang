@@ -1,0 +1,13 @@
+def B : Type := box (grid 0) 3
+
+def Both : Type := (a : B) -> (b : B) -> (p : Path B a b) -> (q : Path B a b) -> (i : I) -> box (grid 0) 6
+
+def mixed : Both := fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (q : Path B a b) => fun (i : I) => times (grid 0) (at p i) (at q i)
+
+def swapped : Both := fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (q : Path B a b) => fun (i : I) => times (grid 0) (at q i) (at p i)
+
+law order : Path Both mixed swapped := refl
+
+law neutral : Path ((a : B) -> (b : B) -> (p : Path B a b) -> (i : I) -> B) (fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (i : I) => times (grid 0) (at p i) 0) (fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (i : I) => at p i) := refl
+
+law inverse : Path ((a : B) -> (b : B) -> (p : Path B a b) -> (i : I) -> box (grid 0) 6) (fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (i : I) => times (grid 0) (at p i) (minus (at p i))) (fun (a : B) => fun (b : B) => fun (p : Path B a b) => fun (i : I) => 0) := refl

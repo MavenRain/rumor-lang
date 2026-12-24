@@ -1,0 +1,1 @@
+def a : box (grid 0) 4294967296 -> box (grid 0) 3 := fun (x : box (grid 0) 4294967296) => repeat x x

@@ -1,0 +1,4 @@
+def X : Type := box (grid 0) 3
+
+law counted : Path (X -> X -> box (grid 0) 27) (fun (x : X) => fun (y : X) => repeat (repeat x x) y) (fun (x : X) => fun (y : X) => repeat (repeat x y) y) :=
+  refl

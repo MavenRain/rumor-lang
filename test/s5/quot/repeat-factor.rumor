@@ -1,0 +1,2 @@
+def a : Fin 2 -> box (grid 0) 3 -> box (grid 0) 3 := fun (i : Fin 2) => fun (x : box (grid 0) 3) =>
+  repeat i x

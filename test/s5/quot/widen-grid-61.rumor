@@ -1,0 +1,9 @@
+def Near : Type := box (grid 0) 1
+
+def Far : Type := box (grid 61) 2305843009213693952
+
+def far : Near -> Far := fun (x : Near) => widen x
+
+law ends : Path (Product Far Far) (pair (far 1) (far (minus 1))) (pair 2305843009213693952 (minus 2305843009213693952)) := refl
+
+law odd : Path (Near -> Far) (fun (x : Near) => far (minus x)) (fun (x : Near) => minus (far x)) := refl

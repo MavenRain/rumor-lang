@@ -1,0 +1,3 @@
+def U : Type := box (grid 0) 1
+
+law nine : Path (U -> U) (fun (x : U) => let a : U := repeat x x in let b : U := repeat a a in let c : U := repeat b b in repeat c x) (fun (x : U) => let a : U := repeat x x in let b : U := repeat a a in let c : U := repeat b b in repeat x c) := refl

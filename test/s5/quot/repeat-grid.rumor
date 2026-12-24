@@ -1,0 +1,2 @@
+def a : box (grid 1) 1 -> box (grid 61) 1 -> box (grid 61) 1 := fun (g : box (grid 1) 1) => fun (x : box (grid 61) 1) =>
+  repeat g x

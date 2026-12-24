@@ -1,0 +1,13 @@
+def G : Monoid := grid 0
+
+def Row : Type := Fin 5 -> box G 3
+
+def nested : Row -> box G 15 := fun (f : Row) => times G (times G (times G (times G (f 0) (f 1)) (f 2)) (f 3)) (f 4)
+
+def mixed : Row -> box G 15 := fun (f : Row) => times G (times G (f 3) (f 0)) (times G (times G (f 4) (f 1)) (f 2))
+
+law order : Path (Row -> box G 15) nested mixed := refl
+
+law inverse : Path (Row -> box G 30) (fun (f : Row) => times G (nested f) (minus (mixed f))) (fun (f : Row) => 0) := refl
+
+law constant : Path (Row -> box G 7) (fun (f : Row) => times G (times G (f 2) 1) (f 0)) (fun (f : Row) => times G (f 0) (times G 1 (f 2))) := refl

@@ -351,6 +351,9 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
     case B_WIDEN:
         j = widen_term(k, s, at, args[0], expected);
         break;
+    case B_REPEAT:
+        j = repeat_term(k, s, at, args);
+        break;
     case B_TW:
         m = twist(k, at, concrete_monoid(k, s, args[0]));
         j = known(k, monoid_value(k, m), monoid_type(k));

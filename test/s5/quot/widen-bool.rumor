@@ -1,0 +1,1 @@
+def a : Bool -> Bool := fun (x : Bool) => widen x

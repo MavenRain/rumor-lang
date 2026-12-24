@@ -1,0 +1,1 @@
+law wrap : Path (box (grid 0) 0 -> box (grid 0) 0) (fun (x : box (grid 0) 0) => let a : box (grid 0) 0 := repeat 65536 x in let b : box (grid 0) 0 := repeat 65536 a in let c : box (grid 0) 0 := repeat 65536 b in let d : box (grid 0) 0 := repeat 65536 c in repeat 65536 d) (fun (x : box (grid 0) 0) => 0) := refl

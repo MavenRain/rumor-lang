@@ -1,0 +1,27 @@
+def Z : Type := box (grid 0) 0
+
+def Fine : Type := box (grid 3) 0
+
+def factor : box (grid 3) 15 := minus 15
+
+def large : Z -> Z := fun (x : Z) => repeat 2305843009213693952 x
+
+def exact : Z -> Fine := fun (x : Z) => widen (repeat (minus 4323455642275676160) x)
+
+law reduce : Path (Z -> Product Fine Fine) (fun (x : Z) => pair (repeat (large x) factor) (repeat factor (large x))) (fun (x : Z) => pair (exact x) (exact x)) := refl
+
+def U : Type := box (grid 0) 1
+
+def Tiny : Type := box (grid 61) 0
+
+def ratio : box (grid 61) 7 := 7
+
+def halves : box (grid 1) 7 := 7
+
+def big : Z -> Z := fun (x : Z) => repeat 1152921504606846976 x
+
+def small : U -> box (grid 61) 7 := fun (y : U) => repeat ratio y
+
+def result : Z -> U -> Tiny := fun (x : Z) => fun (y : U) => widen (repeat halves (repeat x y))
+
+law order : Path (Z -> U -> Product Tiny Tiny) (fun (x : Z) => fun (y : U) => pair (repeat (big x) (small y)) (repeat (small y) (big x))) (fun (x : Z) => fun (y : U) => pair (result x y) (result x y)) := refl
