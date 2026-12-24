@@ -5,6 +5,7 @@
 #include <string.h>
 #include "kernel.h"
 #include "store.h"
+#include "update.h"
 
 static const Fault no_module = {"IMPORT_MISSING", "the store has no module with this name", "add the file of the module or correct the name"};
 static const Fault no_hash = {"IMPORT_MISSING", "the store has no definition with this hash", "add the file of the definition or correct the hash"};
@@ -17,7 +18,7 @@ enum { MAX_STORED = 4096, STORED_BYTES = 33554432 };
 typedef struct Stored Stored;
 struct Stored {
     Stored *older, *below;
-    int open;
+    int open, affected;
     Lexer rest;
     StoredText row;
     Identity identity;
@@ -47,6 +48,8 @@ static struct {
     Stored *buckets[NAME_BUCKETS];
     Named *names;
     Mark *marks;
+    Fresh *offered[NAME_BUCKETS];
+    const Stored *now;
     unsigned count;
     size_t bytes;
     Unit *importer;
@@ -138,11 +141,43 @@ static int hash_is(Text text, const char *hash)
     return strcmp(actual, hash) == 0;
 }
 
+static const Fresh *offer_of(const char *hash)
+{
+    Text key = {hash, HASH_LEN};
+    const Fresh *fresh = loader.offered[name_bucket(key)];
+    while (fresh != NULL && strcmp(fresh->row->hash, hash) != 0)
+        fresh = fresh->older;
+    return fresh;
+}
+
+/* The loader frees each text that it has, so it gets a copy. */
+static void copy_fresh(Kernel *k, const Fresh *fresh, StoredText *row)
+{
+    static char printed[MAX_BYTES];
+    Text text = fresh->text;
+    char *copy;
+    if (fresh->item != NULL) {
+        Output out = {printed, 0, 0, 0, NULL, fresh->unit->known, NULL, fresh->row};
+        print_resolved_item(&out, fresh->item);
+        text.data = printed;
+        text.len = out.len;
+    }
+    copy = malloc(text.len);
+    if (copy == NULL)
+        exhausted(k);
+    memcpy(copy, text.data, text.len);
+    row->text.data = copy;
+    row->text.len = text.len;
+    memcpy(row->type_hash, fresh->row->type_hash, sizeof row->type_hash);
+}
+
+/* A new text of an update comes before the store. It has its own limits. */
 static Stored *fetch(Kernel *k, const char *hash, const Fault *absent, Stored *below)
 {
     Text key = {hash, HASH_LEN};
     Stored *s, **bucket = &loader.buckets[name_bucket(key)];
-    if (loader.count == MAX_STORED)
+    const Fresh *fresh = offer_of(hash);
+    if (fresh == NULL && loader.count == MAX_STORED)
         fault(k, loader.at, &too_many);
     s = calloc(1, sizeof *s);
     if (s == NULL)
@@ -152,15 +187,19 @@ static Stored *fetch(Kernel *k, const char *hash, const Fault *absent, Stored *b
     s->below = below;
     s->older = *bucket;
     *bucket = s;
-    refuse_unless(k, store_text(hash, &s->row));
+    s->affected = fresh != NULL && fresh->item == NULL;
+    if (fresh != NULL)
+        copy_fresh(k, fresh, &s->row);
+    else
+        refuse_unless(k, store_text(hash, &s->row));
     if (s->row.text.data == NULL)
         fault(k, loader.at, absent);
-    if (s->row.text.len > STORED_BYTES - loader.bytes)
+    if (fresh == NULL && s->row.text.len > STORED_BYTES - loader.bytes)
         fault(k, loader.at, &too_many);
     if (!hash_is(s->row.text, hash))
         fault(k, loader.at, &store_invalid);
-    loader.count++;
-    loader.bytes += s->row.text.len;
+    loader.count += fresh == NULL;
+    loader.bytes += fresh == NULL ? s->row.text.len : 0;
     s->rest = lexer_of(s->row.text);
     return s;
 }
@@ -172,6 +211,7 @@ static void check_stored(Kernel *k, Stored *s)
     Text blank = {"_", 1};
     File *file = &loader.file;
     Item *item;
+    Identity made = {0};
     memset(arena, 0, file->used * sizeof *arena);
     memset(file, 0, sizeof *file);
     file->arena = arena;
@@ -182,14 +222,14 @@ static void check_stored(Kernel *k, Stored *s)
     if (!parse_file(file))
         longjmp(k->stop, 1);
     item = file->items;
-    if (item == NULL || item->next != NULL || (item->start.kind != DEF && item->start.kind != LAW) || !same_text(item->name, blank))
+    if (item == NULL || item->next != NULL || item->start.kind == IMPORT || !same_text(item->name, blank))
         fault(k, loader.at, &store_invalid);
     k->start = item->start.at;
     refuel(k);
-    s->global = *checked_item(k, item);
-    hash_item(&s->identity, &none, item);
-    if (!hash_is(s->row.text, s->identity.hash) || strcmp(s->identity.type_hash, s->row.type_hash) != 0)
+    s->global = *accepted_item(k, FROM_STORE, &none, item, &made);
+    if (!hash_is(s->row.text, made.hash) || strcmp(made.type_hash, s->row.type_hash) != 0)
         fault(k, loader.at, &store_invalid);
+    s->identity = made;
     k->unit = loader.importer;
     k->start = loader.at;
 }
@@ -215,12 +255,75 @@ static Stored *load(Kernel *k, const char *hash, const Fault *absent)
             else if (used->open)
                 fault(k, loader.at, &store_invalid);
         } else if (t.kind == END) {
+            loader.now = top;
             check_stored(k, top);
             top->open = 0;
             top = top->below;
         }
     }
     return wanted;
+}
+
+void offer_text(Fresh *fresh)
+{
+    Text key = {fresh->row->hash, HASH_LEN};
+    Fresh **bucket = &loader.offered[name_bucket(key)];
+    fresh->older = *bucket;
+    *bucket = fresh;
+}
+
+/* A checked item has its own entry. An affected definition holds its
+   entry in the result of the update. */
+void release_offers(void)
+{
+    size_t i;
+    for (i = 0; i < NAME_BUCKETS; i++)
+        while (loader.offered[i] != NULL) {
+            Fresh *fresh = loader.offered[i];
+            loader.offered[i] = fresh->older;
+            fresh->older = NULL;
+            if (fresh->item != NULL)
+                free(fresh);
+        }
+}
+
+int resolved_hashes(Text text, Identity *made)
+{
+    Text blank = {"_", 1};
+    File *file = &loader.file;
+    const Item *item;
+    memset(arena, 0, file->used * sizeof *arena);
+    memset(file, 0, sizeof *file);
+    file->arena = arena;
+    file->source = text;
+    if (!parse_file(file))
+        return 0;
+    item = file->items;
+    if (item == NULL || item->next != NULL || item->start.kind == IMPORT || !same_text(item->name, blank))
+        return 0;
+    hash_item(made, &none, item, NULL);
+    hash_type(made, &none, item);
+    return hash_is(text, made->hash);
+}
+
+void load_fresh(Kernel *k, const char *hash)
+{
+    loader.importer = k->unit;
+    loader.at = (Position){0, 0};
+    k->start = loader.at;
+    refuse_unless(k, store_read(k->root.file->store));
+    load(k, hash, &store_invalid);
+}
+
+/* As in report_stored, but the checker can refuse an affected definition.
+   That is not damage. */
+const Fault *stored_fault(int *refused)
+{
+    const Fault *why = loader.file.error.fault;
+    if (strcmp(why->code, "CHECK_FUEL") == 0)
+        return why;
+    *refused = loader.now->affected && why != &store_invalid;
+    return *refused ? why : &store_invalid;
 }
 
 const Global *stored_global(Kernel *k, Text token)

@@ -1,0 +1,4 @@
+import base
+import caller
+
+law top : Path Bool b true := mid

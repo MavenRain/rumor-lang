@@ -1,0 +1,2 @@
+def b : Bool := false
+def near : Bool := b

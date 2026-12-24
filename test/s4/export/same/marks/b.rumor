@@ -1,0 +1,5 @@
+def x : Type := Fin 3
+
+def y : Type := x -> Fin 6
+
+def z : Type := x -> Fin 7

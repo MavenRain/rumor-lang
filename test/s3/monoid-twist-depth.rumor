@@ -1,4 +1,4 @@
--- Each step adds sixteen twists to a singleton, so the size stays one.
+-- Each step adds sixteen twists to a singleton, so the size stays one. The let gives each b its own text.
 def m : Monoid := monoid 1 0 {0}
 def a1 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw m)))))))))))))))
 def a2 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw a1)))))))))))))))
@@ -24,7 +24,7 @@ def a21 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (
 def a22 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw a21)))))))))))))))
 def a23 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw a22)))))))))))))))
 def a24 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw a23)))))))))))))))
-def b1 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw m)))))))))))))))
+def b1 : Monoid := let n : Fin 1 := 0 in Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw m)))))))))))))))
 def b2 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw b1)))))))))))))))
 def b3 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw b2)))))))))))))))
 def b4 : Monoid := Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw (Tw b3)))))))))))))))

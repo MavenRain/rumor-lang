@@ -1,0 +1,3 @@
+-- 4097 users of the item free. The hashes come from these texts. The view is
+-- temporary, so a store that reads this file does not keep it.
+CREATE TEMP VIEW users AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<4097), t AS (SELECT i,'Fin '||i||' -> Type' AS type FROM n), u AS (SELECT i,type,'def _ : '||type||' := fun (_v0 : Fin '||i||') => #8a21660f7cd1e367b943de50be9c90259cef81fcb2ca8dcf24dc6054b6f1c45a' AS text FROM t) SELECT i,text||char(10) AS text,lower(hex(sha3('rumor-v1'||char(10)||text||char(10),256))) AS hash,lower(hex(sha3('rumor-type-v1'||char(10)||type||char(10),256))) AS type_hash FROM u;

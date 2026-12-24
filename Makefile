@@ -2,8 +2,8 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES := src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c
-HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h
+SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/update.c src/query.c src/export.c
+HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -21,6 +21,8 @@ S2_REFUSED := $(patsubst %,$(S2)/%.refused,$(filter $(S2_ERRORS),$(S2_NAMES)))
 S2_FAULTS := $(patsubst test/s2/%.bad,$(S2)/%.refusal,$(wildcard test/s2/*.bad))
 S2_FULL := $(S2)/arena-full.valid
 S2_OVER := $(S2)/arena-over.refused
+# Each item has its own text, because an equal item uses no new cells.
+arena_runs = for i in $$(seq $(1)); do echo "def run$$i : I := let n : Fin $$i := 0 in step 0"; done
 
 # A .rumor file with a .fmt file has undefined names: only fmt reads it. One
 # with a .stderr file is refused. A .bad file is refused by the parser.
@@ -49,20 +51,43 @@ S4_LINKED := $(patsubst test/s4/import/%.hashes,$(S4)/%.linked,$(wildcard test/s
 S4_LIB := $(wildcard test/s4/import/lib/*.rumor)
 S4_FROM := $(patsubst test/s4/from/%.rumor,$(S4)/%.from,$(wildcard test/s4/from/*.rumor))
 S4_MORE := $(patsubst test/s4/more/%.rumor,$(S4)/%.more,$(wildcard test/s4/more/*.rumor))
+S4_CONTRACTS := $(patsubst test/s4/contract/%.rumor,$(S4)/%.contract,$(wildcard test/s4/contract/*.rumor))
 S4_CHAIN := $(wildcard test/s4/import/chain-*.rumor)
-S4_CHECKS := $(addprefix $(S4)/,scopes.ok replaced.ok repeated.ok relative.ok lifetime.ok store-reuse.ok stored.ok)
+S4_CHECKS := $(addprefix $(S4)/,scopes.ok replaced.ok repeated.ok relative.ok lifetime.ok store-reuse.ok stored.ok starved.ok)
 S4_BROKEN := $(addprefix $(S4)/,history.broken current.broken missing.broken extra.broken)
 S4_STORES := $(addprefix $(S4)/,store-grow.ok store-fresh.ok store-names.ok store-damaged.ok store-integrity.ok store-scope.ok store-forms.ok store-hot.ok store-byte.ok cut-add.ok) $(S4_BROKEN)
 S4_CHANGED := $(patsubst test/s4/changed/%.sql,$(S4)/%.changed,$(wildcard test/s4/changed/*.sql))
 S4_KEPT := $(patsubst test/s4/kept/%.sql,$(S4)/%.kept,$(wildcard test/s4/kept/*.sql))
 S4_STORES += $(S4_CHANGED) $(S4_KEPT)
 
+# The tests of query and rename. Each group has a .cases file. A group in
+# S4_ASK_SQL has its own store, which a .sql file makes from the store graph.
+# The groups in S4_ASK_FOREIGN use the cases of the group foreign. The group
+# calls has no cases. Its .rows files have the rows that a rename changes.
+S4_ASK_SQL := order cycle missing past full rows limit over wide text type
+S4_ASK_GRAPH := graph args refused
+S4_ASK_FOREIGN := version trigger byte
+S4_FILLS := $(patsubst test/s4/query/%,$(S4)/ask-%,$(wildcard $(addprefix test/s4/query/*.,cases expected stderr hashes rows)))
+S4_QUERIES := $(patsubst %,$(S4)/ask-%.ok,$(S4_ASK_SQL) $(S4_ASK_GRAPH) $(S4_ASK_FOREIGN) absent renamed hot undone calls edge)
+
+# The files in want are written by hand. A .sql file changes a copy of the
+# store, and the export of that copy is refused.
+S4_EXPORT_NO := $(patsubst test/s4/export/refused/%.sql,$(S4)/export-%.no,$(wildcard test/s4/export/refused/*.sql))
+S4_EXPORTS := $(addprefix $(S4)/,export.ok export-again.ok export-ambiguous.ok export-more.ok export-chain.ok export-wide.ok export-long-name.ok export-folder.ok export-io.ok export-unread.ok export-left.ok export-name.ok export-twice.ok export-contract.ok export-contract-used.ok export-damaged.ok export-race.ok) $(S4_EXPORT_NO)
+# Each folder has the files of one store, written by hand in canonical form.
+# The export must give the same files.
+S4_EXPORT_SAME := $(patsubst test/s4/export/same/%,$(S4)/export-%.same,$(wildcard test/s4/export/same/*))
+S4_EXPORTS += $(S4_EXPORT_SAME)
+S4_STORES += $(S4_EXPORTS)
+
 # A second checker has a small total of fuel. It is above ITEM_FUEL and the
 # items of conversion-fuel, so that one item can still use its own limit. In
-# units, the head costs 314, a law of burn 2807 and an import 8192.
+# units, the head costs 314, a law of burn 2831 and an import 8192. An equal
+# item is not checked again, so each law has its own text. The third argument
+# keeps the laws of two files different.
 TOTAL := 69085
 S4_TOTALS := $(patsubst test/s4/total/%.expected,$(S4)/total-%.ok,$(wildcard test/s4/total/*.expected))
-burn = seq -f 'law $(1)%g : Path Bin (combine four) plus := refl' $(2)
+burn = for i in $$(seq $(2)); do echo "law $(1)$$i : Path Bin (combine four) plus := let n : Fin $$((i + $(3))) := 0 in refl"; done
 distinct = for i in $$(seq $(1)); do echo "law s$$i : Path (Fin $$i -> Bin) (fun (z : Fin $$i) => combine four) (fun (z : Fin $$i) => plus) := refl"; done
 
 .PHONY: build check s0 s1 s2 s3 s4 clean
@@ -223,10 +248,10 @@ $(S2_OVER): $(S2)/%.refused: $(S2)/%.input test/s2/%.expected test/s2/%.stderr $
 # Each run takes about 4100 cells. The file has 524288 cells, so 126 runs
 # fit and run 127 does not.
 $(S2)/arena-full.input: test/s2/arena.rumor Makefile | $(S2)
-	{ cat $<; seq -f 'def run%g : I := step 0' 126; } > $@
+	{ cat $<; $(call arena_runs,126); } > $@
 
 $(S2)/arena-over.input: test/s2/arena.rumor Makefile | $(S2)
-	{ cat $<; seq -f 'def run%g : I := step 0' 127; } > $@
+	{ cat $<; $(call arena_runs,127); } > $@
 
 # The parser refuses these files, so fmt prints nothing.
 $(S2_FAULTS): $(S2)/%.refusal: test/s2/%.bad test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile | $(S2)
@@ -287,7 +312,7 @@ $(S3_FAULTS): $(S3)/%.refusal: test/s3/%.bad test/s3/%.expected test/s3/%.stderr
 	cmp $@.err test/s3/$*.stderr
 	touch $@
 
-s4: $(S4_HASHED) $(S4_VALID) $(S4_REFUSED) $(S4_LINKED) $(S4)/sha3.ok $(S4)/refused.ok $(S4)/stderr.ok $(S4)/bare.ok $(S4)/names-full.valid $(S4_CHECKS) $(S4_STORES) $(S4_MORE) from $(S4_TOTALS) $(S4)/item.ok $(S4)/again.ok
+s4:$(S4_HASHED) $(S4_VALID) $(S4_REFUSED) $(S4_LINKED) $(S4)/sha3.ok $(S4)/refused.ok $(S4)/stderr.ok $(S4)/bare.ok $(S4)/names-full.valid $(S4_CHECKS) $(S4_STORES) $(S4_MORE) $(S4_CONTRACTS) from updates $(S4_TOTALS) $(S4)/item.ok $(S4)/again.ok $(S4)/reuse.ok $(S4)/reuse-limit.ok queries $(S4)/contract-query.ok
 	@echo "s4 gate: ok"
 
 $(S4):
@@ -397,9 +422,66 @@ $(S4)/bare.ok: test/s4/import/cycle-two.expected test/s4/import/cycle-two.stderr
 	cmp $@.err test/s4/import/cycle-two.stderr
 	touch $@
 
-# Count only the allocations of the imports. The file store.c makes the texts
-# and names that stored.c frees, so all three files must use the same calls.
-S4_COUNTED := $(addprefix $(S4)/,import.o stored.o store.o)
+# Each row has the items that the checker typed and those that it used again.
+S4_REUSE := names files folders stored control keyword contract shadow head limit almost almost undeclared literal names
+$(S4)/reuse: test/s4/reuse.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+
+# There is room for the text of one item of limit.rumor, but not for two.
+$(S4)/reuse-small: test/s4/reuse.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -DKEPT_BYTES=30 -o $@ $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+
+# The text of the first item of limit.rumor has 21 bytes. A limit of 21 bytes
+# keeps it, and a limit of 20 bytes does not.
+$(S4)/reuse-20 $(S4)/reuse-21: $(S4)/reuse-%: test/s4/reuse.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -DKEPT_BYTES=$* -o $@ $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+
+$(S4)/reuse-limit.ok: $(S4)/reuse-20 $(S4)/reuse-21 test/s4/reuse/limit.rumor
+	cd test/s4/reuse && "$(CURDIR)/$(S4)/reuse-21" none.db limit.rumor > "$(CURDIR)/$@.kept"
+	echo 'limit.rumor ok typed 3 reused 1' | cmp $@.kept -
+	cd test/s4/reuse && "$(CURDIR)/$(S4)/reuse-20" none.db limit.rumor > "$(CURDIR)/$@.not"
+	echo 'limit.rumor ok typed 4 reused 0' | cmp $@.not -
+	touch $@
+
+# The file item in two is a hard link to the one in one, so git cannot keep it.
+$(S4)/reuse.ok: $(S4)/reuse $(S4)/reuse-small test/s4/reuse.expected $(wildcard test/s4/reuse/*.rumor test/s4/reuse/*/*.rumor) $(LANGC) Makefile
+	rm -rf $@.dir
+	cp -R test/s4/reuse $@.dir
+	ln -f $@.dir/one/item.rumor $@.dir/two
+	$(LANGC) --db $@.dir/kept.db add $@.dir/kept.rumor > $@.json
+	cd $@.dir && ../reuse kept.db $(addsuffix .rumor,$(S4_REUSE)) > ../reuse.out
+	cmp $(S4)/reuse.out test/s4/reuse.expected
+	cd $@.dir && ../reuse-small kept.db limit.rumor > ../reuse-small.out
+	echo 'limit.rumor ok typed 3 reused 1' | cmp $(S4)/reuse-small.out -
+	touch $@
+
+# Reuse of stored items. The root after gets equal items from a file before it
+# reads the store, so the check can use each stored item again. Each .sql file
+# damages a copy of the store. Then no command accepts the root, and the store
+# stays as it is.
+S4_REUSE_DAMAGE := $(patsubst test/s4/reuse-store/%.sql,%,$(wildcard test/s4/reuse-store/*.sql))
+define s4_damaged
+cp $@.dir/good.db $@.dir/$(1).db
+sqlite3 -bail $@.dir/$(1).db < test/s4/reuse-store/$(1).sql
+cp $@.dir/$(1).db $@.dir/$(1).copy
+for verb in 'check --json' add update; do $(LANGC) --db $@.dir/$(1).db $$verb $@.dir/after.rumor > $@.json 2> $@.err; test $$? -eq 1 && cmp $@.err test/s4/reuse-store/invalid.stderr && cmp $@.dir/$(1).db $@.dir/$(1).copy || exit 1; done
+
+endef
+
+s4: $(S4)/reuse-store.ok
+$(S4)/reuse-store.ok: $(S4)/reuse test/s4/reuse-store.expected $(wildcard test/s4/reuse-store/* test/s4/reuse-store/lib/*) $(LANGC) Makefile
+	rm -rf $@.dir
+	cp -R test/s4/reuse-store $@.dir
+	$(LANGC) --db $@.dir/good.db add $@.dir/shared.rumor > $@.json
+	cd $@.dir && ../reuse good.db after.rumor equal.rumor > ../reuse-store.out
+	cmp $(S4)/reuse-store.out test/s4/reuse-store.expected
+	$(foreach case,$(S4_REUSE_DAMAGE),$(call s4_damaged,$(case)))
+	touch $@
+
+# Count allocations of imports, updates and accepted items. The
+# file store.c makes the texts and names that stored.c frees, so these files
+# must use the same calls.
+S4_COUNTED := $(addprefix $(S4)/,import.o stored.o store.o reuse.o update.o)
 $(S4_COUNTED): $(S4)/%.o: src/%.c $(HEADERS) Makefile | $(S4)
 	$(TCC) $(CFLAGS) -Dmalloc=import_malloc -Dcalloc=import_calloc -Dfree=import_free -c -o $@ $<
 
@@ -504,6 +586,35 @@ $(S4_MORE): $(S4)/%.more: test/s4/more/%.rumor test/s4/more/%.expected $(wildcar
 	cmp $@.json test/s4/more/$*.expected
 	cmp $@.err $(or $(wildcard test/s4/more/$*.stderr),/dev/null)
 	cmp $@.db $@.copy
+	touch $@
+
+# A query shows the kind of a contract.
+$(S4)/contract-query.ok: test/s4/contract/lib/kept.query $(S4)/contract.db $(LANGC) Makefile
+	$(LANGC) --db $(S4)/contract.db query name promise.kept > $@.json 2> $@.err
+	cmp $@.json test/s4/contract/lib/kept.query
+	cmp $@.err /dev/null
+	touch $@
+
+# A store with one module. The module has a def, a contract and a law.
+$(S4)/contract.db: test/s4/contract/lib/promise.rumor test/s4/contract/lib/promise.expected test/s4/contract/lib/promise.rows $(S4)/rows $(LANGC) Makefile | $(S4)
+	rm -f $@ $@.new
+	$(LANGC) --db $@.new add $< > $@.json
+	cmp $@.json test/s4/contract/lib/promise.expected
+	$(S4)/rows $@.new > $@.rows
+	cmp $@.rows test/s4/contract/lib/promise.rows
+	mv $@.new $@
+
+# Contracts. Each root gets its own copy of that store, and a .sql file adds a
+# row to the copy. A root with a .stderr file is refused. Each root is
+# canonical, so fmt prints the same bytes.
+$(S4_CONTRACTS): $(S4)/%.contract: test/s4/contract/%.rumor test/s4/contract/%.expected $(wildcard test/s4/contract/*.sql test/s4/contract/*.stderr) $(S4)/contract.db $(S4)/rows $(LANGC) Makefile
+	cp $(S4)/contract.db $@.db
+	test ! -e test/s4/contract/$*.sql || $(S4)/rows $@.db "$$(cat test/s4/contract/$*.sql)" > $@.rows
+	$(LANGC) --db $@.db check --json $< > $@.json 2> $@.err; test $$? -eq $(if $(wildcard test/s4/contract/$*.stderr),1,0)
+	cmp $@.json test/s4/contract/$*.expected
+	cmp $@.err $(or $(wildcard test/s4/contract/$*.stderr),/dev/null)
+	$(LANGC) fmt $< > $@.once
+	cmp $@.once $<
 	touch $@
 
 .PHONY: from
@@ -681,6 +792,400 @@ $(S4)/store-hot.ok: $(S4)/hot.db $(S4)/imports $(wildcard test/s4/from/hash.* te
 	cmp $@.json test/s4/from/hash.expected
 	touch $@
 
+# The fixtures of query and rename have marks for hashes, rows and faults. The
+# target query-stores makes all inputs of these tests, and does not need the
+# two commands.
+.PHONY: queries query-stores
+queries: query-stores $(S4_QUERIES)
+query-stores: $(S4_FILLS) $(patsubst %,$(S4)/ask-%.db,graph $(S4_ASK_SQL) $(S4_ASK_FOREIGN)) $(S4)/ask-graph.same $(S4)/ask-wide.same $(S4)/ask-calls.same $(S4)/hot.db
+
+$(S4_FILLS): $(S4)/ask-%: test/s4/query/% test/s4/query/marks.sql test/s4/query/users.sql test/s4/query/many.sql test/s1/cli.expected Makefile | $(S4)
+	sqlite3 -bail :memory: '.read test/s4/query/marks.sql' "INSERT INTO source VALUES(CAST(readfile('$<') AS TEXT))" 'INSERT INTO result SELECT text FROM filled' 'SELECT text FROM result' > $@.new
+	mv $@.new $@
+
+$(S4)/ask-graph.db: test/s4/query/graph.flow.rumor $(LANGC) Makefile | $(S4)
+	rm -f $@.new
+	$(LANGC) --db $@.new add $< > $@.json
+	mv $@.new $@
+
+# The rows of the store and the output of hash have the hashes of the texts
+# that were written by hand.
+$(S4)/ask-graph.same: $(S4)/ask-graph.db $(S4)/ask-graph.hashes
+	sqlite3 $< "SELECT names.hash||' '||type_hash||' '||name FROM names JOIN definitions USING(hash) ORDER BY id" | cmp - $(S4)/ask-graph.hashes
+	$(LANGC) hash test/s4/query/graph.flow.rumor | cmp - $(S4)/ask-graph.hashes
+	test "$$(sqlite3 $< "SELECT count(*) FROM definitions WHERE hash=lower(hex(sha3('rumor-v1'||char(10)||text,256)))")" = 6
+	touch $@
+
+$(patsubst %,$(S4)/ask-%.db,$(S4_ASK_SQL)): $(S4)/ask-%.db: test/s4/query/%.sql test/s4/query/users.sql test/s4/query/many.sql test/s4/query/limit.sql $(S4)/ask-graph.db Makefile
+	cp $(S4)/ask-graph.db $@.new
+	sqlite3 -bail $@.new < $<
+	mv $@.new $@
+
+# The first answer has 47 bytes less than 4 MiB. The names of far have 4194000
+# bytes in it, so the rows of far and both have 70 bytes more than 4 MiB.
+$(S4)/ask-wide.same: $(S4)/ask-wide.expected $(S4)/ask-wide.db
+	test $$(head -n 1 $< | wc -c) -eq 4194257
+	test "$$(sqlite3 $(S4)/ask-wide.db "SELECT sum(length(module)+length(name)+4)-1 FROM names WHERE hash=(SELECT hash FROM names WHERE name='far')")" = 4194000
+	touch $@
+
+# A store in which lone has no callers and used has 64.
+$(S4)/ask-calls.db: test/s4/query/calls.rumor test/s4/query/calls.add $(LANGC) Makefile | $(S4)
+	mkdir -p $@.dir
+	{ cat $<; for i in $$(seq 64); do echo "def c$$i : Fin $$i -> Bool := fun (x : Fin $$i) => used"; done; } > $@.dir/calls.rumor
+	rm -f $@.new
+	$(LANGC) --db $@.new add $@.dir/calls.rumor > $@.json
+	cmp $@.json test/s4/query/calls.add
+	test "$$(sqlite3 $@.new 'SELECT count(*) FROM dependencies')" = 64
+	mv $@.new $@
+
+# The rows that differ between that store and a changed copy: one name row
+# before, and one name row and one history row after. The arguments are the
+# copy and the old name.
+define s4_moved
+sqlite3 $< .dump | LC_ALL=C sort > $@.before
+sqlite3 $(1) .dump | LC_ALL=C sort > $@.after
+LC_ALL=C comm -3 $@.before $@.after > $@.moved
+cmp $@.moved $(S4)/ask-calls.$(2).rows
+endef
+
+define s4_moved_by_sql
+cp $< $@.db
+sqlite3 -bail $@.db "UPDATE names SET name='fresh' WHERE name='$(1)'" "INSERT INTO history(id,hash) SELECT id,hash FROM names WHERE name='fresh'"
+$(call s4_moved,$@.db,$(1))
+endef
+
+define s4_moved_by_rename
+cp $< $@.db
+$(LANGC) --db $@.db rename calls.$(1) fresh > $@.json 2> $@.err
+cmp $@.json test/s4/query/rename.json
+test ! -s $@.err
+$(call s4_moved,$@.db,$(1))
+endef
+
+# The .rows files agree with a rename that SQL makes.
+$(S4)/ask-calls.same: $(S4)/ask-calls.db $(S4)/ask-calls.lone.rows $(S4)/ask-calls.used.rows
+	$(call s4_moved_by_sql,lone)
+	$(call s4_moved_by_sql,used)
+	touch $@
+
+$(S4)/ask-version.db: $(S4)/ask-graph.db Makefile
+	cp $< $@.new
+	sqlite3 -bail $@.new 'PRAGMA user_version=99'
+	mv $@.new $@
+
+$(S4)/ask-trigger.db: $(S4)/ask-graph.db test/s4/changed/trigger.sql Makefile
+	cp $< $@.new
+	sqlite3 -bail $@.new < test/s4/changed/trigger.sql
+	mv $@.new $@
+
+$(S4)/ask-byte.db: Makefile | $(S4)
+	printf x > $@
+
+# Each line of a .cases file has the exit status and the words of one call. The
+# arguments are the store and the group. A list shows each call that ends with
+# a wrong status.
+define s4_ask
+rm -f $@.wrong; : > $@.out; : > $@.err
+while read -r want words; do $(LANGC) --db $(1) $$words >> $@.out 2>> $@.err; test $$? -eq $$want || echo "$(2): $$want $$words" >> $@.wrong; done < $(S4)/ask-$(2).cases
+test ! -e $@.wrong || { cat $@.wrong; exit 1; }
+cmp $@.out $(S4)/ask-$(2).expected
+cmp $@.err $(if $(wildcard test/s4/query/$(2).stderr),$(S4)/ask-$(2).stderr,/dev/null)
+endef
+
+# The calls leave the store as it is, and leave no journal.
+define s4_asked
+cp $(1) $@.db
+$(call s4_ask,$@.db,$(2))
+cmp $@.db $(1)
+test ! -e $@.db-journal
+touch $@
+endef
+
+$(S4_QUERIES): $(S4_FILLS) $(LANGC) Makefile
+
+$(patsubst %,$(S4)/ask-%.ok,$(S4_ASK_SQL)): $(S4)/ask-%.ok: $(S4)/ask-%.db
+	$(call s4_asked,$<,$*)
+
+$(S4)/ask-full.ok: test/s4/query/calls.rumor
+
+$(patsubst %,$(S4)/ask-%.ok,$(S4_ASK_GRAPH)): $(S4)/ask-%.ok: $(S4)/ask-graph.db
+	$(call s4_asked,$<,$*)
+
+$(patsubst %,$(S4)/ask-%.ok,$(S4_ASK_FOREIGN)): $(S4)/ask-%.ok: $(S4)/ask-%.db
+	$(call s4_asked,$<,foreign)
+
+# No store, and an empty file. The two commands do not make a store.
+$(S4)/ask-absent.ok:
+	rm -f $@.db
+	$(call s4_ask,$@.db,absent)
+	test ! -e $@.db
+	: > $@.empty
+	$(call s4_ask,$@.empty,absent)
+	test ! -s $@.empty
+	touch $@
+
+# The rows of an answer can have 4194304 bytes. In a copy of the store wide,
+# far gets this size, and then one byte more. The copy has 26 MB, so the test
+# removes it.
+$(S4)/ask-edge.ok: $(S4)/ask-wide.db test/s4/query/edge.sql
+	cp $< $@.db
+	sqlite3 -bail $@.db < test/s4/query/edge.sql > $@.row
+	test $$(wc -c < $@.row) -eq 4194305
+	{ printf '%s' '{"schema":"rumor-query-v1","ok":true,"form":"name","rows":['; tr -d '\n' < $@.row; echo '],"diagnostics":[]}'; } > $@.want
+	$(LANGC) --db $@.db query name graph.flow.far > $@.json 2> $@.err
+	cmp $@.json $@.want
+	test ! -s $@.err
+	sqlite3 -bail $@.db "UPDATE names SET name=name||'0' WHERE id=(SELECT max(id) FROM names)"
+	$(call s4_ask,$@.db,edge)
+	rm $@.db
+	touch $@
+
+# A good rename, and an add of the file that still has the old name.
+$(S4)/ask-renamed.ok: $(S4)/ask-graph.db test/s4/query/rename.json test/s4/query/again.add test/s4/query/graph.flow.rumor
+	cp $< $@.db
+	$(LANGC) --db $@.db rename graph.flow.two second > $@.json 2> $@.err
+	cmp $@.json test/s4/query/rename.json
+	test ! -s $@.err
+	cp $@.db $@.copy
+	$(call s4_ask,$@.db,renamed)
+	cmp $@.db $@.copy
+	$(LANGC) --db $@.db add test/s4/query/graph.flow.rumor > $@.json
+	cmp $@.json test/s4/query/again.add
+	cp $@.db $@.copy
+	$(call s4_ask,$@.db,again)
+	cmp $@.db $@.copy
+	touch $@
+
+# A query does not write, so it refuses a store with a hot journal. A rename
+# rolls back first, as an add does.
+$(S4)/ask-hot.ok: $(S4)/hot.db test/s4/query/rename.json
+	cp $(S4)/hot.db $@.db
+	cp $(S4)/hot.db-journal $@.db-journal
+	$(call s4_ask,$@.db,hot)
+	cmp $@.db $(S4)/hot.db
+	cmp $@.db-journal $(S4)/hot.db-journal
+	$(LANGC) --db $@.db rename base.two deux > $@.json
+	cmp $@.json test/s4/query/rename.json
+	test ! -e $@.db-journal
+	test "$$(sqlite3 $@.db "$(S4_HALF)")" = '0 0'
+	test "$$(sqlite3 $@.db "SELECT count(*) FROM names WHERE module='base' AND name='deux'")" = 1
+	touch $@
+
+# A refused rename also rolls back that write. The store then has the rows from
+# before the write, and no others.
+$(S4)/ask-undone.ok: $(S4)/hot.db
+	cp $(S4)/hot.db $@.db
+	cp $(S4)/hot.db-journal $@.db-journal
+	$(call s4_ask,$@.db,undone)
+	test ! -e $@.db-journal
+	sqlite3 $(S4)/hot.live .dump > $@.want
+	sqlite3 $@.db .dump | cmp - $@.want
+	touch $@
+
+# A rename changes no row of a caller. An item without callers is not special.
+$(S4)/ask-calls.ok: $(S4)/ask-calls.db test/s4/query/rename.json
+	$(call s4_moved_by_rename,lone)
+	$(call s4_moved_by_rename,used)
+	touch $@
+
+# The updates. A case is a folder with the old files, the new file and want.sql,
+# which has the expected rows and the expected answer. Some cases have a change
+# by another program in damage.sql. A .store target makes the store before the
+# update and compares all rows of the five tables. An .ok target runs the
+# update on a copy of that store.
+.PHONY: updates
+S4_UPDATE := $(S4)/update
+S4_UPDATE_CASES := $(patsubst test/s4/update/%/want.sql,%,$(wildcard test/s4/update/*/*/want.sql))
+S4_UPDATE_STORES := $(patsubst %,$(S4_UPDATE)/%.store,$(S4_UPDATE_CASES))
+S4_UPDATE_OK := $(patsubst %,$(S4_UPDATE)/%.ok,$(S4_UPDATE_CASES))
+S4_UPDATE_FILES := $(wildcard $(addprefix test/s4/update/,*.sql */*.sql */new/* */*/*.sql */*/old/* */*/new/*))
+S4_UPDATE_ASKED := $(patsubst %,$(S4_UPDATE)/%.asked,$(filter good/%,$(S4_UPDATE_CASES)))
+
+updates: $(S4_UPDATE_OK) $(patsubst %,$(S4_UPDATE)/%.ok,none empty stopped after limit over again refused) $(S4_UPDATE_ASKED)
+
+$(S4_UPDATE)/refused.ok: $(S4_UPDATE)/bad/type.store $(S4)/imports test/s4/update/bad/type/new/base.rumor Makefile
+	mkdir -p $@.dir
+	cp $<.db $@.dir/old.db
+	cp test/s4/update/bad/type/new/base.rumor $@.dir/base.rumor
+	$(S4)/imports $@.dir refused-update
+	cmp $<.db $@.dir/old.db
+	touch $@
+
+$(S4_UPDATE)/again.ok: $(S4_UPDATE)/good/stable.store test/s4/updates.c $(SOURCES) $(HEADERS) Makefile
+	$(TCC) $(CFLAGS) -Isrc -o $@.run test/s4/updates.c $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+	cp $<.db $@.db
+	$@.run $@.db
+	touch $@
+
+# The argument is the folder of the case. The new file must have the hashes
+# that want.sql gives.
+define s4_want
+rm -f $@.db $@.want
+cat test/s4/update/tables.sql $(1)/want.sql | sqlite3 -bail $@.want
+$(LANGC) hash $(1)/new/base.rumor > $@.hashes
+sqlite3 -bail $@.want "SELECT hash||' '||type_hash||' '||name FROM file JOIN made USING(key) ORDER BY line" | cmp $@.hashes -
+endef
+
+# The argument is 0 for the rows before the update and 1 for those after it.
+define s4_state
+sqlite3 -bail $@.db < test/s4/update/state.sql > $@.got
+sqlite3 -bail $@.want "SELECT line FROM dump WHERE p=$(1) ORDER BY part,place,at" > $@.rows
+cmp $@.got $@.rows
+endef
+
+# The arguments are the folder of the case, the round and the status.
+define s4_update
+$(LANGC) --db $@.db update $(1)/new/base.rumor > $@.json 2> $@.err; test $$? -eq $(3)
+sqlite3 -bail $@.want "INSERT INTO answer VALUES($(2),CAST(readfile('$@.json') AS TEXT),CAST(readfile('$@.err') AS TEXT))"
+sqlite3 -bail $@.want < test/s4/update/judge.sql > $@.wrong
+cat $@.wrong
+test ! -s $@.wrong
+endef
+
+# The old files are added in the order of their names. An accepted case
+# compares the rows after the damage, and a refused case before it.
+$(S4_UPDATE_STORES): $(S4_UPDATE)/%.store: $(S4_UPDATE_FILES) $(LANGC) Makefile
+	mkdir -p $(@D)
+	$(call s4_want,test/s4/update/$*)
+	$(foreach file,$(sort $(wildcard test/s4/update/$*/old/*.rumor)),$(LANGC) --db $@.db add $(file) > $@.json &&) true
+	$(if $(filter bad/%,$*),$(call s4_state,0))
+	$(if $(wildcard test/s4/update/$*/damage.sql),sqlite3 -bail $@.db < test/s4/update/$*/damage.sql)
+	$(if $(filter good/%,$*),$(call s4_state,0))
+	touch $@
+
+# The second run of the same update changes nothing.
+$(filter $(S4_UPDATE)/good/%,$(S4_UPDATE_OK)): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%.store
+	cp $<.db $@.db
+	cp $<.want $@.want
+	$(call s4_update,test/s4/update/$*,1,0)
+	$(call s4_state,1)
+	sqlite3 $@.db .dump > $@.before
+	$(call s4_update,test/s4/update/$*,2,0)
+	sqlite3 $@.db .dump | cmp $@.before -
+	touch $@
+
+# A refusal leaves the five tables as they were.
+$(filter $(S4_UPDATE)/bad/%,$(S4_UPDATE_OK)): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%.store
+	cp $<.db $@.db
+	cp $<.want $@.want
+	sqlite3 $@.db .dump > $@.before
+	$(call s4_update,test/s4/update/$*,1,1)
+	sqlite3 $@.db .dump | cmp $@.before -
+	touch $@
+
+# Without a store, and with an empty file in its place, update makes the store
+# that add makes.
+$(patsubst %,$(S4_UPDATE)/%.store,none empty): $(S4_UPDATE)/%.store: $(S4_UPDATE_FILES) $(LANGC) Makefile
+	mkdir -p $(@D)
+	$(call s4_want,test/s4/update/first)
+	$(if $(filter empty,$*),: > $@.db)
+	$(LANGC) --db $@.db add test/s4/update/first/new/base.rumor > $@.json
+	$(call s4_state,1)
+	touch $@
+
+$(patsubst %,$(S4_UPDATE)/%.ok,none empty): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%.store
+	rm -f $@.db
+	cp $<.want $@.want
+	$(if $(filter empty,$*),: > $@.db)
+	$(call s4_update,test/s4/update/first,1,0)
+	$(call s4_state,1)
+	touch $@
+
+# The store of the stopped write above. An update rolls that write back first.
+# hot.sql made many equal history rows, and the comparison needs one of each.
+S4_ONCE := DELETE FROM history WHERE seq NOT IN (SELECT min(seq) FROM history GROUP BY id,hash)
+
+$(S4_UPDATE)/stopped.store: $(S4)/hot.db $(S4_UPDATE_FILES) $(LANGC) Makefile
+	mkdir -p $(@D)
+	$(call s4_want,test/s4/update/stopped)
+	cp $(S4)/hot.back $@.db
+	sqlite3 -bail $@.db "$(S4_ONCE)"
+	$(call s4_state,0)
+	touch $@
+
+$(S4_UPDATE)/stopped.ok: $(S4_UPDATE)/stopped.store
+	cp $(S4)/hot.db $@.db
+	cp $(S4)/hot.db-journal $@.db-journal
+	cp $<.want $@.want
+	$(call s4_update,test/s4/update/stopped,1,0)
+	test ! -e $@.db-journal
+	test "$$(sqlite3 $@.db 'PRAGMA integrity_check')" = ok
+	sqlite3 -bail $@.db "$(S4_ONCE)"
+	$(call s4_state,1)
+	touch $@
+
+# An update can affect 4096 definitions, and not 4097. limit.sql adds that
+# number of users of base.b to a store. The arguments are the store, the folder
+# of its base file and the number. With the new base file, the same SQL gives
+# the names and the definitions that the update must make.
+S4_UPDATE_BASE := test/s4/update/bad/between
+S4_UPDATE_ROWS := SELECT 'name',module,name,hash FROM names UNION ALL SELECT 'definition',hash,type_hash,text FROM definitions WHERE hash IN (SELECT hash FROM names) UNION ALL SELECT 'dependency',owner,dep,'' FROM dependencies WHERE owner IN (SELECT hash FROM names) ORDER BY 1,2,3,4
+define s4_users
+rm -f $(1)
+$(LANGC) --db $(1) add $(S4_UPDATE_BASE)/$(2)/base.rumor > $@.json
+{ echo 'CREATE TEMP TABLE size AS SELECT $(3) AS n;'; cat test/s4/update/limit.sql; } | sqlite3 -bail $(1)
+endef
+
+$(S4_UPDATE)/limit.ok: $(S4_UPDATE_FILES) $(LANGC) Makefile
+	mkdir -p $(@D)
+	$(call s4_users,$@.db,old,4096)
+	$(call s4_users,$@.want,new,4096)
+	$(LANGC) --db $@.db update $(S4_UPDATE_BASE)/new/base.rumor > $@.json
+	sqlite3 -bail $@.want "$(S4_UPDATE_ROWS)" > $@.rows
+	sqlite3 -bail $@.db "$(S4_UPDATE_ROWS)" | cmp - $@.rows
+	sqlite3 -bail $@.db "SELECT count(*), json_array_length(CAST(readfile('$@.json') AS TEXT),'\$$.affected') FROM history" > $@.got
+	echo '8194|4096' | cmp $@.got -
+	touch $@
+
+$(S4_UPDATE)/over.ok: $(S4_UPDATE_FILES) $(LANGC) Makefile
+	mkdir -p $(@D)
+	$(call s4_users,$@.db,old,4097)
+	sqlite3 $@.db .dump > $@.before
+	$(LANGC) --db $@.db update $(S4_UPDATE_BASE)/new/base.rumor > $@.json 2> $@.err; test $$? -eq 1
+	case "$$(cat $@.err)" in 'langc: UPDATE_LIMIT: '*) ;; *) cat $@.err; exit 1;; esac
+	sqlite3 $@.db .dump | cmp $@.before -
+	touch $@
+
+# The names in affected are the names that query affected gives before the
+# update for the changed items, without the names of the checked files.
+S4_ASKED_FORM := affected
+
+$(S4_UPDATE_ASKED): $(S4_UPDATE)/%.asked: $(S4_UPDATE)/%.ok test/s4/update/asked.sql
+	cp $(S4_UPDATE)/$*.store.db $@.db
+	cp $<.want $@.want
+	sqlite3 -bail $@.want "SELECT json_extract(value,'\$$.name') FROM answer, json_each(doc,'\$$.changed') WHERE round=1" > $@.items
+	: > $@.reply
+	while read -r item; do $(LANGC) --db $@.db query $(S4_ASKED_FORM) $$item >> $@.reply || exit 1; done < $@.items
+	sqlite3 -bail $@.want "SELECT 'base.'||name FROM file ORDER BY line" > $@.skip
+	sqlite3 -bail $@.want "CREATE TABLE asked AS SELECT CAST(readfile('$@.reply') AS TEXT) AS reply, char(10)||CAST(readfile('$@.skip') AS TEXT) AS skip"
+	sqlite3 -bail $@.want < test/s4/update/asked.sql > $@.wrong
+	cat $@.wrong
+	test ! -s $@.wrong
+	cmp $@.db $(S4_UPDATE)/$*.store.db
+	touch $@
+
+# After the update of the case level: a new name for an affected item, three
+# queries, and an export. The exported files make a new store with the same
+# modules, names and hashes.
+S4_AFTER_DB := $(S4_UPDATE)/good/level.ok.db
+S4_AFTER_ROWS := SELECT 'module '||module FROM modules UNION ALL SELECT 'name '||module||'.'||name||' '||hash FROM names ORDER BY 1
+
+$(S4_UPDATE)/after.ok: $(S4_UPDATE)/good/level.ok test/s4/update/after.sql test/s4/query/rename.json
+	rm -rf $@.dir $@.again
+	cp $(S4_AFTER_DB) $@.db
+	cp $<.want $@.want
+	$(LANGC) --db $@.db rename caller.z fresh > $@.json
+	cmp $@.json test/s4/query/rename.json
+	{ $(LANGC) --db $@.db query name caller.fresh && $(LANGC) --db $@.db query history caller.fresh && $(LANGC) --db $@.db query affected base.x; } > $@.got
+	sqlite3 -bail $@.want < test/s4/update/after.sql > $@.answers
+	cmp $@.got $@.answers
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	for file in $@.dir/*.rumor; do $(LANGC) --db $@.again add $$file > $@.json || exit 1; done
+	sqlite3 -bail $@.want "SELECT replace(line,'name caller.z ','name caller.fresh ') FROM dump WHERE p=1 AND part IN (1,4) ORDER BY 1" > $@.rows
+	sqlite3 -bail $@.db "$(S4_AFTER_ROWS)" | cmp - $@.rows
+	sqlite3 -bail $@.again "$(S4_AFTER_ROWS)" | cmp - $@.rows
+	touch $@
+
 # SQLite takes a file of one byte for an empty database. It is not a store,
 # and no command changes it.
 $(S4)/store-byte.ok: $(wildcard test/s4/from/wrong-text.*)
@@ -759,12 +1264,12 @@ $(S4)/small: $(SOURCES) $(HEADERS) Makefile | $(S4)
 # laws each and fit alone, but together imports half.
 $(S4)/total.made: test/s4/total/head.rumor Makefile | $(S4)
 	mkdir -p $(S4)/total/lib
-	{ cat $<; $(call burn,burn,24); } > $(S4)/total/alone.rumor
-	{ cat $<; $(call burn,burn,25); } > $(S4)/total/over.rumor
+	{ cat $<; $(call burn,burn,24,0); } > $(S4)/total/alone.rumor
+	{ cat $<; $(call burn,burn,25,0); } > $(S4)/total/over.rumor
 	cp $(S4)/total/over.rumor $(S4)/total/lib/over.rumor
 	echo 'import "lib/over.rumor"' > $(S4)/total/import.rumor
-	{ cat $<; $(call burn,half,12); } > $(S4)/total/half.rumor
-	{ echo 'import "half.rumor" (half1)'; cat $<; $(call burn,root,12); } > $(S4)/total/together.rumor
+	{ cat $<; $(call burn,half,12,0); } > $(S4)/total/half.rumor
+	{ echo 'import "half.rumor" (half1)'; cat $<; $(call burn,root,12,12); } > $(S4)/total/together.rumor
 	echo 'import few' > $(S4)/total/stored.rumor
 	echo 'import many' > $(S4)/total/stored-over.rumor
 	printf 'import few\nimport rest\n' > $(S4)/total/stored-together.rumor
@@ -773,9 +1278,9 @@ $(S4)/total.made: test/s4/total/head.rumor Makefile | $(S4)
 	touch $@
 
 # The same for stored items. Equal laws are one stored item, so each law here
-# is different. It costs a little more than a law of burn. The module many
-# does not fit. The modules few and rest fit alone, but not together. Eight
-# imports of the module tiny fit and nine do not.
+# is different too. The module many does not fit. The modules few and rest fit
+# alone, but not together. Eight imports of the module tiny fit and nine do
+# not.
 $(S4)/total.db: test/s4/total/head.rumor $(LANGC) Makefile | $(S4)
 	rm -f $@ $@.new
 	mkdir -p $@.lib
@@ -807,6 +1312,312 @@ $(S4)/imports-small: test/s4/imports.c $(S4_COUNTED) $(S4_SOURCES) $(HEADERS) Ma
 
 $(S4)/again.ok: $(S4)/imports-small $(S4)/total.made
 	$< $(S4) again
+	touch $@
+
+.PHONY: exports
+exports: $(S4_EXPORTS)
+
+# The arguments are the store and the files in the order of the adds.
+define s4_add_all
+for i in $(2); do $(LANGC) --db $(1) add $$i > $@.json || exit 1; done
+endef
+
+# The current names of a store with all that they mean, and its modules.
+S4_MEANING := SELECT module,'','','','' FROM modules UNION ALL SELECT n.module,n.name,d.hash,d.type_hash,d.text FROM names n JOIN definitions d ON d.hash=n.hash ORDER BY 1,2
+
+$(S4)/export.db: $(wildcard test/s4/export/*.rumor) $(LANGC) Makefile | $(S4)
+	rm -f $@ $@.new
+	$(call s4_add_all,$@.new,$(patsubst %,test/s4/export/%.rumor,base lib.scope left loop right user void))
+	mv $@.new $@
+
+# An export gives the files that were written by hand, in canonical form, and
+# leaves the store as it is.
+$(S4)/export.ok: test/s4/export/all.expected $(wildcard test/s4/export/want/*) $(S4)/export.db
+	rm -rf $@.dir
+	cp $(S4)/export.db $@.db
+	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err
+	cmp $@.json test/s4/export/all.expected
+	test ! -s $@.err
+	cmp $@.db $(S4)/export.db
+	diff -r $@.dir test/s4/export/want
+	for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+	touch $@
+
+# The exported files give the same modules, names, hashes and texts in a new
+# store, in each order. The order of the adds does not change an export.
+$(S4)/export-again.ok: $(S4)/export.ok
+	rm -rf $@.a $@.b $@.c $@.dir $@.twice
+	$(call s4_add_all,$@.a,$(patsubst %,$(S4)/export.ok.dir/%.rumor,void right loop left base user lib.scope))
+	$(call s4_add_all,$@.b,$(patsubst %,$(S4)/export.ok.dir/%.rumor,user lib.scope base void left right loop))
+	/usr/bin/sqlite3 -readonly $(S4)/export.db "$(S4_MEANING)" > $@.rows
+	test -s $@.rows
+	/usr/bin/sqlite3 -readonly $@.a "$(S4_MEANING)" | cmp - $@.rows
+	/usr/bin/sqlite3 -readonly $@.b "$(S4_MEANING)" | cmp - $@.rows
+	$(call s4_add_all,$@.c,$(patsubst %,test/s4/export/%.rumor,loop void user right left lib.scope base))
+	$(LANGC) --db $@.c export $@.dir > $@.json
+	diff -r $@.dir test/s4/export/want
+	$(LANGC) --db $@.a export $@.twice > $@.json
+	diff -r $@.twice test/s4/export/want
+	touch $@
+
+# The arguments are the store and the start of the names of the expected
+# files. A refused export writes nothing.
+define s4_no_export
+rm -rf $@.dir
+cp $(1) $@.copy
+$(LANGC) --db $(1) export $@.dir > $@.json 2> $@.err; test $$? -eq 1
+cmp $@.json $(2).expected
+cmp $@.err $(2).stderr
+test ! -e $@.dir
+cmp $(1) $@.copy
+endef
+
+$(S4_EXPORT_NO): $(S4)/export-%.no: test/s4/export/refused/%.sql $(wildcard test/s4/export/refused/*) $(S4)/export.db $(S4)/rows
+	cp $(S4)/export.db $@.db
+	$(S4)/rows $@.db "$$(cat test/s4/export/refused/$*.sql)" > $@.rows
+	$(call s4_no_export,$@.db,test/s4/export/refused/$*)
+	touch $@
+
+# Two adds to one module use two definitions with one name.
+$(S4)/export-ambiguous.ok: $(wildcard test/s4/export/ambiguous.* test/s4/export/*/user.rumor test/s4/export/*.rumor)
+	rm -f $@.db
+	$(call s4_add_all,$@.db,test/s4/export/first/user.rumor test/s4/export/second/user.rumor)
+	$(call s4_no_export,$@.db,test/s4/export/ambiguous)
+	touch $@
+
+# wait: the first file with a name of the definition cannot give that name.
+# twice: one definition has two names, and one of them hides a built-in name.
+# hidden: the only own name comes too late, so the file imports another one.
+# shared: the first import must leave its name to the second one.
+# ring: three modules use names of each other, but one has a name elsewhere.
+# marks: a definition has no name to import, before and after another import
+# takes a different name. Its own name comes when two imports are there.
+# The shell of SQLite makes each content hash of the new store again, from the
+# prefix, LF and the text, which ends with LF.
+$(S4_EXPORT_SAME): $(S4)/export-%.same: $(wildcard test/s4/export/same/*/*.rumor) $(LANGC) Makefile | $(S4)
+	rm -rf $@.db $@.dir $@.again
+	$(call s4_add_all,$@.db,$(wildcard test/s4/export/same/$*/*.rumor))
+	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err
+	diff -r $@.dir test/s4/export/same/$*
+	for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+	$(call s4_add_all,$@.again,$@.dir/*.rumor)
+	/usr/bin/sqlite3 -readonly $@.db "$(S4_MEANING)" > $@.rows
+	test -s $@.rows
+	/usr/bin/sqlite3 -readonly $@.again "$(S4_MEANING)" | cmp - $@.rows
+	/usr/bin/sqlite3 -readonly $@.again "SELECT hash,text FROM definitions WHERE hash<>lower(hex(sha3('rumor-v1'||char(10)||text,256)))" > $@.bad
+	test ! -s $@.bad
+	touch $@
+
+# A damaged text is found when the store is read, before the cycle of modules.
+$(S4)/export-damaged.ok: test/s4/export/refused/cycle.sql $(S4)/export.db $(S4)/rows
+	rm -rf $@.dir
+	cp $(S4)/export.db $@.db
+	$(S4)/rows $@.db "$$(cat $<)" > $@.rows
+	$(S4)/rows $@.db "UPDATE definitions SET text=replace(text,':= 1',':= 0') WHERE text LIKE 'def _ : Fin 2 := 1%'" > $@.rows
+	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err; test $$? -eq 1
+	case "$$(cat $@.err)" in "langc: STORE_INVALID: user.rumor:"*) ;; *) exit 1;; esac
+	test ! -e $@.dir
+	touch $@
+
+# Laws, two names in one import, imports from two files, the third prefix, and
+# a module that waits for one with a later name.
+$(S4)/export-more.ok: $(wildcard test/s4/export/more/*.* test/s4/export/more/want/*) $(LANGC) Makefile | $(S4)
+	rm -rf $@.db $@.dir $@.again
+	$(call s4_add_all,$@.db,$(patsubst %,test/s4/export/more/%.rumor,alpha zeta beta))
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	cmp $@.json test/s4/export/more/all.expected
+	diff -r $@.dir test/s4/export/more/want
+	for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+	$(call s4_add_all,$@.again,$(patsubst %,$@.dir/%.rumor,beta alpha zeta))
+	/usr/bin/sqlite3 -readonly $@.db "$(S4_MEANING)" > $@.rows
+	test -s $@.rows
+	/usr/bin/sqlite3 -readonly $@.again "$(S4_MEANING)" | cmp - $@.rows
+	touch $@
+
+# The arguments are the folder of the case and its files in the order of the
+# adds. The exported files give the same rows in a new store.
+define s4_export_case
+rm -rf $@.db $@.dir $@.again
+$(call s4_add_all,$@.db,$(patsubst %,$(1)/%.rumor,$(2)))
+$(LANGC) --db $@.db export $@.dir > $@.json
+cmp $@.json $(1)/all.expected
+diff -r $@.dir $(1)/want
+for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+$(call s4_add_all,$@.again,$(patsubst %,$@.dir/%.rumor,$(2)))
+/usr/bin/sqlite3 -readonly $@.db "$(S4_MEANING)" > $@.rows
+test -s $@.rows
+/usr/bin/sqlite3 -readonly $@.again "$(S4_MEANING)" | cmp - $@.rows
+endef
+
+# A contract stays a contract. The first case has only one contract.
+$(S4)/export-contract.ok: $(wildcard test/s4/export/contract/one/*.* test/s4/export/contract/one/want/*) $(LANGC) Makefile | $(S4)
+	$(call s4_export_case,test/s4/export/contract/one,least)
+	touch $@
+
+# Here a contract uses a def of another file, and a law uses the contract.
+$(S4)/export-contract-used.ok: $(wildcard test/s4/export/contract/used/*.* test/s4/export/contract/used/want/*) $(LANGC) Makefile | $(S4)
+	$(call s4_export_case,test/s4/export/contract/used,base pact)
+	touch $@
+
+# Each of 33 modules uses the next one, so each sweep makes one of them and the
+# first one needs 33 files. Without it the export is accepted, and its
+# definition, which then has no name, is not in a file.
+$(S4)/export-chain.ok: $(wildcard test/s4/export/chain/*) $(LANGC) $(S4)/rows Makefile | $(S4)
+	rm -rf $@.db $@.dir
+	echo 'def z33 : Type := Fin 2' > $(S4)/export_chain.rumor
+	for i in $$(seq 32 -1 1); do printf 'def z%02d : Type := z%02d\n' $$i $$((i + 1)); done >> $(S4)/export_chain.rumor
+	$(call s4_add_all,$@.db,$(S4)/export_chain.rumor)
+	$(S4)/rows $@.db "INSERT INTO modules(module) SELECT 'm'||name FROM names; UPDATE names SET module='m'||name" > $@.rows
+	$(call s4_no_export,$@.db,test/s4/export/chain/above)
+	$(S4)/rows $@.db "DELETE FROM names WHERE name='z01'; DELETE FROM modules WHERE module='mz01'" > $@.rows
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	cmp $@.json test/s4/export/chain/limit.expected
+	cmp $@.dir/mz02.rumor test/s4/export/chain/mz02.rumor
+	cmp $@.dir/mz33.rumor test/s4/export/chain/mz33.rumor
+	$(LANGC) check --json $@.dir/mz02.rumor > $@.json
+	touch $@
+
+$(S4)/export_wide.rumor: Makefile | $(S4)
+	echo 'def z : Type := Fin 2' > $@.new
+	for i in $$(seq 600); do echo "def a$$i : Type := z -> z -> z -> z -> z -> z -> z -> z -> z -> z"; done >> $@.new
+	mv $@.new $@
+
+# One file uses a name of 201 bytes 6000 times.
+$(S4)/export-wide.ok: $(wildcard test/s4/export/wide.*) $(S4)/export_wide.rumor $(LANGC) $(S4)/rows
+	rm -f $@.db
+	$(call s4_add_all,$@.db,$(S4)/export_wide.rumor)
+	$(S4)/rows $@.db "UPDATE names SET name='n'||hex(zeroblob(100)) WHERE name='z'" > $@.rows
+	$(call s4_no_export,$@.db,test/s4/export/wide)
+	touch $@
+
+# A module name of 250 bytes is refused, and one of 249 bytes is accepted. The
+# expected files have %s for the name.
+$(S4)/export-long-name.ok: $(wildcard test/s4/export/long-name.*) $(S4)/export.db $(S4)/rows
+	cp $(S4)/export.db $@.db
+	$(S4)/rows $@.db "UPDATE modules SET module='v'||printf('%0249d',0) WHERE module='void'" > $@.rows
+	for i in expected stderr; do printf "$$(cat test/s4/export/long-name.$$i)\n" "$$(printf 'v%0249d' 0)" > $@.want.$$i || exit 1; done
+	$(call s4_no_export,$@.db,$@.want)
+	$(S4)/rows $@.db "UPDATE modules SET module=substr(module,1,249) WHERE length(module)=250" > $@.rows
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	cmp $@.json test/s4/export/all.expected
+	test -f "$@.dir/$$(printf 'v%0248d' 0).rumor"
+	touch $@
+
+# An item name of 255 bytes is accepted by the add and by the export. The add
+# refuses one more byte.
+$(S4)/export-name.ok: test/s4/export/name.expected $(LANGC) Makefile | $(S4)
+	rm -rf $@.db $@.none $@.dir
+	printf 'def n%0254d : Bool := true\n\nlaw same : Path Bool n%0254d true := refl\n' 0 0 > $(S4)/export_name.rumor
+	printf 'def n%0255d : Bool := true\n' 0 > $(S4)/export_name_long.rumor
+	$(call s4_add_all,$@.db,$(S4)/export_name.rumor)
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	cmp $@.json $<
+	cmp $@.dir/export_name.rumor $(S4)/export_name.rumor
+	$(LANGC) --db $@.none add $(S4)/export_name_long.rumor > $@.json 2> $@.err; test $$? -eq 1
+	case "$$(cat $@.err)" in "langc: LIMIT_SIZE: "*) ;; *) exit 1;; esac
+	touch $@
+
+# One process makes five exports. The third one is refused.
+$(S4)/exports: test/s4/exports.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+
+$(S4)/export-twice.ok: $(S4)/exports $(S4)/export-more.ok $(S4)/export-ambiguous.ok $(S4)/export.db $(wildcard test/s4/export/want/*)
+	rm -rf $@.first $@.second $@.no $@.other $@.last
+	$< $(S4)
+	for i in first second last; do diff -r $@.$$i test/s4/export/more/want || exit 1; done
+	diff -r $@.other test/s4/export/want
+	test ! -e $@.no
+	touch $@
+
+# An empty folder is accepted. The new files, a folder with one hidden file and
+# a plain file are refused, and they do not change.
+$(S4)/export-folder.ok: $(wildcard test/s4/export/folder.* test/s4/export/want/*) $(S4)/export.db
+	rm -rf $@.dir $@.full $@.plain
+	mkdir $@.dir $@.full
+	$(LANGC) --db $(S4)/export.db export $@.dir > $@.json
+	cmp $@.json test/s4/export/all.expected
+	echo kept > $@.full/.note
+	echo kept > $@.plain
+	for i in $@.dir $@.full $@.plain; do $(LANGC) --db $(S4)/export.db export $$i > $@.json 2> $@.err; test $$? -eq 1 || exit 1; cmp $@.json test/s4/export/folder.expected || exit 1; cmp $@.err test/s4/export/folder.stderr || exit 1; done
+	diff -r $@.dir test/s4/export/want
+	test "$$(ls -A $@.full)" = .note
+	test "$$(cat $@.full/.note)" = kept
+	test "$$(cat $@.plain)" = kept
+	rm -rf $@.link
+	mkdir $@.link
+	ln -s absent $@.link/void.rumor
+	$(LANGC) --db $(S4)/export.db export $@.link > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json test/s4/export/folder.expected
+	test "$$(ls -A $@.link)" = void.rumor
+	test -L $@.link/void.rumor
+	touch $@
+
+# The second file is larger than the limit of the shell. The export removes
+# both files, and the folder if it made it. A folder without a parent folder
+# is not made. An export without a store makes no store and no folder.
+$(S4)/export-io.ok: $(wildcard test/s4/export/io.* test/s4/export/no-parent.*) test/s4/export/base.rumor $(S4)/export_wide.rumor $(LANGC)
+	rm -rf $@.db $@.dir $@.kept $@.none $@.absent
+	mkdir $@.kept
+	$(call s4_add_all,$@.db,test/s4/export/base.rumor $(S4)/export_wide.rumor)
+	$(LANGC) --db $@.absent export $@.dir > $@.json 2> $@.err; test $$? -eq 1
+	case "$$(cat $@.err)" in "langc: STORE_MISSING: "*) ;; *) exit 1;; esac
+	test ! -e $@.absent
+	test ! -e $@.dir
+	for i in $@.dir $@.kept; do (trap '' XFSZ; ulimit -f 2; $(LANGC) --db $@.db export $$i > $@.json 2> $@.err); test $$? -eq 2 || exit 1; cmp $@.json test/s4/export/io.expected || exit 1; cmp $@.err test/s4/export/io.stderr || exit 1; done
+	test ! -e $@.dir
+	test -d $@.kept
+	test -z "$$(ls -A $@.kept)"
+	$(LANGC) --db $@.db export $@.none/dir > $@.json 2> $@.err; test $$? -eq 2
+	cmp $@.json test/s4/export/no-parent.expected
+	cmp $@.err test/s4/export/no-parent.stderr
+	test ! -e $@.none
+	touch $@
+
+# In this langc the calls of the export to the file system can fail.
+$(S4)/langc-faults: test/s4/export-faults.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) -lsqlite3
+
+# A folder that cannot be read to its end is not an empty folder.
+$(S4)/export-unread.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/export/no-parent.*)
+	rm -rf $@.dir
+	mkdir $@.dir
+	FAULT=readdir $< --db $(S4)/export-io.ok.db export $@.dir > $@.json 2> $@.err; test $$? -eq 2
+	cmp $@.json test/s4/export/no-parent.expected
+	cmp $@.err test/s4/export/no-parent.stderr
+	test -z "$$(ls -A $@.dir)"
+	touch $@
+
+$(S4)/langc-race: test/s4/export-race.c $(SOURCES) $(HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) -lsqlite3
+
+# Another program makes the first file after the export made the folder. That
+# file stays as it was.
+$(S4)/export-race.ok: $(S4)/langc-race $(S4)/export.db
+	rm -rf $@.dir
+	$< --db $(S4)/export.db export $@.dir > $@.json 2> $@.err; test $$? -eq 2
+	case "$$(cat $@.err)" in "langc: IO: base.rumor:"*) ;; *) exit 1;; esac
+	test "$$(ls -A $@.dir)" = base.rumor
+	test "$$(cat $@.dir/base.rumor)" = other
+	touch $@
+
+# The second file is above the limit of the shell again. The arguments are the
+# target and the file that stays. Without a file, the target stays.
+define s4_export_left
+	(trap '' XFSZ; ulimit -f 2; FAULT=$(1)$(addprefix /,$(2)) $(S4)/langc-faults --db $(S4)/export-io.ok.db export $(1) > $@.json 2> $@.err); test $$? -eq 2
+	cmp $@.json test/s4/export/not-clean.expected
+	cmp $@.err test/s4/export/not-clean.stderr
+	test -d $(1)
+	test "$$(ls -A $(1))" = "$(2)"
+endef
+
+# The answer says that the target is not clean, and it still gives the file of
+# the first fault. The export did not make the first two folders.
+$(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/export/not-clean.*)
+	rm -rf $@.saved $@.partial $@.dir
+	mkdir $@.saved $@.partial
+	$(call s4_export_left,$@.saved,base.rumor)
+	$(call s4_export_left,$@.partial,export_wide.rumor)
+	$(call s4_export_left,$@.dir,)
 	touch $@
 
 clean:

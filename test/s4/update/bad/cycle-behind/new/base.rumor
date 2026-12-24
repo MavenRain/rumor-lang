@@ -1,0 +1,3 @@
+def b : Bool := false
+
+def c : Bool := b

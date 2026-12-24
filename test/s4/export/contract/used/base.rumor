@@ -1,0 +1,1 @@
+def agreed : Bool := true

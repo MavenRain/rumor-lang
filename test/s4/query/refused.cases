@@ -1,0 +1,9 @@
+1 rename graph.flow.two two
+1 rename graph.flow.one also
+1 rename graph.flow.two one
+1 rename graph.flow.two def
+1 rename graph.flow.two a.b
+1 rename graph.flow.two 1x
+1 rename graph.flow.absent new
+1 rename two new
+2 rename graph.flow.two

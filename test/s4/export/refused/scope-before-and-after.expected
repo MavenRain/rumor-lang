@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_SCOPE","def":"both","line":0,"col":0,"message":"an item hides a built-in name that another item needs after it","hint":"give the item that hides it a different name","file":"loop.rumor"}]}

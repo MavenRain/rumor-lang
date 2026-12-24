@@ -1,0 +1,5 @@
+import "z.rumor" (k)
+
+def r1 : Type := Fin 5
+
+def r2 : Type := k -> k

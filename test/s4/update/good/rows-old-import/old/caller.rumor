@@ -1,0 +1,5 @@
+import #27062632ce9039bbad54c425c4d48a4f556c9d72f39920f0d6eb26ecd1036e98 as was
+import brother
+
+def c : Fin 3 := was
+def n : Type := Path (Fin 3) was e

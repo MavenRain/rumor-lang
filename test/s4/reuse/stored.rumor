@@ -1,0 +1,3 @@
+import kept
+def again : Bool := true
+law same : Path Bool value again := refl

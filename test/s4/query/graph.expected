@@ -1,0 +1,34 @@
+@ok@name","rows":[@one.row@]@end@
+@ok@name","rows":[@one.row@]@end@
+@ok@name","rows":[@both.row@]@end@
+@ok@name","rows":[@shape.row@]@end@
+@ok@hash","rows":[@two.open@,"text":"def _ : Bool := #@one@@lf@"}]@end@
+@ok@hash","rows":[@both.open@,"text":"law _ : Path Bool #@one@ #@two@ := refl@lf@"}]@end@
+@ok@hash","rows":[@shape.open@,"text":"def _ : let _v0 : Type := Bool in _v0 := true@lf@"}]@end@
+@ok@type","rows":[{"type_hash":"@Bool:t@","type":"Bool"}]@end@
+@ok@type","rows":[{"type_hash":"@both:t@","type":"Path Bool #@one@ #@two@"}]@end@
+@ok@type","rows":[{"type_hash":"@Type:t@","type":"Type"}]@end@
+@ok@type","rows":[{"type_hash":"@shape:t@","type":"let _v0 : Type := Bool in _v0"}]@end@
+@ok@refs","rows":[]@end@
+@ok@refs","rows":[@two.row@,@one.row@]@end@
+@ok@callers","rows":[@two.row@,@both.row@]@end@
+@ok@callers","rows":[@far.row@,@both.row@]@end@
+@ok@callers","rows":[]@end@
+@ok@dependents","rows":[@two.row@,@far.row@,@both.row@]@end@
+@ok@dependents","rows":[]@end@
+@ok@affected","rows":[@two.row@,@far.row@,@both.row@]@end@
+@ok@affected","rows":[]@end@
+@ok@history","rows":[{"hash":"@one@"}]@end@
+@ok@find-by-signature","rows":[@two.row@,@far.row@,@one.row@]@end@
+@ok@find-by-signature","rows":[@free.row@]@end@
+@ok@find-by-signature","rows":[]@end@
+@no@topology@none@@NOT_YET@
+@no@width@none@@NOT_YET@
+@no@memory@none@@NOT_YET@
+@no@frames@none@@NOT_YET@
+@no@name@none@@UNKNOWN@
+@no@name@none@@UNKNOWN@
+@no@name@none@@UNKNOWN@
+@no@hash@none@@UNKNOWN@
+@no@hash@none@@UNKNOWN@
+@no@refs@none@@UNKNOWN@

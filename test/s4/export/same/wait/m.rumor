@@ -1,0 +1,5 @@
+import "z.rumor" (y)
+
+law same : Path Bool y true := refl
+
+def x : Bool := false

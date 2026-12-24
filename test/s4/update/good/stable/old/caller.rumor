@@ -1,0 +1,4 @@
+import base
+
+def f : Bool -> Bool := fun (x : Bool) => b
+def free : Fin 3 := kept

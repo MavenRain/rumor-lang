@@ -1,0 +1,15 @@
+names.rumor ok typed 2 reused 1
+files.rumor ok typed 2 reused 1
+folders.rumor ok typed 4 reused 3
+stored.rumor ok typed 2 reused 1
+control.rumor ok typed 4 reused 0
+keyword.rumor ok typed 2 reused 0
+contract.rumor ok typed 3 reused 1
+shadow.rumor ok typed 5 reused 0
+head.rumor ok typed 4 reused 0
+limit.rumor ok typed 2 reused 2
+almost.rumor PATH_BOUNDARY typed 2 reused 0
+almost.rumor PATH_BOUNDARY typed 2 reused 0
+undeclared.rumor NAME_UNKNOWN typed 2 reused 0
+literal.rumor NOT_YET typed 3 reused 0
+names.rumor ok typed 2 reused 1

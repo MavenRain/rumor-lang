@@ -1,0 +1,2 @@
+law side : Path Bool true true := refl
+contract k : Path Bool true true := refl

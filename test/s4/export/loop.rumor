@@ -1,0 +1,3 @@
+def three : Type := Fin 3
+
+def both : Type := Bool -> three

@@ -1,0 +1,1 @@
+INSERT INTO definitions(hash,type_hash,text) VALUES('632c1a7db5558b6dd2b740b217205e70a1d825396c1705cf950c580523aeef1f','4080d5640d93a0cafa744cec497214b907f0438d5794f44c51ef03ab55e0c9f3','import #eb3d4d2ae894f5f9f07aeeed62981f89595689a45cebc4cf8257c5c2252f4a23 as _'||char(10))

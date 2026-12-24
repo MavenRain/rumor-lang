@@ -1,2 +1,2 @@
-usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE
+usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR
 langc: IO: 0:0: cannot write the output (check the disk and the reader of stdout)

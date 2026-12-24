@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_AMBIGUOUS","def":"two","line":0,"col":0,"message":"the item uses a definition, and this module cannot import a name of it","hint":"give the definition a new name in its module","file":"user.rumor"}]}

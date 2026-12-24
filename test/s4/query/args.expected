@@ -1,0 +1,8 @@
+@ok@type","rows":[{"type_hash":"@both:t@","type":"Path Bool #@one@ #@two@"}]@end@
+@ok@refs","rows":[@two.row@,@one.row@]@end@
+@ok@callers","rows":[@far.row@,@both.row@]@end@
+@ok@dependents","rows":[@two.row@,@far.row@,@both.row@]@end@
+@ok@affected","rows":[@two.row@,@far.row@,@both.row@]@end@
+@no@name@none@@UNKNOWN@
+@no@history@none@@UNKNOWN@
+@no@refs@none@@UNKNOWN@

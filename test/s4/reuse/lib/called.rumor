@@ -1,0 +1,2 @@
+def some : Bool -> Bool := fun (x : Bool) => false
+law declared : Path Bool (some true) false := refl

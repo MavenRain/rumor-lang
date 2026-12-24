@@ -1,0 +1,5 @@
+@ok@affected","rows":[@one.row@,@far.row@,@both.row@]@end@
+@ok@dependents","rows":[@bare.row@,@far.row@,@one.row@,@both.row@]@end@
+@ok@callers","rows":[@one.row@]@end@
+@ok@hash","rows":[@pact.open@,"text":"contract _ : Bool := true@lf@"}]@end@
+@no@name@none@@UNKNOWN@

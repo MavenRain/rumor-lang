@@ -1,0 +1,3 @@
+import "one/item.rumor"
+import "two/item.rumor"
+law same : Path Bool item true := refl

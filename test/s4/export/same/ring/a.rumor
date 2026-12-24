@@ -1,0 +1,1 @@
+def r2 : Type := Fin 3

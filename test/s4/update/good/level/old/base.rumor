@@ -1,0 +1,2 @@
+def x : Fin 2 := 0
+def y : Fin 2 := x

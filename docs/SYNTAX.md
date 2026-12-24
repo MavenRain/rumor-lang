@@ -1,4 +1,4 @@
-# Rumor syntax (S3 and S4 units A to C)
+# Rumor syntax (S3 and S4)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -6,8 +6,10 @@ not load imports, resolve names or check types. `langc check` then loads
 the imports, resolves the names and checks the types. The section
 [Checks](#checks) gives its rules. `langc hash` runs the same checks and
 prints the [hashes](STORE.md). `langc add` runs the same checks and adds
-the items to the [store](STORE.md#database). `langc fmt` uses only the
-parser.
+the items to the [store](STORE.md#database). `langc update` also runs the
+same checks and gives changed items their new definitions. `langc rename`,
+`langc query` and `langc export` use the store and take no source file.
+`langc fmt` uses only the parser.
 
 ## Tokens
 
@@ -161,6 +163,11 @@ has these parts:
 
 The kernel evaluates two terms and then compares them. Functions and
 paths have eta.
+
+The type of a `law` or a `contract` must be a path. The checker checks the
+two in the same way, and a later declaration can use them. The count
+`laws_discharged` includes the laws and the contracts of FILE. The
+[store text](STORE.md#contracts) tells what a contract adds.
 
 `Fin n` has the type `Type`. Its elements are the numbers from 0 to
 `n - 1`, so `Fin 0` has no element. `Fin n` and `Fin m` are equal when
@@ -524,7 +531,7 @@ for the total and `kernel limit reached` for each other limit.
 | `MONOID_EXPECT` | A term that does not evaluate to a table where a table is necessary. |
 | `TW_LIMIT` | A twist of a monoid with more than 16 elements. |
 | `OBS_DEPTH` | A depth outside 1 to 16. |
-| `LAW_TYPE` | A law whose type is not a `Path` or `PathP` type. |
+| `LAW_TYPE` | A law or a contract whose type is not a `Path` or `PathP` type. The message tells which. |
 | `CHECK_FUEL` | A declaration or an import above a limit of the checker, or a check above its total of fuel. The message tells which. |
 | `PATH_FAMILY` | The family of `PathP` or `transport` is not a function from `I` to a universe. |
 | `PATH_BOUNDARY` | A path does not have the stated end. The message names 0 or 1. |
@@ -535,22 +542,25 @@ for the total and `kernel limit reached` for each other limit.
 | `FACE_BASE` | A tube that does not start at the base on its face. |
 | `FACE_OVERLAP` | Two tubes that do not agree on the part that their faces share. |
 | `HCOMP_FILL` | An `hcomp` outside the fragment. |
-| `NOT_YET` | A part of the language that a later slice adds. The hint names the slice. |
+| `NOT_YET` | A part that this version does not have. The hint names the slice that adds it, or tells you to import the item. |
 | `FMT_DIFF` | `fmt --check` found a file that is not canonical. It gives the first difference. |
 | `IO` | The command cannot read FILE or DB, or cannot write DB or the output. |
 
 DB is the file of the store. The [store text](STORE.md#database) gives
 more about its codes.
 
-These parts give `NOT_YET`:
+These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S4 | Contracts, and a qualified name or a hash in a term. |
 | S5 | Strings. |
-| S7 | `topology` and `peer`. |
+| S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |
+
+A qualified name or a hash in a term also gives `NOT_YET`, but its hint
+names no slice. Import the item with `import` and use its name. See
+[Imports from the store](STORE.md#imports-from-the-store).
 
 A name that a later slice adds is not in scope yet, so it gives
 `NAME_UNKNOWN`. Examples are the base types (S5), such as `Dyadic`.
@@ -567,15 +577,15 @@ A diagnostic of an import has one of these positions:
 A wrong command line gives this usage line on stderr:
 
 ```text
-usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE
+usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR
 ```
 
 Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault.
 `fmt --check` needs a file argument. To format a file named `--check`
 in the current directory, write `fmt ./--check`.
-`check --json` and `add` write the diagnostic in their JSON line. Each
-command also writes it to stderr. After a refusal `fmt` and `hash` write nothing to
-stdout.
+`check --json`, `add`, `update`, `rename`, `query` and `export` write the
+diagnostic in their JSON line. Each command also writes it to stderr.
+After a refusal `fmt` and `hash` write nothing to stdout.
 `counts.parsed` is the number of imports and declarations read before the
 end or the first refusal of the parser. A bad byte after a complete
 item leaves that item in the count. `counts.typed` is the number of

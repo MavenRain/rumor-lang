@@ -1,0 +1,5 @@
+import "base.rumor" (agreed)
+
+contract kept : Path Bool agreed true := refl
+
+law used : Path Bool agreed true := kept

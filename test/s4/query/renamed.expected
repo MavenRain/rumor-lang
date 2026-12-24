@@ -1,0 +1,6 @@
+@ok@name","rows":[@second.row@]@end@
+@ok@history","rows":[{"hash":"@two@"},{"hash":"@two@"}]@end@
+@no@name@none@@UNKNOWN@
+@no@history@none@@UNKNOWN@
+@ok@refs","rows":[@second.row@]@end@
+@ok@affected","rows":[@second.row@,@far.row@,@both.row@]@end@

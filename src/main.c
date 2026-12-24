@@ -1,12 +1,16 @@
-/* The langc commands: --version, check --json, fmt, hash and add. */
+/* The langc commands: --version, check --json, fmt, hash, add, update, rename,
+   query and export. */
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include "export.h"
 #include "identity.h"
 #include "load.h"
+#include "query.h"
 #include "store.h"
+#include "update.h"
 
-#define VERSION "rumor-lang 0.1.0 (S3 checker)"
+#define VERSION "rumor-lang 0.1.0 (S4 store)"
 
 static const Fault cannot_write = {"IO", "cannot write the output", "check the disk and the reader of stdout"};
 static const Fault not_canonical = {"FMT_DIFF", "the file is not in canonical form", "run langc fmt FILE and save the output"};
@@ -53,14 +57,24 @@ static Status load(File *file, const char *path)
     return load_file(file, source, path);
 }
 
-/* A store that cannot be read is not a refusal of the file. */
-static Status load_checked(File *file, const char *store, const char *path)
+/* A store that cannot be read is not a refusal. */
+static Status status_of(const Fault *why)
+{
+    if (why == NULL)
+        return ACCEPTED;
+    return why == &store_io || why == &store_hot ? IO_FAULT : REFUSED;
+}
+
+static Status load_with(int (*check_it)(File *), File *file, const char *store, const char *path)
 {
     Status status = load(file, path);
     file->store = store;
-    if (status != ACCEPTED || check_file(file))
-        return status;
-    return file->error.fault == &store_io || file->error.fault == &store_hot ? IO_FAULT : REFUSED;
+    return status != ACCEPTED || check_it(file) ? status : status_of(file->error.fault);
+}
+
+static Status load_checked(File *file, const char *store, const char *path)
+{
+    return load_with(check_file, file, store, path);
 }
 
 static void json_string(const char *text)
@@ -139,7 +153,7 @@ static int fmt(const char *path, int compare)
     return finish(ACCEPTED);
 }
 
-/* Prints HASH TYPEHASH NAME for each def and law of the file. */
+/* Prints HASH TYPEHASH NAME for each def, law and contract of the file. */
 static int hash(const char *store, const char *path)
 {
     static File file;
@@ -180,9 +194,102 @@ static int add(const char *store, const char *path)
     return finish(status);
 }
 
+/* Ends the JSON line of a command that works on the whole store. */
+static int answer(const Fault *why)
+{
+    printf("\"diagnostics\":[");
+    if (why != NULL) {
+        Diagnostic d = whole_file(why);
+        json_diagnostic(&d);
+        complain(&d);
+    }
+    printf("]}\n");
+    return finish(status_of(why));
+}
+
+static int rename_item(const char *store, const char *item, const char *name)
+{
+    const Fault *why = store_rename(store, item, name);
+    printf("{\"schema\":\"rumor-rename-v1\",\"ok\":%s,\"counts\":{\"renamed\":%d},", why == NULL ? "true" : "false", why == NULL);
+    return answer(why);
+}
+
+/* The form is one of the known words, so it needs no escapes. */
+static int query(const char *store, const char *form, const char *arg)
+{
+    Text rows = {"", 0};
+    const Fault *why = store_query(store, form, arg, &rows);
+    printf("{\"schema\":\"rumor-query-v1\",\"ok\":%s,\"form\":\"%s\",\"rows\":[", why == NULL ? "true" : "false", form);
+    fwrite(rows.data, 1, rows.len, stdout);
+    printf("],");
+    return answer(why);
+}
+
+static int export(const char *store, const char *folder)
+{
+    ExportCounts counts;
+    Diagnostic error;
+    int status = store_export(store, folder, &counts, &error);
+    printf("{\"schema\":\"rumor-export-v1\",\"ok\":%s,\"counts\":{\"modules\":%u,\"items\":%u},\"diagnostics\":[",
+        status == ACCEPTED ? "true" : "false", counts.modules, counts.items);
+    if (status != ACCEPTED) {
+        json_diagnostic(&error);
+        complain(&error);
+    }
+    printf("]}\n");
+    return finish(status);
+}
+
+/* A new name has one hash. The others have the old one and the new one. */
+static void json_moves(const char *field, const Move *m, int is_new)
+{
+    printf(",\"%s\":[", field);
+    for (; m != NULL; m = m->next) {
+        printf("{\"name\":\"%.*s.%.*s\",", (int)m->module.len, m->module.data, (int)m->name.len, m->name.data);
+        if (is_new)
+            printf("\"hash\":\"%s\"}", m->swap.made);
+        else
+            printf("\"old\":\"%s\",\"new\":\"%s\"}", m->swap.old, m->swap.made);
+        if (m->next != NULL)
+            putchar(',');
+    }
+    putchar(']');
+}
+
+/* After a refusal the lists are empty and all numbers are zero. */
+static int update(const char *store, const char *path)
+{
+    static File file;
+    static Update done;
+    int status;
+    store_roll_back(store);
+    status = load_with(check_begin, &file, store, path);
+    if (status == ACCEPTED) {
+        status = update_store(store, &file, &done);
+        check_end();
+    }
+    /* As in add. */
+    if (status == IO_FAULT && file.error.fault == &store_hot)
+        file.error.fault = &store_io;
+    if (status != ACCEPTED)
+        done = (Update){0};
+    printf("{\"schema\":\"rumor-update-v1\",\"ok\":%s,\"counts\":{\"added\":%u,\"known\":%u},\"diagnostics\":[",
+        status == ACCEPTED ? "true" : "false", done.counts.added, done.counts.known);
+    if (status != ACCEPTED) {
+        json_diagnostic(&file.error);
+        complain(&file.error);
+    }
+    putchar(']');
+    json_moves("added", done.added, 1);
+    json_moves("changed", done.changed, 0);
+    json_moves("affected", done.affected, 0);
+    printf(",\"checked\":%u,\"reused\":%u}\n", done.checked, done.reused);
+    return finish(status);
+}
+
 static int usage(void)
 {
-    fputs("usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE\n", stderr);
+    fputs("usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR\n", stderr);
     return IO_FAULT;
 }
 
@@ -201,7 +308,8 @@ int main(int argc, char **argv)
         store = argv[2];
         argv += 2;
         argc -= 2;
-        if (strcmp(argv[1], "check") != 0 && strcmp(argv[1], "hash") != 0 && strcmp(argv[1], "add") != 0)
+        if (strcmp(argv[1], "check") != 0 && strcmp(argv[1], "hash") != 0 && strcmp(argv[1], "add") != 0 && strcmp(argv[1], "update") != 0 &&
+            strcmp(argv[1], "rename") != 0 && strcmp(argv[1], "query") != 0 && strcmp(argv[1], "export") != 0)
             return usage();
     }
     if (argc == 4 && strcmp(argv[1], "check") == 0 && strcmp(argv[2], "--json") == 0)
@@ -214,5 +322,13 @@ int main(int argc, char **argv)
         return hash(store, argv[2]);
     if (argc == 3 && strcmp(argv[1], "add") == 0)
         return add(store, argv[2]);
+    if (argc == 3 && strcmp(argv[1], "update") == 0)
+        return update(store, argv[2]);
+    if (argc == 4 && strcmp(argv[1], "rename") == 0)
+        return rename_item(store, argv[2], argv[3]);
+    if (argc == 4 && strcmp(argv[1], "query") == 0 && query_known(argv[2]))
+        return query(store, argv[2], argv[3]);
+    if (argc == 3 && strcmp(argv[1], "export") == 0)
+        return export(store, argv[2]);
     return usage();
 }

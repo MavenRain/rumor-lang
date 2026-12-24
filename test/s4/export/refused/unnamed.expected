@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_UNNAMED","def":"one","line":0,"col":0,"message":"the item uses a definition that has no current name","hint":"add a file that names the definition","file":"user.rumor"}]}

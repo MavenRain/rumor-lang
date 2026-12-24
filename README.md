@@ -16,13 +16,14 @@ of cells and of cocells. The finite types `Fin n`, `Option A`, `List n A`,
 level -1. It refuses a part of the language from a later slice with
 `NOT_YET`. There is no coder or network yet.
 
-**S4 is not complete.** Units A (hashes), B (file imports) and C (store,
-`add`, store imports) are ready. `langc hash FILE` prints the SHA3-256
-content hash and type hash of each item. `langc add FILE` adds the items
-to an SQLite store, and a file can import items from it. The
-[store text](docs/STORE.md) gives the rules. Units D to H are open. They
-include typing reuse, contracts, `update`, `rename`, the queries and
-`export`.
+**S4 adds hashes, imports and a store.** `langc hash FILE` prints the
+SHA3-256 content hash and type hash of each item. `langc add FILE` adds the
+items to an SQLite store, and a file can import items from it. `langc update
+FILE` gives the names of changed items their new definitions, and checks each
+affected caller again. `langc rename MODULE.OLD NEW` changes the name of an
+item, and `langc query FORM ARG` reads the store. `langc export DIR` writes
+the modules of the store to source files. The checker uses a typing result
+again only in the same run. The [store text](docs/STORE.md) gives the rules.
 
 ## When to use Rumor
 
@@ -55,19 +56,24 @@ build/langc hash test/s4/sets.rumor
 build/langc check --json test/s4/import/all.rumor
 build/langc --db build/try.db add test/s4/store/base.rumor
 build/langc --db build/try.db check --json test/s4/from/module.rumor
+build/langc --db build/try.db query name base.two
+build/langc --db build/try.db export build/try
 ```
 
 The gate prints one `gate: ok` line for each of s0, s1, s2, s3 and s4. The
-version line is `rumor-lang 0.1.0 (S3 checker)`. The checker accepts the
+version line is `rumor-lang 0.1.0 (S4 store)`. The checker accepts the
 laws in `lattice.rumor` and the 9 laws about sets and maps in
 `set-table.rumor`. The command `hash` prints one line for each item. The
 checker accepts `all.rumor`, which imports a file.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds
-nothing and counts the 3 items as `known`. The last command accepts
-`module.rumor`, which imports the module `base` from that store. Without
-`--db`, the store is `rumor.db` in the working folder.
+nothing and counts the 3 items as `known`. The next command accepts
+`module.rumor`, which imports the module `base` from that store. The
+command `query` prints the row of the item `two` of that module. Without
+`--db`, the store is `rumor.db` in the working folder. The last command
+writes the 3 items to `build/try/base.rumor`. It refuses a folder that is
+not empty, so a second run gives `EXPORT_FOLDER`.
 
 ## Design and limits
 

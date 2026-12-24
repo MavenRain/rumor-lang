@@ -1,0 +1,7 @@
+def plain : Path Bool true true := refl
+
+law proved : Path Bool true true := refl
+
+contract promised : Path Bool true true := refl
+
+law later : Path Bool (at promised 0) true := refl

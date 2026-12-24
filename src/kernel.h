@@ -140,6 +140,7 @@ typedef struct {
     FiniteBlock *blocks;
     size_t finite_bytes;
     Value interval, zero, one;
+    unsigned typed, reused;
     jmp_buf stop;
     Cell cells[FILE_CELLS];
 } Kernel;
@@ -191,8 +192,23 @@ void import_item(Kernel *k, const Item *item);
 void bring(Kernel *k, Position at, const Global *member);
 void release_imports(Kernel *k);
 
-/* The type and body of a def or law. The result has no name yet. */
+/* The type and body of a def, law or contract. The result has no name yet. */
 Global *checked_item(Kernel *k, const Item *item);
+
+/* The work of the last check_file, with its imports: the items that the
+   checker started to type, also a refused one, and the items that got the
+   result of an equal item. */
+typedef struct {
+    unsigned typed, reused;
+} Work;
+Work checked_work(void);
+
+/* As checked_item, but an item with the resolved text of an item that this
+   check accepted gets the result of that item. The row gets both hashes.
+   release_accepted forgets the items of the previous check. */
+typedef enum { FROM_FILE, FROM_STORE } Origin;
+Global *accepted_item(Kernel *k, Origin origin, const Identities *known, const Item *item, Identity *row);
+void release_accepted(void);
 
 /* Imports from the store. A hash in a term has a value only in a stored
    item. report_stored moves a fault in one to its import. release_stored
@@ -201,6 +217,11 @@ void release_stored(void);
 void import_stored(Kernel *k, const Item *item);
 const Global *stored_global(Kernel *k, Text token);
 void report_stored(Kernel *k);
+
+/* The parts of check_more in src/stored.c. */
+void load_fresh(Kernel *k, const char *hash);
+const Fault *stored_fault(int *refused);
+
 size_t folder_length(const char *path);
 
 Judgement infer(Kernel *k, Scope *s, Term *t);

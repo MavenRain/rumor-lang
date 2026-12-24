@@ -1,0 +1,4 @@
+import base
+
+def g : Bool := b
+def mid : Type := Path Bool g b

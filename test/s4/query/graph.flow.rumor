@@ -1,0 +1,7 @@
+def one : Bool := true
+def also : Bool := true
+def two : Bool := one
+law both : Path Bool one two := refl
+def far : Bool := two
+def free : Type := Bool
+def shape : let T : Type := Bool in T := true

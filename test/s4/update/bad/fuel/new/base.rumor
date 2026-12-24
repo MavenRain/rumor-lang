@@ -1,0 +1,2 @@
+def combine : (I -> I -> I) -> I -> I -> I := fun (f : I -> I -> I) => fun (x : I) => fun (y : I) => meet (f x y) (f y x)
+def plus : I -> I -> I := fun (x : I) => fun (y : I) => join x y

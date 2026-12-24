@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_LIMIT","def":"","line":0,"col":0,"message":"the export is above a limit","hint":"a file has at most 1048576 bytes, 65536 syntax slots and 32 files with its imports; an export has at most 65536 names and 256 MiB","file":"export_wide.rumor"}]}

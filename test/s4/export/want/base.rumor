@@ -1,0 +1,7 @@
+def _v0 : Fin 2 := 1
+
+def keep : Fin 2 -> Fin 2 := fun (_v1_0 : Fin 2) => _v0
+
+def twin : Type := Fin 2
+
+def two : Type := Fin 2

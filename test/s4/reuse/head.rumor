@@ -1,0 +1,3 @@
+import "lib/called.rumor" (declared)
+def built_in : Option Bool := some true
+def bound : (Bool -> Bool) -> Bool := fun (some : Bool -> Bool) => some true

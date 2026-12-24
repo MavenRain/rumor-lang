@@ -1,0 +1,3 @@
+import "lib/same.rumor"
+import shared
+law uses : Path Bool alpha true := truth

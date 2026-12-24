@@ -1,0 +1,1 @@
+langc: EXPORT_AMBIGUOUS: user.rumor:0:0: the item uses a definition, and this module cannot import a name of it (give the definition a new name in its module)

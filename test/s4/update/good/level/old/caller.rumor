@@ -1,0 +1,4 @@
+import base
+
+def z : Fin 2 := y
+law w : Path (Fin 2) x x := refl

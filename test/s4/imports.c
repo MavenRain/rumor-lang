@@ -4,28 +4,33 @@
 #include <string.h>
 #include <unistd.h>
 #include <sqlite3.h>
-#include "identity.h"
+#include "kernel.h"
 #include "load.h"
 #include "store.h"
+#include "update.h"
 
 static char source[SOURCE_BYTES];
 static Slot arena[MAX_SLOTS];
 static File file;
 
-/* The test build routes the allocations of import.c, stored.c and store.c
-   through these calls. SQLite keeps its own memory, which is not counted. */
+/* The test build routes the allocations of the files in S4_COUNTED through
+   these calls. SQLite keeps its own memory, which is not counted. */
 static size_t live;
+
+/* The calls that find no memory. */
+enum { NO_MALLOC = 1, NO_CALLOC = 2 };
+static unsigned no_memory;
 
 void *import_malloc(size_t bytes)
 {
-    void *p = malloc(bytes);
+    void *p = (no_memory & NO_MALLOC) != 0 ? NULL : malloc(bytes);
     live += p != NULL;
     return p;
 }
 
 void *import_calloc(size_t count, size_t bytes)
 {
-    void *p = calloc(count, bytes);
+    void *p = (no_memory & NO_CALLOC) != 0 ? NULL : calloc(count, bytes);
     live += p != NULL;
     return p;
 }
@@ -325,6 +330,48 @@ static int hot_reader(void)
     return !check_file(&file) && file.error.fault == &store_hot;
 }
 
+static int worked(const char *path, unsigned typed, unsigned reused)
+{
+    int ok = load(path) && check_file(&file);
+    Work work = checked_work();
+    return ok && work.typed == typed && work.reused == reused;
+}
+
+/* Without memory for the accepted items, each item is checked. */
+static int starved(void)
+{
+    const char *path = "starved.rumor";
+    int ok = put(path, "def a : Bool := true\ndef b : Bool := true\n") && worked(path, 1, 1);
+    for (no_memory = NO_MALLOC; no_memory <= NO_CALLOC && ok; no_memory++)
+        ok = worked(path, 2, 0) && live == 0;
+    no_memory = 0;
+    return ok && worked(path, 1, 1);
+}
+
+/* A refused update has no result for the caller to keep. After the next
+   check starts, even the memory for the diagnostic must be free. */
+static int refused_update(void)
+{
+    Update result;
+    Status status;
+    if (!load("base.rumor"))
+        return 0;
+    file.store = "old.db";
+    if (!check_begin(&file))
+        return 0;
+    status = update_store(file.store, &file, &result);
+    check_end();
+    if (status != REFUSED || file.error.fault == NULL ||
+        strcmp(file.error.fault->code, "UPDATE_REFUSED") != 0 ||
+        !same_text(file.error.def, (Text){"caller.c", 8}))
+        return 0;
+    if (!put("empty.rumor", "") || !worked("empty.rumor", 0, 0))
+        return 0;
+    if (live != 0)
+        fprintf(stderr, "%zu allocations left after a refused update\n", live);
+    return live == 0;
+}
+
 /* A check that uses its total of fuel leaves a full total to the next one. */
 static int again(void)
 {
@@ -340,6 +387,10 @@ int main(int argc, char **argv)
         return 2;
     if (strcmp(argv[2], "scopes") == 0)
         ok = scopes();
+    else if (strcmp(argv[2], "starved") == 0)
+        ok = starved();
+    else if (strcmp(argv[2], "refused-update") == 0)
+        ok = refused_update();
     else if (strcmp(argv[2], "replaced") == 0)
         ok = replaced();
     else if (strcmp(argv[2], "repeated") == 0)

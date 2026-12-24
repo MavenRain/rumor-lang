@@ -1,0 +1,1 @@
+law bad : Path Bool true false := refl

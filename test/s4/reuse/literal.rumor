@@ -1,0 +1,3 @@
+def t : Bool := true
+def u : Bool := t
+def bad : Bool := #eb3d4d2ae894f5f9f07aeeed62981f89595689a45cebc4cf8257c5c2252f4a23

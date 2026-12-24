@@ -1,0 +1,2 @@
+def d : Path Bool true true := refl
+law l : Path Bool true true := refl

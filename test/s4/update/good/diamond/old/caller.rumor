@@ -1,0 +1,5 @@
+import base
+
+def left : Bool := b
+def again : Bool := b
+def right : Bool -> Bool := fun (x : Bool) => b

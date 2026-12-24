@@ -1,0 +1,4 @@
+import "b.rumor" (y)
+import "c.rumor" (x)
+
+def use : Type := y -> x

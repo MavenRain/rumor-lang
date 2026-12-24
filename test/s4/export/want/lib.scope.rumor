@@ -1,0 +1,5 @@
+def old : Type := Bool
+
+def Bool : Type := Fin 3
+
+def new : Type := Bool

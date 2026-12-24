@@ -1,0 +1,6 @@
+1 query name graph.flow.one
+1 query hash @one@
+1 query history graph.flow.one
+1 rename graph.flow.two new
+1 query frames graph.flow.one
+2 query nope graph.flow.one

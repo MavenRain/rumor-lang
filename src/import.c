@@ -8,7 +8,7 @@
 #include "load.h"
 
 static const Fault no_file = {"IMPORT_MISSING", "cannot read the imported file", "give a path relative to the importing file"};
-static const Fault no_member = {"IMPORT_MISSING", "the file does not declare this name", "select a def or a law of that file"};
+static const Fault no_member = {"IMPORT_MISSING", "the file does not declare this name", "select a def, a law or a contract of that file"};
 static const Fault cycle = {"IMPORT_CYCLE", "the file imports itself", "move the shared items to a file without this import"};
 static const Fault ambiguous = {"IMPORT_AMBIGUOUS", "two imports give this name different definitions", "select other names or rename one item"};
 static const Fault too_many = {"IMPORT_LIMIT", "a check reads more than 32 files", "join some of the files"};

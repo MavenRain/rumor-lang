@@ -1,1 +1,1 @@
-langc: IMPORT_MISSING: 1:26: the file does not declare this name (select a def or a law of that file)
+langc: IMPORT_MISSING: 1:26: the file does not declare this name (select a def, a law or a contract of that file)

@@ -1,0 +1,3 @@
+import base
+
+law l : Path Bool b true := refl

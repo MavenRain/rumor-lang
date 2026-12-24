@@ -1,0 +1,2 @@
+def lone : Bool := false
+def used : Bool := true

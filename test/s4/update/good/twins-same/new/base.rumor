@@ -1,0 +1,2 @@
+def x : Bool := false
+def y : Bool := false

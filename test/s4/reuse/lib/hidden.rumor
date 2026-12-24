@@ -1,0 +1,3 @@
+def false : Bool := true
+def hidden : Bool := false
+law is_true : Path Bool hidden true := refl

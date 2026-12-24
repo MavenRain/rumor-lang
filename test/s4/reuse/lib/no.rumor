@@ -1,0 +1,2 @@
+def x : Bool := false
+law is_no : Path Bool x false := refl

@@ -1,15 +1,16 @@
 # Rumor store (S4)
 
-S4 is not complete. Three of its units are ready: the content hash of
-each item (unit A), imports of files (unit B), and the database with the
-command `langc add` and imports from it (unit C). The command
-`langc hash` shows the hashes. The section
-[Not in this version](#not-in-this-version) lists the parts that are open.
+These units of S4 are ready: the content hash of each item (A), imports of
+files (B), the database with `langc add` and imports from it (C), typing
+reuse in one run (D), `langc update` (E), `langc query` and `langc rename`
+(F), and `langc export` (G). The command `langc hash` shows the hashes. The
+section [Not in this version](#not-in-this-version) lists what is absent.
 
 ## Command
 
 `langc [--db DB] hash FILE` runs the same checks as `langc check --json FILE`.
-It then prints one line for each `def` and `law` of FILE, in file order.
+It then prints one line for each `def`, `law` and `contract` of FILE, in
+file order.
 It prints no line for an imported item.
 
 ```text
@@ -32,7 +33,8 @@ of an item is the text that `langc fmt` prints for it, with these
 changes:
 
 1. It has no comments.
-2. The name of the item is `_`. The keyword `def` or `law` stays.
+2. The name of the item is `_`. The keyword `def`, `law` or
+   `contract` stays.
 3. A bound name is `_vN`. N is the number of binders that are in scope
    at its binder, so the outermost binder is `_v0`. The binders are
    `fun`, `line`, `let` and the function type with a name.
@@ -91,7 +93,7 @@ hash.
 | The name of a used item, with its uses | Same | Same |
 | The body | New | Same |
 | The type | New | New |
-| `law` to `def` | New | Same |
+| The keyword `def`, `law` or `contract` | New | Same |
 | The content hash of a used item | New | New only if the type uses that item |
 
 A changed number or field name is a change of the body or of the type.
@@ -103,9 +105,21 @@ definition for the hash. In the example, `Set 2 Bool` and the name `Two`
 give different resolved texts, although `Two` is `Set 2 Bool`. Two items
 with the same resolved text have the same content hash.
 
+## Contracts
+
+The checker checks a `contract` as it checks a `law`. The type must be a
+path, and the term must prove it. The keyword is a part of the resolved
+text. Thus a definition, a law and a contract with the same type and term
+have three content hashes and one type hash.
+
+A contract is also a promise to its callers. `langc update` can give it a
+new term, but not a new type. A new type gives `CONTRACT_CHANGED`. See
+[Update](#update).
+
 ## Imports
 
-`import "path"` brings all definitions and laws of a file into scope.
+`import "path"` brings all definitions, laws and contracts of a file into
+scope.
 `import "path" (a, b)` brings only `a` and `b`. For example:
 
 ```text
@@ -143,7 +157,8 @@ the form of a diagnostic in an imported file.
 ### Imports from the store
 
 `import Module` brings all current names of one module of the store into
-scope. `import #HASH as name` brings one definition or law into scope.
+scope. `import #HASH as name` brings one definition, law or contract into
+scope.
 The commands `check`, `hash` and `add` read the store that `--db DB`
 gives. The default is `rumor.db` in the working folder. These rules
 apply:
@@ -205,6 +220,9 @@ Two files of one `add` must have different module names.
 | `names` | Module and item name, with the current content hash |
 | `history` | Hash that a name got, in order |
 
+The columns `names.id` and `history.seq` are numbers of one store. See
+[Export](#export).
+
 These rules apply:
 
 - First, `add` rolls back a write that stopped in the middle, also when it
@@ -214,7 +232,11 @@ These rules apply:
   nothing and does not make a database.
 - One transaction contains all rows of one `add`. After a refusal the
   store has the same rows as before.
-- A name with the same content hash is known. It gives no new row.
+- A name with the same content hash is known. It gets no new name row.
+- If another program deleted the row of `definitions` of a known item, `add`
+  puts that row back. If the item uses other items, its rows of
+  `dependencies` must also be absent, and `add` puts them back too. If they
+  are still there, `add` gives `STORE_INVALID`.
 - A name with a different content hash gives `STORE_CONFLICT`. The names
   of other modules have no effect.
 - `add` does not remove a name that the file no longer has.
@@ -271,11 +293,324 @@ the same text. The codes of the parser and the checker stay the same.
 | `LIMIT_SIZE` | The resolved text of one item has more than 1048576 bytes | 1 |
 | `IO` | The command cannot read FILE or DB, cannot write DB, or DB is not a regular file | 2 |
 
+## Rename and queries
+
+`langc [--db DB] rename MODULE.OLD NEW` changes the name of one item.
+`langc [--db DB] query FORM ARG` reads the store and does not change it.
+Neither command makes a store. The default of DB is `rumor.db`.
+
+### Rename
+
+`rename` first rolls back a write that stopped in the middle, as `add`
+does. Then it tests NEW, and then it opens the store. These rules apply:
+
+- NEW is a name without a module. It must not be a reserved word, and the
+  module must not have an item with this name. The old name is also such an
+  item.
+- One transaction changes the name row and adds one row to its history. The
+  definition and its hash stay, so no other item changes.
+- The history belongs to the name row, not to the name. A rename adds the
+  current hash again. Thus a history row that is equal to the row before it
+  is a rename.
+- After the rename, OLD has no history and is free. If you add a file that
+  still has OLD, `add` makes a new name row for the same definition and
+  counts it in `added`. NEW stays.
+- The last hash in the history must match the name row.
+
+```text
+{"schema":"rumor-rename-v1","ok":true,"counts":{"renamed":1},"diagnostics":[]}
+```
+
+### Forms
+
+ITEM is `MODULE.NAME` or `#HASH`. The digits of a hash can be upper case.
+The `#` of a hash is optional.
+
+| FORM | ARG | Rows |
+| --- | --- | --- |
+| `name` | `MODULE.NAME` | The item |
+| `hash` | HASH | The item with its resolved text |
+| `type` | ITEM | The type hash and the resolved type |
+| `refs` | ITEM | The items that ITEM uses directly |
+| `callers` | ITEM | The items that use ITEM directly |
+| `dependents` | ITEM | The items that use ITEM, directly or through other items |
+| `affected` | ITEM | The dependents that have a name, in the order of an update |
+| `history` | `MODULE.NAME` | The hashes that the name row had |
+| `find-by-signature` | TYPEHASH | The items with this type hash |
+| `topology`, `width`, `memory`, `frames` | Any | `NOT_YET`. There is no network before S7 |
+
+The answer is one JSON line. A row for an item has this form:
+
+```text
+{"hash":HASH,"type_hash":TYPEHASH,"kind":KIND,"names":["MODULE.NAME"]}
+```
+
+KIND is `def`, `law` or `contract`. `names` has all current names of the
+definition, in the order of the module and then of the name. It can be
+empty. The form `hash` adds the field `text` at the end. A row of `type` has
+the fields `type_hash` and `type`. A row of `history` has the field `hash`.
+
+The rows are in the order of the content hash, with two exceptions:
+
+- `history` starts with the oldest hash. The order follows the column `seq`.
+  If the largest sequence number (9223372036854775807) is in use, a command
+  that needs another history row gives `STORE_INVALID` and rolls back.
+  Reading the history and repeating an unchanged update still work.
+- `affected` puts each item after all items that it uses. The first key is
+  the longest path of uses from ITEM, and the second key is the hash. ITEM
+  is not in the answer.
+
+`refs`, `callers`, `dependents`, `affected` and `find-by-signature` can give
+no rows.
+
+### Limits and tests of a query
+
+An answer has at most 4096 rows and 4194304 bytes of rows. For `dependents`
+and `affected`, the limit of 4096 also applies to the items that the query
+finds, with or without a name. Above a limit, the query gives `QUERY_LIMIT`
+and no rows. It never gives a part of an answer.
+
+Another program can write the store, so a query tests each value before it
+prints it. The text of an item must have the content hash and the type hash
+of its row. Each name must be a name of the language, and each hash must
+have a definition. `refs` and `callers` read only direct uses and refuse an
+item that uses itself. `dependents` and `affected` refuse each cycle that
+they find. After such a refusal there are no rows.
+
+For `history` and `rename`, the last hash of the history must match the
+name row. The other forms do not read the history, so they do not find such
+a fault.
+
+A query does not compare the rows of `dependencies` with the texts, and it
+does not check a type again. An answer is a report about the store. It is
+not evidence that an item passed the checker.
+
+If an earlier write stopped in the middle, a query gives `IO`, as `check`
+does. `add` and `rename` can give the old rows back.
+
+If another program sets the store to WAL mode, a query gives `IO` until a
+write command such as `rename` opens the store.
+
+### Codes of rename and query
+
+| Code | Cause | Exit |
+| --- | --- | --- |
+| `STORE_MISSING` | DB does not exist or is empty | 1 |
+| `STORE_UNKNOWN` | The store has no such item, or the ARG has a wrong form | 1 |
+| `STORE_NAME` | NEW is not a name or is a reserved word | 1 |
+| `STORE_CONFLICT` | The module has an item with the name NEW | 1 |
+| `STORE_INVALID` | DB is not a Rumor store, or a value in it fails a test | 1 |
+| `QUERY_LIMIT` | The answer is above a limit | 1 |
+| `NOT_YET` | The form is about a network. The command does not open DB | 1 |
+| `IO` | The command cannot read DB, or `rename` cannot write it | 2 |
+
+An unknown FORM gives the usage line and exit 2.
+
+## Export
+
+`langc [--db DB] export DIR` writes one source file for each module of the
+store. The file of the module `lib.sets` is `DIR/lib.sets.rumor`. The
+default DB is `rumor.db` in the working folder. The command only reads the
+store, and it opens the store with the same tests as `check`.
+
+DIR must be a new folder or an empty one, and its parent folder must
+exist. A module without names gives an empty file.
+
+These rules apply:
+
+- A file has the current names of its module, in the form that `langc fmt`
+  prints. A stored text has no comments, so the file has none.
+- A contract is exported as `contract NAME : TYPE := BODY`, and `add` accepts
+  it again as a contract.
+- The items are in name order, but an item comes after the items that it
+  uses. An item with the name of a built-in comes after all other items
+  that use that built-in name.
+- The bound names are `_v0`, `_v1` and so on. If the module uses or
+  declares such a name, the prefix is `_v1_` or the next free one.
+- If a used definition has names in the same module, the file uses the one
+  that can come first. Usually this is the first in name order. A name that
+  hides a built-in name must wait for the items that use the built-in name.
+- If the module has no name of the definition, or if each of its names comes
+  too late for an item, the file imports a name from the file of another
+  module. All uses in the file then have the imported name. No exported file
+  has an import of a hash.
+- The command makes the files in sweeps over the modules, in name order. It
+  makes a file when the files that are already complete have a name for each
+  definition that the file must import. An imported name is the first one of
+  these complete files, in module and name order, that has no other meaning
+  in the module. Thus a file that is made later gives no name, also if its
+  name is first in that order. If each possible name belongs to another
+  import, that import takes a different name of its definition, if there is
+  one.
+  Thus `EXPORT_AMBIGUOUS` occurs only when no selection gives a name to each
+  definition without a name in the module.
+- An import in place of an own name is selected in the order of the items,
+  and the command does not go back to select a different definition for it.
+  If two definitions can only have the same imported name, `EXPORT_SCOPE` or
+  `EXPORT_CYCLE` can thus occur when a different selection is possible.
+- The command does not select a name again to stay below a limit. Thus
+  `EXPORT_LIMIT` can occur when a different selection needs fewer files.
+- The history is not exported. A definition without a current name is not
+  exported. If an item uses it, the export is refused.
+
+Before the command writes a file, it reads the text of each file again. It
+compares each name, content hash and type hash with the store. An `add` of
+all the files to a new store thus gives the same modules, names, hashes and
+texts.
+
+The export does not run the checker. It does not test that a check of a
+file stays below the total of fuel. It does not use the rows of
+`dependencies` as evidence. An export and a new `add` do not keep the columns
+`names.id` and `history.seq`.
+
+If a write fails, the command removes the files that it made. It also
+removes DIR if it made DIR. If a removal fails, the message says that the
+target is not clean, and `file` is still the file of the failed write. A
+process that is killed can leave a part of the files.
+
+### Result of export
+
+The command prints one JSON line. After a failure both counts are 0.
+
+```text
+{"schema":"rumor-export-v1","ok":true,"counts":{"modules":3,"items":8},"diagnostics":[]}
+```
+
+In a diagnostic, `file` is the name of the file in DIR and `def` is the
+item. Each is there only if the fault has one.
+
+| Code | Cause | Exit |
+| --- | --- | --- |
+| `EXPORT_CYCLE` | Modules use definitions of each other, and no other module has a name that they can import | 1 |
+| `EXPORT_UNNAMED` | An item uses a definition that has no current name | 1 |
+| `EXPORT_AMBIGUOUS` | Each name of a used definition has another meaning in the module, and no selection of the imports changes that | 1 |
+| `EXPORT_SCOPE` | An item hides a built-in name, no order of the items is correct, and no import that the command selects helps | 1 |
+| `EXPORT_NAME` | A module name has more than 249 bytes, or two names differ only in case | 1 |
+| `EXPORT_LIMIT` | A file is above a limit of the parser, or needs more than 32 files with its imports. The store has more than 65536 names or modules, or more than 256 MiB of text | 1 |
+| `EXPORT_FOLDER` | DIR is a file or a folder that is not empty | 1 |
+| `STORE_MISSING` | DB does not exist or is empty | 1 |
+| `STORE_INVALID` | DB is not a Rumor store, has another version, or is damaged | 1 |
+| `IO` | The command cannot read DB, cannot read or write DIR, or an earlier write to DB stopped in the middle | 2 |
+
+## Update
+
+`langc [--db DB] update FILE` checks FILE as `add` does, and then gives the
+names of the checked files their new definitions. The checked files are FILE
+and all files that it imports. If there is no store, or the store is empty,
+`update` adds all items as `add` does.
+
+One write transaction contains the compare, the checks and all rows:
+
+1. An item with the hash of its name row is known. An item without a name row
+   is added. Each other item is changed: its name row has an old hash, and
+   the item has a new one.
+2. A definition is affected if it uses an old hash, directly or not, and a
+   current name reaches it. A definition without a name between an old hash
+   and a definition with a name is also affected. It gets a new text and a
+   check, but it is not in the output.
+3. In each affected definition, the new hashes replace the old ones. Only a
+   hash token changes.
+4. The checker reads each new text as it reads a stored text. All checks are
+   complete before the first row is written.
+5. The definitions, their dependencies, the name rows and the history are
+   written. The old definitions stay.
+
+An item of a checked file is not calculated a second time. It keeps the
+versions that its check used. The level of an affected definition is the
+longest path of uses from a changed item, before the change. The path can go
+through another changed item.
+
+One update can move at most 4096 affected definitions and 32 MiB of their
+stored text. A definition with two names counts one time. A definition
+without a name also counts. The items of the checked files do not count.
+
+Before `update` changes the text of an affected definition, it compares the
+hashes in that text with the rows of that definition in `dependencies`. If
+the two sets are not equal, `update` refuses the store with `STORE_INVALID`
+and exit status 1, and the store does not change.
+
+`update` finds callers with the rows of `dependencies`. If another program
+removed a row, a caller can keep its old version, and `update` does not
+report it. Before such an update, an `export` and an `add` to a new store
+make the rows again. After it, the old version can have no current name, and
+then `export` gives `EXPORT_UNNAMED`.
+
+### Consequences
+
+- A stored text names what it uses by hash and not by name. If `A.x` and
+  `B.y` have one hash and `A.x` is changed, all callers of that hash get the
+  new `A.x`. This is also true for a caller that was written with `B.y` or
+  with `import #HASH`. `B.y` itself stays.
+- `update` does not remove a name that FILE no longer has. If that item is
+  affected, it moves.
+- The checker does not check an unaffected definition again, unless a checked
+  item uses it. Nothing is claimed about the others.
+- A law with an unchanged type can become false when a definition below it
+  changes. For example, `law l : Path Bool b true := refl` is false after a
+  change of `b` from `true` to `false`. The type hash of `b` is the same.
+  Thus each affected item is checked again.
+
+### Typing reuse
+
+A row of the store is a claim and not evidence, because another program can
+write the file. No typing result goes into the store, and none is read from
+it. A result is used again only in the same run, for an item with the same
+content hash and the same bytes of resolved text, after the first check of
+that item succeeded. The parse, the resolution and the hash of the text
+always occur. One run keeps at most 32 MiB of these texts. It checks more
+items, but it does not keep their results.
+
+If two imports give one stored definition, the run checks it one time. This
+is not a reuse, and `reused` does not count it. If an affected definition
+uses an item of a checked file, `update` reuses the result of that item, and
+`reused` counts it.
+
+For this reason there are no tables for obligations and results. An
+obligation is a definition whose text starts with `law` or `contract`.
+
+### Result of update
+
+The command prints one JSON line with the schema `rumor-update-v1`. The
+fields `ok`, `counts` and `diagnostics` are first, as in the line of `add`.
+`counts` is for the items of the checked files, and a changed item is known,
+because the store had its name row. These fields follow:
+
+| Field | Contents |
+| --- | --- |
+| `added` | A list of `{"name":"M.N","hash":"H"}` |
+| `changed` | A list of `{"name":"M.N","old":"H","new":"H"}` |
+| `affected` | The same form as `changed`, without the names of the checked files |
+| `checked` | The number of items that the checker typed in the full command: items of the checked files, stored items that they import, and affected definitions |
+| `reused` | The number of items in the full command that got the result of an equal item |
+
+`added` and `changed` are in the order of module and then name. `affected` is
+in the order of level, old hash, module and then name. After a refusal the
+lists are empty, all numbers are 0, and the five tables stay as they were.
+
+`update` gives the codes of `add`, but not `STORE_CONFLICT`, and these:
+
+| Code | Cause | Exit |
+| --- | --- | --- |
+| `CONTRACT_CHANGED` | A name has a contract, and its new definition is not a contract or has another type hash | 1 |
+| `UPDATE_REFUSED` | The checker refuses an affected definition with the new hashes. The message has the code of the checker | 1 |
+| `UPDATE_AMBIGUOUS` | Two changed names have one old hash and different new hashes, and an affected definition uses the old one | 1 |
+| `UPDATE_LIMIT` | More than 4096 affected definitions, or more than 32 MiB of their text | 1 |
+| `CHECK_FUEL` | An affected definition or the total reaches a limit of the checker | 1 |
+| `STORE_INVALID` | Also, in the rows that the update uses: a cycle, a row without its definition, a stored text with an incorrect hash, or hashes that differ from `dependencies` | 1 |
+
+For `CONTRACT_CHANGED`, `UPDATE_REFUSED` and `CHECK_FUEL`, the diagnostic of
+an affected definition has its name in the field `def`: `Module.name`, or
+`#HASH` with the old hash if it has no name. The position is that of the first
+changed item that it uses, directly or not. If more than one definition is
+refused, the first one in the order of level and then old hash is in the
+diagnostic. `UPDATE_AMBIGUOUS` has the position of the later one of the two
+changed names.
+
 ## Not in this version
 
-These parts of S4 are open:
-
-- The reuse of typing results. Each check does all its work again.
-- The commands `update`, `rename` and `export`, and the queries.
-- Contracts. The checker gives `NOT_YET` for a `contract`.
-- The tables for obligations and results.
+- A store of typing results. Each run checks its items again. See
+  [Typing reuse](#typing-reuse).
+- Tables for obligations and results.
+- A command that removes a name, a module or a definition.
+- The queries `topology`, `width`, `memory` and `frames`. They give
+  `NOT_YET`.

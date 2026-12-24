@@ -6,9 +6,9 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3 and S4 units A to C)
+## Interface (S3 and S4)
 
-- `build/langc --version` prints `rumor-lang 0.1.0 (S3 checker)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S4 store)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
   empty file or a file with only comments passes with zero counts. The
   checker stops at the first refusal. `counts.typed` is the number of
@@ -23,7 +23,8 @@ Rumor targets gossip networks that send coded packets. See the
   grammar, the checker rules, the limits and the codes are in
   [SYNTAX.md](docs/SYNTAX.md).
 - S3 checks finite types, quotients, `select` and `trunc -1`. Other
-  truncation levels, contracts and strings give `NOT_YET`.
+  truncation levels and strings give `NOT_YET`. A `contract` is checked as
+  a `law`.
 - `build/langc hash FILE` prints `HASH TYPEHASH NAME` for each item of an
   accepted file. `check` and `hash` load imports of files. A diagnostic in
   an imported file has a `file` field. [STORE.md](docs/STORE.md) gives the
@@ -32,10 +33,11 @@ Rumor targets gossip networks that send coded packets. See the
   store. It writes one `rumor-add-v1` line. The default DB is `rumor.db`
   in the working folder. `check` and `hash` also take `--db DB`, for
   imports from the store.
-- S4 is not complete. Units A (hashes), B (file imports) and C (store,
-  `add`, store imports) are ready. Units D to H are open. They include
-  typing reuse, contracts, `update`, `rename`, the queries and `export`.
-  There is no coder or network yet.
+- `build/langc [--db DB] update FILE` gives the names of changed items their
+  new definitions and checks each affected caller again. `rename
+  MODULE.OLD NEW`, `query FORM ARG` and `export DIR` also take `--db DB`.
+  A typing result is used again only in the same run.
+- There is no coder or network yet.
 
 ## Gate
 

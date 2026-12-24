@@ -1,0 +1,3 @@
+def b : Bool := true
+def more : Fin 3 := 2
+def less : Fin 3 := 1

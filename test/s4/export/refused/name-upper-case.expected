@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_NAME","def":"","line":0,"col":0,"message":"the module name cannot be a file name in the folder","hint":"use at most 249 bytes and a name that differs from the others in more than case","file":"left.rumor"}]}

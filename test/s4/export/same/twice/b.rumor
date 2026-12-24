@@ -1,0 +1,5 @@
+def two : Type := Fin 2
+
+def use : Type := two -> Bool
+
+def Bool : Type := Fin 2

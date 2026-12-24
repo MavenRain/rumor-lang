@@ -17,8 +17,9 @@ enum { MAX_ITEMS = MAX_SLOTS / 3, MAX_ROWS = MAX_SLOTS };
 
 /* The rows are last: check_file clears only the part before them. Each
    bucket has the names of the same bucket in the scope of the file, one time
-   each and in the same order. Thus the fuel for a name in the scope also
-   covers a search for it here. */
+   each and in the same order. Thus a search for a name here has no more steps
+   than the search of the checker. The content hash comes before the check, so
+   its search has a limit: the fuel of the item. */
 struct Identities {
     size_t used;
     Identity *names[NAME_BUCKETS], *newest[NAME_BUCKETS];
@@ -27,12 +28,24 @@ struct Identities {
     Identity rows[MAX_ROWS];
 };
 
-/* Gives both hashes of a checked item and does not add it. */
-void hash_item(Identity *row, const Identities *known, const Item *item);
+/* The length of a resolved text and the doubts of the printer about it. */
+typedef struct {
+    size_t len;
+    unsigned doubt;
+} Resolved;
 
-/* Hashes a checked def or law and adds it. The caller gives the items in
-   file order, so a use resolves only to an earlier item. */
-const Identity *identify(Identities *known, const Item *item);
+/* Gives the content hash of an item and does not add the item. The item can
+   be unchecked. Each step of the search for a name subtracts 1 from search.
+   After CUT_SHORT the hash is not correct. NULL is a search without limit. */
+Resolved hash_item(Identity *row, const Identities *known, const Item *item, unsigned *search);
+
+/* Gives the type hash of a checked item and does not add the item. */
+void hash_type(Identity *row, const Identities *known, const Item *item);
+
+/* Adds a checked def, law or contract under its name and with its hashes. The
+   caller gives the items in file order, so a use resolves only to an earlier
+   item. */
+const Identity *identify(Identities *known, Text name, const Identity *hashes);
 
 /* Adds an item of another file under its name and with its hashes. Imports
    come before items. Returns NULL when there is no row for it. */

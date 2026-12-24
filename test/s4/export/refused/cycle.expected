@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"EXPORT_CYCLE","def":"keep","line":0,"col":0,"message":"modules use definitions of each other","hint":"name the shared definitions in one more module","file":"left.rumor"}]}

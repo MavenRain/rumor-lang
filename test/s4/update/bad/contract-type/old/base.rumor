@@ -1,0 +1,2 @@
+def b : Bool := true
+contract k : Path Bool true true := refl

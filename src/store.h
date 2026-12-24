@@ -43,6 +43,22 @@ const Fault *store_module(Text module, int *found);
 /* An empty cursor starts at the first row. Otherwise return the first
    row with a name after the given one. */
 const Fault *store_name(Text module, Text before, StoredName *row);
+
+/* The same cursor for the modules. A module name is one name, or names with
+   periods, so it is never a path. The caller frees it. The end also refuses
+   a store with a name row that has no module. */
+const Fault *store_next_module(Text before, Text *name);
 void store_done(void);
+
+/* For rename and the queries. Open an existing store in a transaction, to
+   read it or to write it, and never make one. store_done rolls back and
+   closes. The second function gives the fault for a result of SQLite. */
+struct sqlite3;
+const Fault *store_open(const char *path, int writes, struct sqlite3 **db);
+const Fault *store_sql_fault(struct sqlite3 *db, int code);
+
+/* Append the current hash in the open rename transaction. The key is the
+   module and the new name. */
+const Fault *store_renamed(const Text key[2]);
 
 #endif

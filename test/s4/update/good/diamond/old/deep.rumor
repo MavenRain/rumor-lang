@@ -1,0 +1,4 @@
+import base
+import caller
+
+law top : Path Bool (right left) b := refl

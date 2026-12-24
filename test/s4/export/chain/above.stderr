@@ -1,0 +1,1 @@
+langc: EXPORT_LIMIT: mz01.rumor:0:0: the export is above a limit (a file has at most 1048576 bytes, 65536 syntax slots and 32 files with its imports; an export has at most 65536 names and 256 MiB)

@@ -205,8 +205,24 @@ struct Bound {
     const Bound *outer;
 };
 
-/* With a digest, the text goes into it and not into data. With known
-   items, the text is the resolved text. */
+/* Why a resolved text is not sufficient to know an item: the item has a hash
+   as a term, it has an undeclared name that can look like an index, or the
+   search for a name stopped early. */
+enum { HAS_HASH = 1, OPEN_NAME = 2, CUT_SHORT = 4 };
+
+/* Gives names to a resolved text. A bound name is the prefix and its index.
+   name_of gives the text for a hash, which starts with #. free_name gets
+   each name that is not bound and is not a known item. It can be NULL. */
+typedef struct {
+    const char *prefix;
+    void *view;
+    Text (*name_of)(void *view, Text hash);
+    void (*free_name)(void *view, Text name);
+} Naming;
+
+/* With a digest, the text goes into it and not into data, and only len
+   counts it. With known items, the text is the resolved text. A naming
+   needs known items. */
 typedef struct {
     char *data;
     size_t len;
@@ -217,6 +233,10 @@ typedef struct {
     const Bound *bound;
     /* Only earlier rows are in scope when printing a checked item. */
     const Identity *before;
+    /* The number of steps that remain to search for names. NULL is no limit. */
+    unsigned *search;
+    unsigned doubt;
+    const Naming *naming;
 } Output;
 
 extern const Fault limit_size, limit_print, limit_parts;
@@ -237,12 +257,25 @@ int parse_file(File *file);
    with file->error set. */
 int check_file(File *file);
 
+/* check_begin is check_file, but an accepted check stays open for check_more.
+   Then call check_end. check_more checks one new text of an update and the
+   texts that it uses. It returns NULL or a fault, and sets refused when the
+   checker refuses the new text. After a fault only check_end is permitted. */
+int check_begin(File *file);
+const Fault *check_more(const Identity *row, int *refused);
+void check_end(void);
+
 /* Prints the canonical text. Sets out->full above MAX_BYTES. */
 void print_file(Output *out, const File *file);
 
-/* Print a def or a law, or only its type, and one LF. The name of the item
+/* Print a def, a law or a contract, or only its type, and one LF. The name of the item
    is _ and there are no comments. */
 void print_resolved_item(Output *out, const Item *item);
 void print_resolved_type(Output *out, const Item *item);
+
+/* The parts of a file that has no source: a def or a law with the given
+   name and one LF, and any other text. */
+void print_named_item(Output *out, const Item *item, Text name);
+void print_text(Output *out, Text value);
 
 #endif

@@ -1,0 +1,3 @@
+def upper : Bool := true
+def lower : Bool := false
+law upperTrue : Path Bool upper true := refl

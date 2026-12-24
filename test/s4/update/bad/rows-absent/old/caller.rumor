@@ -1,0 +1,5 @@
+import base
+
+def k : Type -> Bool -> Bool := fun (t : Type) => fun (z : Bool) => z
+def g : Bool -> Bool := fun (z : Bool) => x
+def h : Bool := k (Fin 2) (g x)

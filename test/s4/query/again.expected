@@ -1,0 +1,5 @@
+@ok@name","rows":[@pair.row@]@end@
+@ok@name","rows":[@pair.row@]@end@
+@ok@history","rows":[{"hash":"@two@"}]@end@
+@ok@history","rows":[{"hash":"@two@"},{"hash":"@two@"}]@end@
+@stay@@CONFLICT@

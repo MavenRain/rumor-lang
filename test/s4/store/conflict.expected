@@ -1,1 +1,1 @@
-{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"STORE_CONFLICT","def":"flip","line":3,"col":1,"message":"the store has another definition with this name","hint":"choose a new name; update arrives later in S4"}]}
+{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"STORE_CONFLICT","def":"flip","line":3,"col":1,"message":"the store has another definition with this name","hint":"choose a new name, or run langc update FILE"}]}

@@ -1,0 +1,2 @@
+def b : Bool := true
+def kept : Fin 3 := 2

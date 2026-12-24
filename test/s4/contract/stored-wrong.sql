@@ -1,0 +1,1 @@
+INSERT INTO definitions(hash,type_hash,text) VALUES('f1147861b5ddb1fe40f2ffee5cd86b9753b9bbf0773965bdc7465613a1a020b2','a3d47691b045ebe1f8f605c2b5633844d55fc1b497c3462568beca494589d16c','contract _ : Path Bool true false := refl'||char(10))

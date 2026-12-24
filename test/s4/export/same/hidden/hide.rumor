@@ -1,0 +1,7 @@
+import "pair.rumor" (two)
+
+def use : Type := two -> Bool
+
+def Bool : Type := Fin 2
+
+def later : Type := two

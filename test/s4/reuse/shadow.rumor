@@ -1,0 +1,3 @@
+import "lib/hidden.rumor" (hidden)
+def plain : Bool := false
+law differs : Path Bool plain false := refl

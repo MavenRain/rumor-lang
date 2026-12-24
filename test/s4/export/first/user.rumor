@@ -1,0 +1,3 @@
+import "../left.rumor" (pick)
+
+def one : Fin 2 := pick

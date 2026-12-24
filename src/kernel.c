@@ -15,10 +15,10 @@ const Fault type_mismatch = {"TYPE_MISMATCH", "type mismatch", "check the annota
 static const Fault type_expect = {"TYPE_EXPECT", "expected a type", "use a term whose type is a universe"};
 static const Fault not_function = {"NOT_FUNCTION", "expected a function", "apply a term with a Pi type"};
 static const Fault law_type = {"LAW_TYPE", "expected a path for a law", "give a Path or PathP type"};
+static const Fault contract_type = {"LAW_TYPE", "expected a path for a contract", "give a Path or PathP type"};
 static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected type", "use it where Fin n is expected; 0 and 1 are also the ends of I"};
 static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
 static const Fault later_string = {"NOT_YET", "a string has no type", "the base types arrive in S5; see docs/PLAN.md"};
-static const Fault later_contract = {"NOT_YET", "a contract has no checker", "contracts arrive in S4; see docs/PLAN.md"};
 static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "import the item and use its name"};
 
 void fault(Kernel *k, Position at, const Fault *why)
@@ -465,8 +465,8 @@ Global *checked_item(Kernel *k, const Item *item)
     Value *type = eval(k, formation(k, NULL, item->as.decl.type).code, NULL);
     Code *body;
     Global *g;
-    if (item->start.kind == LAW && type->op != K_PATH)
-        fault(k, item->as.decl.type->at, &law_type);
+    if (item->start.kind != DEF && type->op != K_PATH)
+        fault(k, item->as.decl.type->at, item->start.kind == CONTRACT ? &contract_type : &law_type);
     body = check(k, NULL, item->as.decl.body, type);
     g = &cell(k)->global;
     g->type = type;
@@ -474,11 +474,12 @@ Global *checked_item(Kernel *k, const Item *item)
     return g;
 }
 
-/* An import, a def or a law. The name of a def or a law is not in scope in its own type and body. */
+/* An import, a def, a law or a contract. A declared name is not in scope in its own type and body. */
 static void declaration(Kernel *k, Item *item)
 {
     Kind kind = item->start.kind;
     Text none = {"", 0};
+    Identity row = {0};
     Global **slot, *g;
     k->start = item->start.at;
     k->item = none;
@@ -488,18 +489,16 @@ static void declaration(Kernel *k, Item *item)
         return;
     }
     k->item = item->name;
-    if (kind != DEF && kind != LAW)
-        fault(k, k->start, &later_contract);
     slot = global_slot(k, k->unit, item->name);
     if (*slot != NULL)
         fault(k, k->start, &duplicate_name);
-    g = checked_item(k, item);
+    g = accepted_item(k, FROM_FILE, k->unit->known, item, &row);
     g->name = item->name;
-    g->identity = identify(k->unit->known, item);
+    g->identity = identify(k->unit->known, item->name, &row);
     g->home = k->unit;
     *slot = g;
     k->unit->file->typed++;
-    k->unit->file->laws += kind == LAW;
+    k->unit->file->laws += kind != DEF;
 }
 
 void check_items(Kernel *k, Unit *unit)
@@ -536,12 +535,19 @@ const Unit *checked_units(void)
     return kernel.root.open ? NULL : kernel.units;
 }
 
-int check_file(File *file)
+Work checked_work(void)
+{
+    Work work = {kernel.typed, kernel.reused};
+    return work;
+}
+
+int check_begin(File *file)
 {
     static Identities known;
     Kernel *k = &kernel;
     release_imports(k);
     release_stored();
+    release_accepted();
     memset(k, 0, offsetof(Kernel, cells));
     memset(&known, 0, offsetof(Identities, rows));
     file->typed = 0;
@@ -564,7 +570,29 @@ int check_file(File *file)
         return 0;
     }
     check_items(k, &k->root);
-    release_finite(k);
     store_done();
     return 1;
+}
+
+void check_end(void)
+{
+    release_finite(&kernel);
+}
+
+int check_file(File *file)
+{
+    int accepted = check_begin(file);
+    if (accepted)
+        check_end();
+    return accepted;
+}
+
+const Fault *check_more(const Identity *row, int *refused)
+{
+    Kernel *k = &kernel;
+    if (setjmp(k->stop) != 0)
+        return k->unit == &k->root ? k->root.file->error.fault : stored_fault(refused);
+    k->unit = &k->root;
+    load_fresh(k, row->hash);
+    return NULL;
 }

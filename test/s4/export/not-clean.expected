@@ -1,0 +1,1 @@
+{"schema":"rumor-export-v1","ok":false,"counts":{"modules":0,"items":0},"diagnostics":[{"code":"IO","def":"","line":0,"col":0,"message":"cannot write the exported files, and the target is not clean","hint":"remove what the export left at the target, then check the permissions and the disk","file":"export_wide.rumor"}]}

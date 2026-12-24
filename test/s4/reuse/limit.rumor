@@ -1,0 +1,4 @@
+def a : Bool := true
+def b : Bool := false
+def c : Bool := true
+def d : Bool := false

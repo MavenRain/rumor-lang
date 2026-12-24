@@ -1,0 +1,4 @@
+import base
+
+def c : Bool := b
+def free : Fin 2 := 1

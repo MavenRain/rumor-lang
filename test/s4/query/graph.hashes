@@ -1,0 +1,7 @@
+@one@ @Bool:t@ one
+@one@ @Bool:t@ also
+@two@ @Bool:t@ two
+@both@ @both:t@ both
+@far@ @Bool:t@ far
+@free@ @Type:t@ free
+@shape@ @shape:t@ shape

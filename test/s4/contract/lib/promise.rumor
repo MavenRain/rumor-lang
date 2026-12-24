@@ -1,0 +1,5 @@
+def yes : Bool := true
+
+contract kept : Path Bool yes true := refl
+
+law shown : Path Bool (at kept 1) yes := refl

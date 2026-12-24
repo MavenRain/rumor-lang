@@ -1,0 +1,3 @@
+import "mz03.rumor" (z03)
+
+def z02 : Type := z03

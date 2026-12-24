@@ -1,0 +1,8 @@
+import "alpha.rumor" (_v0, keep)
+import "zeta.rumor" (third)
+
+def both : Fin 2 := keep _v0
+
+law gives : Path (Fin 2) both _v0 := refl
+
+def last : Fin 3 := third

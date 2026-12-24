@@ -1,11 +1,10 @@
-# rumor-lang design (draft, updated in S3, 2026-12-23)
+# rumor-lang design (draft, updated in S4, 2026-12-23)
 
-Claude chose the working name. A rumor spreads by gossip and each teller
-retells it. The owner can change the name (NAME in section 14). Source
-files use `.rumor`. This draft states the intended language. S0 to S3
-exist: the parser, the canonical printer, the kernel, the finite types and
-the quotients. S4 is not complete: only the hashes (unit A) and the
-imports of files (unit B) exist. The rest is intended. Statements about
+The name is `rumor-lang` (NAME in section 14). A rumor spreads by gossip and
+each teller retells it. Source files use `.rumor`. This draft states the
+intended language. S0 to S4 exist: the parser, the canonical printer, the
+kernel, the finite types, the quotients, the hashes, the imports and the
+store with its commands. The rest is intended. Statements about
 outside systems come from memory unless section 16 names a source. The slice that uses each one
 starts with a check of the source.
 
@@ -449,18 +448,25 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
 ## 11. Codebase store and updates (R10, R11)
 
 - One portable file: a SQLite database `rumor.db`. Tables: definitions
-  (hash, canonical typed term, type hash, dependencies), names, history,
-  obligations (tests, contracts, laws) and results.
+  (hash, type hash, resolved text), dependencies, modules, names and
+  history. An obligation is a definition whose text starts with `law` or
+  `contract`. No result is stored, because a row of the store is a claim and
+  not evidence.
 - The hash is SHA3-256 of the canonical resolved form. Dependencies enter
   by hash, so the definitions form a Merkle DAG. A rename changes one name
   row, so its cost does not grow with the number of callers.
 - Text is input: `langc add FILE` and `langc update FILE`. `langc export
   DIR` writes text views.
-- An update is one transaction. Parse, resolve, then check only the
-  definitions with a new hash. A changed body with an unchanged type keeps
-  the typing of its callers. Find the affected set by reverse
-  dependencies, run each affected test, contract and law, then commit all
-  tables or roll back all. Network tests use T1 with a fixed seed.
+- An update is one transaction. Parse, resolve and check the file. Find the
+  affected set by reverse dependencies and check each affected caller again.
+  Then commit all tables or roll back all. Network tests use T1 with a fixed
+  seed.
+- An unchanged type hash does not keep the typing of a caller, because the
+  checker unfolds definitions. For example, `law l : Path Bool b true :=
+  refl` is false after `b` changes from `true` to `false`, and the type hash
+  of `b` is the same. A typing result is used again only in the same run, for
+  the same content hash and the same resolved text, after the first check
+  succeeded.
 - Queries: `name`, `hash`, `refs`, `callers`, `type`, `dependents`,
   `find-by-signature`, `history`, `affected`, and for networks `topology`,
   `width` (bits at each recoding), `memory` and `frames`.
@@ -499,13 +505,13 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
 
 ## 14. Owner decisions
 
-The targets, the WASM hosts, the wire order, the rational coefficients and
-DECIDE-1 are decided. The other items below use the default until the
+The name, the targets, the WASM hosts, the wire order, the rational
+coefficients and DECIDE-1 are decided. The other items below use the default until the
 owner rules.
 
 | Item | Question | Default |
 | --- | --- | --- |
-| NAME | Name of the language | rumor-lang and `.rumor` |
+| NAME | Name of the language | Decided: the name is `rumor-lang`. Source files use `.rumor`. |
 | DECIDE-1 | Reading of "only type formers" | Decided. Owner answer of 2026-12-23: the types of section 3.4 are built into the checker, as a stated exception. Types that a program defines come only from `quot`. `Set n A` and `Map n K V` have one overflow element, `over`. Pi, Path, PathP, Glue, universes and truncation are kernel formers. |
 | DECIDE-2 | Tw(2) | Defined in S3. A primitive is a proposal for S19. |
 | DECIDE-3 | Meaning of `combine` between nodes | Observe packets at nodes. The alternative is exact polynomials: the degree, and so the number of rows, grows by one at each recoding. |

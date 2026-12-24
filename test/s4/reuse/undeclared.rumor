@@ -1,0 +1,2 @@
+def id : Bool -> Bool := fun (x : Bool) => x
+def bad : Bool -> Bool := fun (x : Bool) => _v0

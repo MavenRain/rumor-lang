@@ -1,0 +1,3 @@
+import "lib/promise.rumor" (kept)
+
+law ends : Path Bool (at kept 0) (at kept 1) := refl

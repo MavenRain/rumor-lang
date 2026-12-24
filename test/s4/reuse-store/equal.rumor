@@ -1,0 +1,4 @@
+import shared
+def mine : Bool := true
+law certain : Path Bool mine true := refl
+law kept : Path Bool alpha mine := refl

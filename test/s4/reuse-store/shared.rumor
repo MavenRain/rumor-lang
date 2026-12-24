@@ -1,0 +1,3 @@
+def alpha : Bool := true
+def omega : Bool := false
+law truth : Path Bool alpha true := refl

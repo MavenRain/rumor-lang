@@ -1,0 +1,5 @@
+import "q.rumor" (q1)
+
+def p1 : Type := Fin 3
+
+def p2 : Type := q1 -> q1

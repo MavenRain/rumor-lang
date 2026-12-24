@@ -1,0 +1,3 @@
+def b : Bool := true
+def near : Bool := b
+def gone : Bool -> Bool := fun (x : Bool) => b

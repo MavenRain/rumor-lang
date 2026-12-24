@@ -10,13 +10,17 @@ const Identity *identity_of(const Identities *known, Text name)
     return row;
 }
 
-static void hash_text(char hash[HASH_LEN + 1], const char *prefix, void (*print)(Output *, const Item *), const Identities *known, const Item *item)
+static Resolved hash_text(char hash[HASH_LEN + 1], const char *prefix, void (*print)(Output *, const Item *), const Identities *known, const Item *item, unsigned *search)
 {
     Sha3 digest = {{0}, 0};
-    Output out = {NULL, 0, 0, 0, &digest, known, NULL};
+    Output out = {NULL, 0, 0, 0, &digest, known, NULL, NULL, search, 0};
+    Resolved resolved;
     sha3_feed(&digest, prefix, strlen(prefix));
     print(&out, item);
     sha3_finish(&digest, hash);
+    resolved.len = out.len;
+    resolved.doubt = out.doubt;
+    return resolved;
 }
 
 /* The newest item of a bucket is last, as in the scope of the kernel. */
@@ -40,16 +44,20 @@ const Identity *adopt(Identities *known, const Identity *item)
     return publish(known, row);
 }
 
-void hash_item(Identity *row, const Identities *known, const Item *item)
+Resolved hash_item(Identity *row, const Identities *known, const Item *item, unsigned *search)
 {
-    hash_text(row->hash, "rumor-v1\n", print_resolved_item, known, item);
-    hash_text(row->type_hash, "rumor-type-v1\n", print_resolved_type, known, item);
+    return hash_text(row->hash, "rumor-v1\n", print_resolved_item, known, item, search);
 }
 
-const Identity *identify(Identities *known, const Item *item)
+void hash_type(Identity *row, const Identities *known, const Item *item)
+{
+    hash_text(row->type_hash, "rumor-type-v1\n", print_resolved_type, known, item, NULL);
+}
+
+const Identity *identify(Identities *known, Text name, const Identity *hashes)
 {
     Identity *row = &known->rows[known->used++];
-    hash_item(row, known, item);
-    row->name = item->name;
+    *row = *hashes;
+    row->name = name;
     return publish(known, row);
 }

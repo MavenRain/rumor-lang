@@ -1,0 +1,14 @@
+import "b.rumor" (y, z)
+import "c.rumor" (x, yy)
+
+def q : Type := Bool -> y -> z
+
+def Bool : Type := Fin 3
+
+def e : Type := x -> yy
+
+def p : Type := Bool -> Bool
+
+def s : Type := Bool -> Fin 6
+
+def t : Type := Bool -> Fin 7

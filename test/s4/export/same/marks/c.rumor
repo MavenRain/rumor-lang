@@ -1,0 +1,5 @@
+def x : Type := Fin 4
+
+def y : Type := Fin 8
+
+def yy : Type := Fin 8

@@ -1,0 +1,1 @@
+langc: EXPORT_SCOPE: loop.rumor:0:0: an item hides a built-in name that another item needs after it (give the item that hides it a different name)

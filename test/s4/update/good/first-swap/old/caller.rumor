@@ -1,0 +1,5 @@
+import base
+
+def same : Fin 3 := x
+
+def top : Fin 3 := same

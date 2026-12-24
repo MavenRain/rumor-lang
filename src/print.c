@@ -9,6 +9,7 @@ static void put(Output *out, const char *data, size_t len)
 {
     if (out->digest != NULL) {
         sha3_feed(out->digest, data, len);
+        out->len += len;
         return;
     }
     out->full = out->full || len > MAX_BYTES - out->len;
@@ -55,33 +56,58 @@ static unsigned next_index(const Output *out)
 /* A resolved text has an index in place of a bound name. */
 static void bound_name(Output *out, Text name, unsigned index)
 {
-    char indexed[16];
+    char indexed[32];
     if (out->known == NULL) {
         text(out, name);
         return;
     }
-    snprintf(indexed, sizeof indexed, "_v%u", index);
+    snprintf(indexed, sizeof indexed, "%s%u", out->naming != NULL ? out->naming->prefix : "_v", index);
     word(out, indexed);
 }
 
+/* Pays for one step of a search. A search without a limit is free. */
+static int step(Output *out)
+{
+    if (out->search == NULL)
+        return 1;
+    if (*out->search == 0) {
+        out->doubt |= CUT_SHORT;
+        return 0;
+    }
+    *out->search -= 1;
+    return 1;
+}
+
 /* A name in a resolved text is the innermost bound name, then an earlier
-   item, then a built-in name. */
+   item, then a built-in name. An unchecked item can also have an undeclared
+   name. It is printed as it is, so it can look like an index. */
 static void reference(Output *out, const Token *value)
 {
     const Bound *bound = out->bound;
+    const Naming *naming = out->naming;
     const Identity *item;
+    if (naming != NULL && value->kind == HASH) {
+        text(out, naming->name_of(naming->view, value->text));
+        return;
+    }
     if (out->known == NULL || value->kind != NAME) {
+        out->doubt |= out->known != NULL && value->kind == HASH ? HAS_HASH : 0;
         token(out, value);
         return;
     }
-    while (bound != NULL && !same_text(bound->name, value->text))
+    while (bound != NULL && step(out) && !same_text(bound->name, value->text))
         bound = bound->outer;
     if (bound != NULL) {
         bound_name(out, value->text, bound->index);
         return;
     }
-    item = identity_of(out->known, value->text);
+    item = out->known->names[name_bucket(value->text)];
+    while (item != NULL && step(out) && !same_text(item->name, value->text))
+        item = item->newer;
     if (item == NULL || (out->before != NULL && item >= out->before)) {
+        out->doubt |= value->text.data[0] == '_' ? OPEN_NAME : 0;
+        if (naming != NULL && naming->free_name != NULL)
+            naming->free_name(naming->view, value->text);
         token(out, value);
         return;
     }
@@ -441,6 +467,16 @@ void print_resolved_type(Output *out, const Item *item)
 {
     term(out, item->as.decl.type, ANY);
     word(out, "\n");
+}
+
+void print_named_item(Output *out, const Item *item, Text name)
+{
+    declaration(out, item, name);
+}
+
+void print_text(Output *out, Text value)
+{
+    text(out, value);
 }
 
 /* A comment belongs to an item when it is above it, inside it, or after

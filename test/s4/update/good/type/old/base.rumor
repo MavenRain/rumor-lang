@@ -1,0 +1,2 @@
+def two : Type := Fin 2
+def v : Fin 2 := 1

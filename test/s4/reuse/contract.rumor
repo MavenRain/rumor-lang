@@ -1,0 +1,4 @@
+contract c : Path Bool true true := refl
+contract d : Path Bool true true := refl
+law l : Path Bool true true := refl
+def e : Path Bool true true := refl

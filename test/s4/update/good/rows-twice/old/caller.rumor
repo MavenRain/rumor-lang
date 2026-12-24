@@ -1,0 +1,4 @@
+import base
+
+def both : x -> x := fun (z : x) => z
+def pair : Type := x -> x

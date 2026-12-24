@@ -1,0 +1,2 @@
+-- A second file with the same item.
+def base : Bool := true

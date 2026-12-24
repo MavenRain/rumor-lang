@@ -1,0 +1,3 @@
+import #a59afa39a1faab464d8549099be16fca8a1fc89e9762bf8e411d8f1b60fdfffb as held
+
+contract mine : Path Bool (at held 0) true := refl

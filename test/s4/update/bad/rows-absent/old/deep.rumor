@@ -1,0 +1,3 @@
+import caller
+
+law l : Path Bool h true := refl

@@ -1,0 +1,5 @@
+import promise
+
+law seen : Path Bool (at kept 1) yes := refl
+
+contract again : Path Bool (at shown 0) yes := refl

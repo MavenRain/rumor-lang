@@ -1,0 +1,1 @@
+contract kept : Path Bool true true := refl
