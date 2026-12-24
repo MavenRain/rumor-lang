@@ -1,0 +1,4 @@
+def keep : Bytes 4 -> Bytes 4 := fun (b : Bytes 4) => b
+law argument : Path (Bytes 4) (keep "ab") (cons 97 (cons 98 nil)) := refl
+law both : Path (Product (Bytes 2) (Bytes 3)) (pair "ab" "cde") (pair (cons 97 (cons 98 nil)) (cons 99 (cons 100 (cons 101 nil)))) := refl
+law lines : Path (List 2 (Bytes 3)) (cons "ab" (cons "cde" nil)) (cons (cons 97 (cons 98 nil)) (cons (cons 99 (cons 100 (cons 101 nil))) nil)) := refl

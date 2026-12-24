@@ -90,7 +90,17 @@ S4_TOTALS := $(patsubst test/s4/total/%.expected,$(S4)/total-%.ok,$(wildcard tes
 burn = for i in $$(seq $(2)); do echo "law $(1)$$i : Path Bin (combine four) plus := let n : Fin $$((i + $(3))) := 0 in refl"; done
 distinct = for i in $$(seq $(1)); do echo "law s$$i : Path (Fin $$i -> Bin) (fun (z : Fin $$i) => combine four) (fun (z : Fin $$i) => plus) := refl"; done
 
-.PHONY: build check s0 s1 s2 s3 s4 clean
+# The string literals. As in S3, only fmt reads a .rumor file with a .fmt
+# file, and one with a .stderr file is refused.
+S5 := $(BUILD)/s5
+S5_TERM := test/s5/strings/term
+S5_FORMS := $(patsubst $(S5_TERM)/%.fmt,$(S5)/term-%.form,$(wildcard $(S5_TERM)/*.fmt))
+S5_ERRORS := $(patsubst $(S5_TERM)/%.stderr,%,$(wildcard $(S5_TERM)/*.stderr))
+S5_NAMES := $(filter-out $(patsubst $(S5)/term-%.form,%,$(S5_FORMS)),$(patsubst $(S5_TERM)/%.rumor,%,$(wildcard $(S5_TERM)/*.rumor)))
+S5_VALID := $(patsubst %,$(S5)/term-%.valid,$(filter-out $(S5_ERRORS),$(S5_NAMES)))
+S5_REFUSED := $(patsubst %,$(S5)/term-%.refused,$(filter $(S5_ERRORS),$(S5_NAMES)))
+
+.PHONY: build check s0 s1 s2 s3 s4 s5 strings-store clean
 
 build: $(LANGC)
 
@@ -98,7 +108,7 @@ $(LANGC): $(SOURCES) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES) -lsqlite3
 
-check: s0 s1 s2 s3 s4
+check: s0 s1 s2 s3 s4 s5
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -1619,6 +1629,90 @@ $(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/e
 	$(call s4_export_left,$@.partial,export_wide.rumor)
 	$(call s4_export_left,$@.dir,)
 	touch $@
+
+s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store
+	@echo "s5 gate: ok"
+
+# Strings in the store. A # in a string is not a use of a definition. The rules
+# use s4_add_all, s4_want, s4_state and s4_update.
+S5_STORE := $(S5)/strings/store
+S5_STORE_IN := test/s5/strings/store
+
+strings-store: $(patsubst %,$(S5_STORE)/%.ok,hash same update)
+
+$(S5_STORE):
+	mkdir -p $@
+
+# hash.sql has the hashed bytes, so the expected hashes do not come from langc.
+$(S5_STORE)/hash.ok: $(wildcard $(S5_STORE_IN)/hash.*) test/s4/update/tables.sql $(LANGC) Makefile | $(S5_STORE)
+	rm -f $@.want
+	cat test/s4/update/tables.sql $(S5_STORE_IN)/hash.sql | sqlite3 -bail $@.want
+	sqlite3 -bail $@.want "SELECT hash||' '||type_hash||' '||name FROM file JOIN made USING(key) ORDER BY line" > $@.sums
+	cmp $@.sums $(S5_STORE_IN)/hash.hashes
+	$(LANGC) hash $(S5_STORE_IN)/hash.rumor > $@.out
+	cmp $@.out $(S5_STORE_IN)/hash.hashes
+	$(LANGC) fmt $(S5_STORE_IN)/hash.rumor > $@.once
+	$(LANGC) hash $@.once > $@.again
+	cmp $@.again $(S5_STORE_IN)/hash.hashes
+	touch $@
+
+# The five tables after the adds, after an export to a new store, and after a
+# second add to the first store. That add compares the old dependencies.
+$(S5_STORE)/same.ok: $(wildcard $(S5_STORE_IN)/same.* $(S5_STORE_IN)/same/*.rumor test/s4/update/*.sql) $(LANGC) Makefile | $(S5_STORE)
+	rm -rf $@.db $@.dir $@.again $@.want
+	cat test/s4/update/tables.sql $(S5_STORE_IN)/same.sql | sqlite3 -bail $@.want
+	$(call s4_add_all,$@.db,$(patsubst %,$(S5_STORE_IN)/same/%.rumor,text user))
+	$(call s4_state,0)
+	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err
+	cmp $@.json $(S5_STORE_IN)/same.expected
+	test ! -s $@.err
+	diff -r $@.dir $(S5_STORE_IN)/same
+	for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+	$(call s4_add_all,$@.again,$(patsubst %,$@.dir/%.rumor,text user))
+	sqlite3 -bail $@.again < test/s4/update/state.sql | cmp - $@.rows
+	$(call s4_add_all,$@.db,$(patsubst %,$(S5_STORE_IN)/same/%.rumor,text user))
+	$(call s4_state,0)
+	touch $@
+
+# One byte of a string changes. The second run of the update changes nothing.
+$(S5_STORE)/update.ok: $(wildcard $(S5_STORE_IN)/update/*.sql $(S5_STORE_IN)/update/*/*.rumor test/s4/update/*.sql) $(LANGC) Makefile | $(S5_STORE)
+	$(call s4_want,$(S5_STORE_IN)/update)
+	$(call s4_add_all,$@.db,$(patsubst %,$(S5_STORE_IN)/update/old/%.rumor,base caller))
+	$(call s4_state,0)
+	$(call s4_update,$(S5_STORE_IN)/update,1,0)
+	$(call s4_state,1)
+	sqlite3 $@.db .dump > $@.before
+	$(call s4_update,$(S5_STORE_IN)/update,2,0)
+	sqlite3 $@.db .dump | cmp $@.before -
+	touch $@
+
+$(S5):
+	mkdir -p $(S5)
+
+$(S5_FORMS): $(S5)/term-%.form: $(S5_TERM)/%.rumor $(S5_TERM)/%.fmt $(LANGC) Makefile | $(S5)
+	$(LANGC) fmt $< > $@.once
+	cmp $@.once $(S5_TERM)/$*.fmt
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) fmt --check $@.once
+	touch $@
+
+$(S5_VALID): $(S5)/term-%.valid: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json $(S5_TERM)/$*.expected
+	test ! -s $@.err
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) check --json $@.once > $@.again
+	cmp $@.again $(S5_TERM)/$*.expected
+	touch $@
+
+$(S5_REFUSED): $(S5)/term-%.refused: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(S5_TERM)/%.stderr $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json $(S5_TERM)/$*.expected
+	cmp $@.err $(S5_TERM)/$*.stderr
+	$(s2_same)
 
 clean:
 	rm -rf $(BUILD)

@@ -18,7 +18,6 @@ static const Fault law_type = {"LAW_TYPE", "expected a path for a law", "give a 
 static const Fault contract_type = {"LAW_TYPE", "expected a path for a contract", "give a Path or PathP type"};
 static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected type", "use it where Fin n is expected; 0 and 1 are also the ends of I"};
 static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
-static const Fault later_string = {"NOT_YET", "a string has no type", "the base types arrive in S5; see docs/PLAN.md"};
 static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "import the item and use its name"};
 
 void fault(Kernel *k, Position at, const Fault *why)
@@ -298,7 +297,7 @@ static Judgement atom(Kernel *k, Scope *s, Term *t, Value *expected)
         j = numeral(k, token, expected);
         break;
     case STRING:
-        fault(k, t->at, &later_string);
+        j = string_term(k, token, expected);
         break;
     case INTERVAL:
         j.code = quote(k, &k->interval);

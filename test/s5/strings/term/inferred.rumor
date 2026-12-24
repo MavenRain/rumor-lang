@@ -1,0 +1,6 @@
+def left : Bytes 2 := first (pair "ab" "cde")
+def right : Bytes 3 := second (pair "ab" "cde")
+law lefts : Path (Bytes 2) left (cons 97 (cons 98 nil)) := refl
+law rights : Path (Bytes 3) right (cons 99 (cons 100 (cons 101 nil))) := refl
+law escaped : Path (Bytes 1) (first (pair "\n" "x")) (cons 10 nil) := refl
+law nothing : Path (Bytes 0) (first (pair "" "x")) nil := refl

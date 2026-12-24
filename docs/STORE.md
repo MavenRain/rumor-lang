@@ -39,7 +39,12 @@ changes:
    at its binder, so the outermost binder is `_v0`. The binders are
    `fun`, `line`, `let` and the function type with a name.
 4. A use of an earlier item is `#` and the content hash of that item.
-5. A built-in name, a number and a field name stay.
+5. A built-in name, a number, a string and a field name stay. A string
+   keeps its quotes and its escapes.
+
+Only a hash token is a reference to an item. A `#` in a string is a byte of
+that string, also when 64 hex digits come after it. Thus a string adds no
+row to `dependencies`, and `update` does not change it.
 
 A name means the innermost binder with that name. If there is none, it
 means an earlier item, and then a built-in name. The domain of a binder
@@ -96,14 +101,17 @@ hash.
 | The keyword `def`, `law` or `contract` | New | Same |
 | The content hash of a used item | New | New only if the type uses that item |
 
-A changed number or field name is a change of the body or of the type.
+A changed number, string or field name is a change of the body or of the
+type.
 Leading zeros and parentheses that `langc fmt` removes do not change a
 hash. Thus `Fin 02` and `Fin 2` have the same content hash.
 
 The hash is of the text, not of its value. The checker does not unfold a
 definition for the hash. In the example, `Set 2 Bool` and the name `Two`
-give different resolved texts, although `Two` is `Set 2 Bool`. Two items
-with the same resolved text have the same content hash.
+give different resolved texts, although `Two` is `Set 2 Bool`. In
+`Bytes 2`, the string `"Hi"` and `cons 72 (cons 105 nil)` are equal terms,
+but they also give different resolved texts. Two items with the same
+resolved text have the same content hash.
 
 ## Contracts
 
@@ -525,9 +533,9 @@ stored text. A definition with two names counts one time. A definition
 without a name also counts. The items of the checked files do not count.
 
 Before `update` changes the text of an affected definition, it compares the
-hashes in that text with the rows of that definition in `dependencies`. If
-the two sets are not equal, `update` refuses the store with `STORE_INVALID`
-and exit status 1, and the store does not change.
+hash tokens in that text with the rows of that definition in
+`dependencies`. If the two sets are not equal, `update` refuses the store
+with `STORE_INVALID` and exit status 1, and the store does not change.
 
 `update` finds callers with the rows of `dependencies`. If another program
 removed a row, a caller can keep its old version, and `update` does not

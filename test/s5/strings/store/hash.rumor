@@ -1,0 +1,7 @@
+def one : Bytes 1 := "a"
+
+def escapes : Bytes 5 := "\"\\\n\r\t"
+
+def marks : Bytes 12 := "one # -- one"
+
+def named : Bytes 65 := "#92626f1821ed93e303afd167c98b53f6be3da059e414ace77e47839ed28207fa"

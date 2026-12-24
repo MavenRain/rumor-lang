@@ -1,0 +1,9 @@
+import "text.rumor" (letter, phrase)
+
+law back : Path (Bytes 16) "letter # -- mark" phrase := refl
+
+def call : Bytes 16 := phrase
+
+law same : Path (Bytes 16) call "letter # -- mark" := refl
+
+law spelled : Path (Bytes 1) letter (cons 97 nil) := refl

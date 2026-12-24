@@ -1,0 +1,1 @@
+def s : List 4 (Fin 300) := "abc"

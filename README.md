@@ -25,6 +25,10 @@ item, and `langc query FORM ARG` reads the store. `langc export DIR` writes
 the modules of the store to source files. The checker uses a typing result
 again only in the same run. The [store text](docs/STORE.md) gives the rules.
 
+**S5 starts with string literals.** In a term, `"Hi\n"` has three bytes.
+It fits `Bytes 3` or any larger capacity. Each literal can hold at most
+256 bytes after decoding escapes.
+
 ## When to use Rumor
 
 | Task | Fit for the planned language |
@@ -54,17 +58,19 @@ build/langc check --json test/s2/lattice.rumor
 build/langc check --json test/s3/set-table.rumor
 build/langc hash test/s4/sets.rumor
 build/langc check --json test/s4/import/all.rumor
+build/langc check --json test/s5/strings/term/escapes.rumor
 build/langc --db build/try.db add test/s4/store/base.rumor
 build/langc --db build/try.db check --json test/s4/from/module.rumor
 build/langc --db build/try.db query name base.two
 build/langc --db build/try.db export build/try
 ```
 
-The gate prints one `gate: ok` line for each of s0, s1, s2, s3 and s4. The
+The gate prints one `gate: ok` line for each stage from s0 through s5. The
 version line is `rumor-lang 0.1.0 (S4 store)`. The checker accepts the
 laws in `lattice.rumor` and the 9 laws about sets and maps in
 `set-table.rumor`. The command `hash` prints one line for each item. The
-checker accepts `all.rumor`, which imports a file.
+checker accepts `all.rumor`, which imports a file. The six laws in
+`escapes.rumor` check the five escapes separately and together.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds

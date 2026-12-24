@@ -6,7 +6,7 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3 and S4)
+## Interface (S3, S4 and S5 strings)
 
 - `build/langc --version` prints `rumor-lang 0.1.0 (S4 store)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
@@ -23,8 +23,10 @@ Rumor targets gossip networks that send coded packets. See the
   grammar, the checker rules, the limits and the codes are in
   [SYNTAX.md](docs/SYNTAX.md).
 - S3 checks finite types, quotients, `select` and `trunc -1`. Other
-  truncation levels and strings give `NOT_YET`. A `contract` is checked as
-  a `law`.
+  truncation levels give `NOT_YET`. A `contract` is checked as a `law`.
+- In a term, a string literal must fit both the 256-byte limit and the
+  capacity of `Bytes n`. Each escape counts as one byte. Without an
+  expected type, the checker sets `n` to the decoded length.
 - `build/langc hash FILE` prints `HASH TYPEHASH NAME` for each item of an
   accepted file. `check` and `hash` load imports of files. A diagnostic in
   an imported file has a `file` field. [STORE.md](docs/STORE.md) gives the
@@ -42,12 +44,13 @@ Rumor targets gossip networks that send coded packets. See the
 ## Gate
 
 Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
-`s2 gate: ok`, `s3 gate: ok` and `s4 gate: ok`. The gate builds C99 with
-TinyCC and `-Wall -Werror`.
+`s2 gate: ok`, `s3 gate: ok`, `s4 gate: ok` and `s5 gate: ok`. The gate
+builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
-accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/` and
-`test/s3/`, a `.stderr` file beside a `.rumor` file means the checker
-must refuse it. An S3 case with a `.fmt` file tests only formatting.
+accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
+`test/s3/` and `test/s5/strings/term/`, a `.stderr` file beside a
+`.rumor` file means the checker must refuse it. In S3 and S5, a case
+with a `.fmt` file tests only formatting.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also
 means a refusal.

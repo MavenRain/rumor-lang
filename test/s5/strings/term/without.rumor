@@ -1,0 +1,3 @@
+def nothing : Bytes 0 := ""
+law exact : Path (Bytes 0) nothing nil := refl
+law roomy : Path (Bytes 4) "" nil := refl

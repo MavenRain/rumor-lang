@@ -1,4 +1,4 @@
-# Rumor syntax (S3 and S4)
+# Rumor syntax (S3, S4 and the strings of S5)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -23,7 +23,7 @@ tabs.
 | NAME | A letter or underscore, then letters, digits, underscores or single quotes. At most 255 bytes. |
 | QUALIFIED | Two or more names joined by dots with no spaces, as in `std.gossip`. At most 255 bytes. |
 | NUM | One or more decimal digits. |
-| STRING | Double quotes around printable ASCII on one line. The escapes are `\"`, `\\`, `\n`, `\r` and `\t`. |
+| STRING | Double quotes around printable ASCII on one line. The escapes are `\"`, `\\`, `\n`, `\r` and `\t`. In a term, a string is an element of `Bytes n`. |
 | HASH | `#` and exactly 64 hex digits. |
 | Punctuation | `(` `)` `{` `}` `,` `:` `:=` `->` `=>` `=`, and `-` before a digit |
 | Item keywords | `import` `as` `def` `law` `contract` |
@@ -211,7 +211,7 @@ These names are built in, and each one takes all its arguments:
 | `none`, `some x` | The elements of an `Option`. |
 | `inl x`, `inr y` | The elements of a `Sum`. |
 | `List n A` | The type of the lists of at most `n` elements of `A`. |
-| `Bytes n` | The same type as `List n (Fin 256)`. |
+| `Bytes n` | The same type as `List n (Fin 256)`. A string literal must fit both `n` and the limit of 256 decoded bytes. |
 | `Word` | The type of 32 bytes in nested pairs: `pair b0 (pair b1 ...)`. |
 | `nil`, `cons x l` | The elements of a `List` or of `Bytes`. |
 | `Set n A` | The type of the sets of at most `n` elements of `A`, and `over`. |
@@ -290,6 +290,25 @@ one less than `n`. Lists with different capacities have different types.
 In a table, `nil` is first. The first element of a list changes fastest:
 the order for `List 2 Bool` starts with `nil`, `cons false nil`,
 `cons true nil`, `cons false (cons false nil)`.
+
+In a term, a string is an element of `Bytes n`. It is the `cons` chain of
+its bytes. An escape is one byte: `\"` is 34, `\\` is 92, `\n` is 10, `\r`
+is 13 and `\t` is 9. Thus `refl` proves this law:
+
+```text
+def greeting : Bytes 8 := "Hi\n"
+
+law spelled : Path (Bytes 8) greeting (cons 72 (cons 105 (cons 10 nil))) := refl
+```
+
+`n` is the maximum number of bytes, so a shorter string is also accepted.
+A string with more than `n` bytes gives `LIST_FULL`. Without an expected
+type, `n` is the number of bytes in the string. Thus in
+`first (pair "Hi" "you")` the string `"Hi"` has the type `Bytes 2`. With a
+different expected type, such as `Bool` or `List 4 (Fin 300)`, the fault
+is `TYPE_MISMATCH`. The checker accepts at most 256 bytes in one string.
+It tests this limit first, so a longer string gives `LIMIT_SIZE` for each
+expected type.
 
 The capacity `n` in `Set n A` and `Map n K V` obeys the rule for
 `List n A`. `A`, `K` and `V` obey the rule for `Option A`. Two sets or two
@@ -465,7 +484,8 @@ canonicity. Both are open. They are risk K1 of the [design](DESIGN.md).
 A file and its canonical text each have at most 1048576 bytes. A file
 has at most 65536 syntax parts and a term nests at most 128 levels. Each
 arrow, `fun` or `line` body, part of a `let`, tube, field type and pair
-of parentheses adds a level.
+of parentheses adds a level. A string in a term has at most 256 bytes, and
+an escape is one byte.
 
 The checker gives each declaration 65536 units of fuel and at most 384
 nested steps. One check, with its imported files and stored items, uses at
@@ -496,7 +516,7 @@ for the total and `kernel limit reached` for each other limit.
 | `STORE_NAME` | `add` cannot make a module name from a file name, or two files give the same one. |
 | `STORE_CONFLICT` | The store has a different definition with this module and name. |
 | `STORE_INVALID` | DB is not a Rumor store, has a different version or is damaged. |
-| `LIMIT_SIZE` | A file, canonical text, name or number of parts above its limit. For `add`: a resolved text above 1048576 bytes. |
+| `LIMIT_SIZE` | A file, canonical text, name, string or number of parts above its limit. For `add`: a resolved text above 1048576 bytes. |
 | `NAME_UNKNOWN` | No local name, no earlier declaration and no built-in has this name. |
 | `NAME_DUPLICATE` | An earlier declaration or an imported item has the same name. |
 | `TYPE_MISMATCH` | A term does not have the necessary type. |
@@ -511,7 +531,7 @@ for the total and `kernel limit reached` for each other limit.
 | `FINITE_BOUND` | A capacity that is not a number from 0 to 65535. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
-| `LIST_FULL` | A `cons` where a list of capacity 0 is expected. |
+| `LIST_FULL` | A `cons` where a list of capacity 0 is expected, or a string with more bytes than the capacity of its type. |
 | `FIELD_TYPE` | A field without a finite type of at most 64 elements, or an observation without a fixed arrow between two such types. |
 | `FIELD_MAP` | A field without a table, with the wrong number of images or rows, or with an image, answer or next state that is out of range. |
 | `FIELD_LIMIT` | A signature with more than 16 fields. |
@@ -553,7 +573,6 @@ These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S5 | Strings. |
 | S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |

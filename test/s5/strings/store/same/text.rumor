@@ -1,0 +1,7 @@
+def breaks : Bytes 5 := "\"\\\n\r\t"
+
+def letter : Bytes 1 := "a"
+
+def mark : Bytes 65 := "#92626f1821ed93e303afd167c98b53f6be3da059e414ace77e47839ed28207fa"
+
+def phrase : Bytes 16 := "letter # -- mark"

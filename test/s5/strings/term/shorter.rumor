@@ -1,0 +1,4 @@
+def short : Bytes 8 := "abc"
+def row : List 4 (Fin 256) := "ab"
+law chain : Path (Bytes 8) short (cons 97 (cons 98 (cons 99 nil))) := refl
+law listed : Path (Bytes 4) row (cons 97 (cons 98 nil)) := refl

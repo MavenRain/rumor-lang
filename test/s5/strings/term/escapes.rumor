@@ -1,0 +1,6 @@
+law quote : Path (Bytes 1) "\"" (cons 34 nil) := refl
+law backslash : Path (Bytes 1) "\\" (cons 92 nil) := refl
+law newline : Path (Bytes 1) "\n" (cons 10 nil) := refl
+law return : Path (Bytes 1) "\r" (cons 13 nil) := refl
+law tab : Path (Bytes 1) "\t" (cons 9 nil) := refl
+law together : Path (Bytes 7) "a\"\\\n\r\tb" (cons 97 (cons 34 (cons 92 (cons 10 (cons 13 (cons 9 (cons 98 nil))))))) := refl

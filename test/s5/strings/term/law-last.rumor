@@ -1,0 +1,1 @@
+law bad : Path (Bytes 3) "abc" "abd" := refl

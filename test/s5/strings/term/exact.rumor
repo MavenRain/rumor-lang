@@ -1,0 +1,2 @@
+def hello : Bytes 5 := "hello"
+law chain : Path (Bytes 5) hello (cons 104 (cons 101 (cons 108 (cons 108 (cons 111 nil))))) := refl

@@ -210,6 +210,10 @@ Judgement word_type(Kernel *k);
 Judgement list_term(Kernel *k, Scope *s, Position at, Operation op, Term **args, Value *expected);
 Schema *tail_schema(Kernel *k, Schema *p);
 
+/* The list of the bytes of a STRING token. Without an expected type, the
+   capacity is the number of bytes. */
+Judgement string_term(Kernel *k, Token token, Value *expected);
+
 /* A MAPPING or a SUBSET. The arguments are the capacity and the parts.
    F_OVER needs an expected type of one of the two shapes. */
 Judgement store_type(Kernel *k, Scope *s, Shape shape, Term **args);

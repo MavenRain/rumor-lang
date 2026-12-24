@@ -9,10 +9,12 @@ Schema *index_schema(Kernel *k, Count *count)
     return p;
 }
 
-enum { BYTE_VALUES = 256, WORD_BYTES = 32 };
+enum { BYTE_VALUES = 256, WORD_BYTES = 32, STRING_BOUND = 256 };
 
 static const Fault finite_bound = {"FINITE_BOUND", "invalid capacity", "use a decimal capacity from 0 to 65535"};
 static const Fault list_full = {"LIST_FULL", "list capacity exhausted", "increase the capacity or use nil"};
+static const Fault string_full = {"LIST_FULL", "a string is longer than its type", "use a type with room for each byte"};
+static const Fault string_size = {"LIMIT_SIZE", "a string exceeds 256 bytes", "use at most 256 bytes after the escapes"};
 
 Schema *make_schema(Kernel *k, Shape shape, Schema *a, Schema *b, unsigned n)
 {
@@ -384,6 +386,56 @@ Judgement list_term(Kernel *k, Scope *s, Position at, Operation op, Term **args,
     j.code = operation(k, op, x, y, NULL);
     j.type = expected;
     return j;
+}
+
+/* The lexer permits \n, \r, \t, \" and \\ and no other escape. */
+static unsigned escaped(char c)
+{
+    switch (c) {
+    case 'n':
+        return 10;
+    case 'r':
+        return 13;
+    case 't':
+        return 9;
+    default:
+        return (unsigned char)c;
+    }
+}
+
+/* The token has its quotes. The result is the number of bytes. */
+static unsigned string_bytes(Kernel *k, Token token, unsigned bytes[STRING_BOUND])
+{
+    const char *data = token.text.data;
+    unsigned n = 0;
+    size_t i;
+    for (i = 1; i + 1 < token.text.len; i++) {
+        spend(k);
+        if (n == STRING_BOUND)
+            fault(k, token.at, &string_size);
+        if (data[i] == '\\')
+            bytes[n++] = escaped(data[++i]);
+        else
+            bytes[n++] = (unsigned char)data[i];
+    }
+    return n;
+}
+
+Judgement string_term(Kernel *k, Token token, Value *expected)
+{
+    unsigned bytes[STRING_BOUND];
+    unsigned n = string_bytes(k, token, bytes);
+    Schema *byte = index_schema(k, natural(k, BYTE_VALUES));
+    Schema *p = expected != NULL ? schema_of(expected) : make_schema(k, WORDS, byte, NULL, n);
+    Value *v;
+    if (p == NULL || p->shape != WORDS || !same_schema(k, p->a, byte))
+        fault(k, token.at, &type_mismatch);
+    if (n > p->bound)
+        fault(k, token.at, &string_full);
+    v = finite_node(k, F_NIL, NULL, NULL, NULL);
+    while (n > 0)
+        v = finite_node(k, F_CONS, number_value(k, natural(k, bytes[--n])), v, NULL);
+    return known(k, v, expected != NULL ? expected : quotient(k, p));
 }
 
 static Schema *need_map(Kernel *k, Position at, Value *type)

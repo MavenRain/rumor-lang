@@ -1,0 +1,4 @@
+def   plain : Bytes 5 :=   ( "hello" )
+def nothing : Bytes 0 := (("")) def marks : T :=
+  f ("a -- b")   ("\"\\\n\r\t")
+law  spaced : Path (Bytes 4) (" \" ") ("\\n") := refl

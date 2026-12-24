@@ -258,13 +258,14 @@ static void name_modules(Store *s, const Unit *units)
    gets this set. An old one must already have exactly this set. */
 static void dependencies(Store *s, Text owner, Text text, int fresh)
 {
-    size_t i;
+    Lexer lexer = lexer_of(text);
+    Token t;
     run(s, "DELETE FROM temp.refs");
-    for (i = 0; i < text.len; i++)
-        if (text.data[i] == '#') {
-            Text dep = {text.data + i + 1, HASH_LEN};
+    /* Only a HASH token is a reference. A string can hold the same bytes. */
+    for (t = lex(&lexer); t.kind != END && t.kind != BAD; t = lex(&lexer))
+        if (t.kind == HASH) {
+            Text dep = {t.text.data + 1, HASH_LEN};
             change(s, "INSERT INTO temp.refs VALUES(?) ON CONFLICT(dep) DO NOTHING", &dep, 1);
-            i += HASH_LEN;
         }
     if (fresh)
         change(s, "INSERT INTO dependencies(owner,dep) SELECT ?,dep FROM temp.refs", &owner, 1);
