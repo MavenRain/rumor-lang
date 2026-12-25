@@ -1,7 +1,11 @@
 import "../../../std/packet.rumor" (Row)
 import "../../../std/packet_mode.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/decode_program.rumor"
 -- The limit of the mode decode: index and a table of the numbers 0 to 256 on grid 0 give the remainders of a coded row as a row of numbers.
 -- These are only the remainders from 0 to 256. The rational row from before the residue does not come back.
+-- The checker accepts this read because DPacket is a plain product and each file can import its functions. The slice S21 of docs/PLAN.md adds a type whose content only its own module can read. Then this read must be refused.
+-- Until then a run gives a DProgram the outcome and no packet (std/decode_program.rumor). The type does not keep the rows out: the law held below shows a DProgram that gives a row of its packet.
 def Lift (n : Size) (m : Size) : Type := box (power n (grid 0)) m
 def lift_1 : Lift 1 0 := table (fun (i : Fin 1) => 0)
 def lift_twice (n : Size) (m : Size) : Lift n m -> Lift (plus n n) (plus m n) := fun (t : Lift n m) => concat (widen t) (table (fun (i : Fin n) => times (grid 0) (nth t i) n))
@@ -13,3 +17,6 @@ def grid_row : DPacket 5 2 2 2 -> Row 2 2 0 256 := fun (p : DPacket 5 2 2 2) => 
 def closed : DPacket 5 2 2 2 := dpacket 5 2 2 2 (table (fun (i : Fin 3) => table (fun (j : Fin 4) => select j {1, 0, 200, 256})))
 def remainders : Row 2 2 0 256 := table (fun (j : Fin 4) => select j {1, 0, 200, 256})
 law lifted : Path (Row 2 2 0 256) (grid_row closed) remainders := refl
+-- The same limit for a DProgram: a file that has a packet can make a program that holds it, and this program gives a row for each outcome.
+def holds : DPacket 5 2 2 2 -> DProgram (DRow 2 2) := fun (p : DPacket 5 2 2 2) => fun (o : Outcome) => drow_at 5 2 2 2 p 0
+law held : Path (DProgram (DRow 2 2)) (holds closed) (fun (o : Outcome) => table (fun (j : Fin 4) => select j {1, 0, 200, 256})) := refl

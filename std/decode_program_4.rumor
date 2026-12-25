@@ -1,0 +1,19 @@
+import "coding.rumor"
+import "packet_mode.rumor"
+import "settle.rumor"
+import "settle_4.rumor"
+import "decode_program.rumor"
+-- A program on a topic in decode mode for k = 4 messages of 1 byte. decode_program.rumor says what the program gets, and has the reception.
+def DProgram_4 : Type -> Type := fun (A : Type) => Outcome_4 -> A
+def DRun_4 (g : Size) (m : Size) : Type 1 := Hash_4 -> Signed_4 -> DReception g 4 1 m -> (A : Type) -> DProgram_4 A -> A
+def drun_4_with (g : Size) (m : Size) : Settle_4 m -> DRun_4 g m :=
+  fun (settle : Settle_4 m) => fun (h : Hash_4) => fun (d : Signed_4) => fun (r : DReception g 4 1 m) => fun (A : Type) => fun (P : DProgram_4 A) => P (settle h d (first r))
+-- The closed names, for 3 and 5 rows. Use these and not drun_4_with, for the reason that decode_program.rumor gives.
+def drun_4_3 (g : Size) : DRun_4 g 3 := drun_4_with g 3 settle_4_3
+def drun_4_5 (g : Size) : DRun_4 g 5 := drun_4_with g 5 settle_4_5
+
+-- Two receptions with the same outcome give the same result for each program.
+def same_result_4 (g : Size) (m : Size) : (settle : Settle_4 m) -> (h : Hash_4) -> (d : Signed_4) -> (x : DReception g 4 1 m) -> (y : DReception g 4 1 m) -> Path Outcome_4 (settle h d (first x)) (settle h d (first y)) ->
+  (A : Type) -> (P : DProgram_4 A) -> Path A (drun_4_with g m settle h d x A P) (drun_4_with g m settle h d y A P) :=
+  fun (settle : Settle_4 m) => fun (h : Hash_4) => fun (d : Signed_4) => fun (x : DReception g 4 1 m) => fun (y : DReception g 4 1 m) => fun (e : Path Outcome_4 (settle h d (first x)) (settle h d (first y))) =>
+  fun (A : Type) => fun (P : DProgram_4 A) => line (t : I) => P (at e t)

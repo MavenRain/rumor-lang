@@ -10,9 +10,11 @@ decode_8_use.rumor 4
 decode_laws_2.rumor 12
 decode_laws_4.rumor 12
 decode_laws_8.rumor 5
+decode_program_4_laws.rumor 6
+decode_program_laws.rumor 10
 packet_mode_8.rumor 1
 packet_mode_control.rumor 0
-packet_mode_index.rumor 1
+packet_mode_index.rumor 2
 packet_mode_laws.rumor 11
 packet_mode_sizes.rumor 1
 packet_residue_laws.rumor 18

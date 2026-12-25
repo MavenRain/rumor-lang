@@ -888,8 +888,9 @@ law height : Path (box (grid 0) 4) (nth (fold corner) 1) 1 := refl
 These rules apply to the type:
 
 - `cut M m` has a meaning only after `by`, for a signature of cells. In
-  another place, or after a `cocell`, `cut` is an unknown name and the
-  code is `NAME_UNKNOWN`.
+  another place, or after a `cocell`, `cut` with two arguments is an
+  unknown name and the code is `NAME_UNKNOWN`. With another number of
+  arguments the code is `FINITE_ARGS`.
 - `M` must be a grid or a power of a grid. If not, the code is
   `GRID_EXPECT`. `m` is a size.
 - Each cell must have an image function. If a cell has none, or has a
@@ -923,8 +924,9 @@ histories of an `append` must have the same cells and the same `M`. If
 not, the code is `TYPE_MISMATCH`.
 
 In `repeat g h`, `g` is a number on `grid 0`. A number on another grid
-gives `CUT_REPEAT`. `repeat (minus 1) h` is the inverse of `h`. The term
-`minus h` gives `TYPE_MISMATCH`.
+gives `CUT_REPEAT`, and a number modulo `p` gives `TYPE_MISMATCH`.
+`repeat (minus 1) h` is the inverse of `h`. The term `minus h` gives
+`TYPE_MISMATCH`.
 
 ```rumor
 def Amount : Type := box (grid 0) 3
@@ -1124,7 +1126,7 @@ for the total and `kernel limit reached` for each other limit.
 | `NUMBER_EXPECT` | A number other than 0 or 1 where no type is expected. |
 | `FINITE_INDEX` | A number that is not less than `n` where `Fin n` is expected, or not less than the size of `M` where `carrier M` is expected. |
 | `FINITE_DIGITS` | A size or an element of a finite type with more than 128 digits. A `p` of `mod p` with so many digits gives `SIZE_LIMIT`, and a numeral at `carrier (mod p)` gives `FINITE_INDEX`. |
-| `FINITE_ARGS` | A built-in name with too few or too many arguments. |
+| `FINITE_ARGS` | A built-in name with too few or too many arguments. The size names `plus`, `mul` and `pow2` are different: as a term they give `NAME_UNKNOWN`, and where a size is necessary they give `SIZE_EXPECT`. |
 | `FINITE_BOUND` | A capacity that is not a size from 0 to 65535. |
 | `SIZE_EXPECT` | A size was necessary: a grid exponent, a vector length, the `p` of `mod p` or `residue p x`, the bound of a box or a `cut`, a name or a formula after `Fin`, or a size of a size family. |
 | `SIZE_LIMIT` | A size above `2^62 - 1`, also as the bound of a sum, a `repeat` or a history. |
@@ -1152,7 +1154,7 @@ for the total and `kernel limit reached` for each other limit.
 | `CELL_FIELD` | A `push` of a cell that the signature does not have. |
 | `CELL_EXPECT` | A history was necessary, or `empty` is in a place where no cell quotient is expected. |
 | `CUT_EXPECT` | A cell with an image function, and a grid, `mod p` or a power without a `cut` after `by`. |
-| `CUT_REPEAT` | A `repeat` of a history by a number that is not on `grid 0`. |
+| `CUT_REPEAT` | A `repeat` of a history by a number on a grid that is not `grid 0`. A number modulo `p` gives `TYPE_MISMATCH`. |
 | `IMAGE_OPEN` | An image function that uses a variable of a `fun` that contains it. |
 | `COCELL_EXPECT` | A behaviour was necessary, or `unfold` has a presentation that is not a known signature of cocells. |
 | `OBS_FIELD` | An `observe` of an observation that the signature does not have. |
@@ -1212,6 +1214,15 @@ in `std`:
   bytes and 1 to 3 rows. `settle_4.rumor` does this for 4 messages of 1
   byte and 3 or 5 rows, with `not_yet_4`, `polluted_4` and `decoded_4`.
   `settle_bytes.rumor` has lemmas for them.
+- `decode_program.rumor`: `DProgram`, a program that gets only this
+  outcome, and `drun_1`, `drun_2` and `drun_3`, which settle the received
+  rows and run the program. `decode_program_4.rumor` does this for 4
+  messages, with `DProgram_4`, `drun_4_3` and `drun_4_5`. A run gives the
+  program no packet, but the type does not hide the rows: a program that is
+  made from a packet can hold it. Do not use `drun_with` and `drun_4_with`
+  for this: they take the settle function from the caller, and such a
+  function can put rows into an outcome. See
+  [DESIGN.md section 5.6](DESIGN.md#56-the-classical-case).
 - `packet_mode.rumor`: `DPacket`, a packet of the mode `decode`.
   `packet_residue.rumor` maps an exact packet to it.
 - `span_type.rumor`: `Span m` for the mode `decode`, with `learn_2`,

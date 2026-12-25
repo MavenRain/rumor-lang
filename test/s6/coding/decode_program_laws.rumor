@@ -1,0 +1,50 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/decode_program.rumor"
+import "settle_false.rumor" (toy, words, signed_words, sent, arrived)
+import "settle_decode.rumor" (four, sign)
+-- A program on a topic in decode mode gets only the outcome (DESIGN.md 5.6, D6). In each law but received_rows and replies, the program and the type of its result are variables.
+def Seen : Type 1 := (A : Type) -> DProgram A -> A
+-- gives o: each program runs on the outcome o.
+def gives : Outcome -> Seen := fun (o : Outcome) => fun (A : Type) => fun (P : DProgram A) => P o
+
+-- Two receptions with the same outcome give the same result, for each settle function, each digest function and each pair of signed digests.
+def Same (m : Size) : Type 1 := (settle : Settle m) -> (h : Hash) -> (d : Signed) -> (x : DReception 5 2 2 m) -> (y : DReception 5 2 2 m) -> Path Outcome (settle h d (first x)) (settle h d (first y)) -> Seen
+def left (m : Size) : Same m := fun (settle : Settle m) => fun (h : Hash) => fun (d : Signed) => fun (x : DReception 5 2 2 m) => fun (y : DReception 5 2 2 m) => fun (e : Path Outcome (settle h d (first x)) (settle h d (first y))) => drun_with 5 m settle h d x
+def right (m : Size) : Same m := fun (settle : Settle m) => fun (h : Hash) => fun (d : Signed) => fun (x : DReception 5 2 2 m) => fun (y : DReception 5 2 2 m) => fun (e : Path Outcome (settle h d (first x)) (settle h d (first y))) => drun_with 5 m settle h d y
+def middle (m : Size) : Path (Same m) (left m) (right m) := line (t : I) => fun (settle : Settle m) => fun (h : Hash) => fun (d : Signed) => fun (x : DReception 5 2 2 m) => fun (y : DReception 5 2 2 m) => fun (e : Path Outcome (settle h d (first x)) (settle h d (first y))) =>
+  fun (A : Type) => fun (P : DProgram A) => at (same_result 5 m settle h d x y e A P) t
+law same_1 : Path (Same 1) (left 1) (right 1) := middle 1
+law same_2 : Path (Same 2) (left 2) (right 2) := middle 2
+law same_3 : Path (Same 3) (left 3) (right 3) := middle 3
+
+-- The rows of a reception: the rows of the first packet and then the rows of the next one.
+law received_rows : Path (DPacket 5 2 2 1 -> DPacket 5 2 2 0 -> Rows 3 2 2)
+  (fun (p : DPacket 5 2 2 1) => fun (q : DPacket 5 2 2 0) => first (dreceive_next 5 2 2 2 0 (dreceive 5 2 2 1 p) q))
+  (fun (p : DPacket 5 2 2 1) => fun (q : DPacket 5 2 2 0) => table (fun (i : Fin 3) => select i {dsrc 5 2 2 1 p, dtgt 5 2 2 1 p, dsrc 5 2 2 0 q})) := refl
+
+-- Closed receptions. The source sends a packet with 2 rows, and a relay makes a packet with 1 row from it. altered is the first packet with a false symbol.
+def source : DPacket 5 2 2 1 := dpacket 5 2 2 1 (encode_2 2 2 sent (symbols_of words))
+def relay : DPacket 5 2 2 0 := drecode_2 5 2 2 0 (table (fun (i : Fin 1) => table (fun (j : Fin 2) => select j {3, 5}))) source
+def altered : DPacket 5 2 2 1 := dpacket 5 2 2 1 (arrived 0 0)
+def enough : DReception 5 2 2 3 := dreceive_next 5 2 2 2 0 (dreceive 5 2 2 1 source) relay
+def short : DReception 5 2 2 1 := dreceive 5 2 2 0 relay
+def false_digest : DReception 5 2 2 2 := dreceive 5 2 2 1 altered
+-- In arrived 0 0, x + y grows by 5 and x + 2y stays fixed for the first bytes x and y.
+-- So x grows by 10 and y drops by 5.
+def altered_words : Messages := four 110 101 97 103
+def false_rows : DReception 5 2 2 3 := dreceive_next 5 2 2 2 0 false_digest relay
+law gives_decoded : Path Seen (drun_3 5 toy signed_words enough) (gives (decoded words)) := refl
+-- These two are for each digest function and each pair of signed digests.
+law gives_not_yet : Path (Hash -> Signed -> Seen) (fun (h : Hash) => fun (d : Signed) => drun_1 5 h d short) (fun (h : Hash) => fun (d : Signed) => gives (not_yet 1)) := refl
+law gives_polluted : Path (Hash -> Signed -> Seen) (fun (h : Hash) => fun (d : Signed) => drun_3 5 h d false_rows) (fun (h : Hash) => fun (d : Signed) => gives polluted) := refl
+-- The rows of false_digest agree, and only the digest refuses them.
+law gives_polluted_digest : Path Seen (drun_2 5 toy signed_words false_digest) (gives polluted) := refl
+law gives_altered : Path Seen (drun_2 5 toy (sign toy altered_words) false_digest) (gives (decoded altered_words)) := refl
+
+-- One program: the first byte of the first message, or 0 if there is no message.
+def first_byte : DProgram Byte := fun (o : Outcome) => select (first o) {0, 0, 0, first (first (second o))}
+law replies : Path (Product Byte (Product Byte Byte))
+  (pair (drun_3 5 toy signed_words enough Byte first_byte) (pair (drun_1 5 toy signed_words short Byte first_byte) (drun_2 5 toy signed_words false_digest Byte first_byte)))
+  (pair 100 (pair 0 0)) := refl

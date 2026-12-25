@@ -1,0 +1,42 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/decode_program.rumor"
+import "../../../std/decode_program_4.rumor"
+import "settle_false.rumor" (toy)
+import "settle_4_decode.rumor" (steps, bytes_as_4, sign_4)
+-- The laws of decode_program_laws.rumor for k = 4 messages of 1 byte. The program and the type of its result are variables in each law.
+def Seen_by_4 : Type 1 := (A : Type) -> DProgram_4 A -> A
+-- gives_4 o: each program runs on the outcome o.
+def gives_4 : Outcome_4 -> Seen_by_4 := fun (o : Outcome_4) => fun (A : Type) => fun (P : DProgram_4 A) => P o
+
+-- Two receptions with the same outcome give the same result, for each settle function, each digest function and all signed digests.
+def Same_4 (m : Size) : Type 1 := (settle : Settle_4 m) -> (h : Hash_4) -> (d : Signed_4) -> (x : DReception 5 4 1 m) -> (y : DReception 5 4 1 m) -> Path Outcome_4 (settle h d (first x)) (settle h d (first y)) -> Seen_by_4
+def left_4 (m : Size) : Same_4 m := fun (settle : Settle_4 m) => fun (h : Hash_4) => fun (d : Signed_4) => fun (x : DReception 5 4 1 m) => fun (y : DReception 5 4 1 m) => fun (e : Path Outcome_4 (settle h d (first x)) (settle h d (first y))) => drun_4_with 5 m settle h d x
+def right_4 (m : Size) : Same_4 m := fun (settle : Settle_4 m) => fun (h : Hash_4) => fun (d : Signed_4) => fun (x : DReception 5 4 1 m) => fun (y : DReception 5 4 1 m) => fun (e : Path Outcome_4 (settle h d (first x)) (settle h d (first y))) => drun_4_with 5 m settle h d y
+def middle_4 (m : Size) : Path (Same_4 m) (left_4 m) (right_4 m) := line (t : I) => fun (settle : Settle_4 m) => fun (h : Hash_4) => fun (d : Signed_4) => fun (x : DReception 5 4 1 m) => fun (y : DReception 5 4 1 m) => fun (e : Path Outcome_4 (settle h d (first x)) (settle h d (first y))) =>
+  fun (A : Type) => fun (P : DProgram_4 A) => at (same_result_4 5 m settle h d x y e A P) t
+law same_4_3 : Path (Same_4 3) (left_4 3) (right_4 3) := middle_4 3
+law same_4_5 : Path (Same_4 5) (left_4 5) (right_4 5) := middle_4 5
+
+-- Closed receptions. A source sends a packet with 4 rows, and a relay makes packets with 1 row and with 3 rows from it.
+def words_4 : Messages_4 := bytes_as_4 100 101 102 103
+def hash_4 : Hash_4 := fun (b : Byte) => toy (pair b 0)
+def signed_4 : Signed_4 := sign_4 hash_4 words_4
+def source_of : Messages_4 -> DPacket 5 4 1 3 := fun (m : Messages_4) => dpacket 5 4 1 3 (encode_4 4 1 steps (symbols_4 m))
+def one_row : DPacket 5 4 1 3 -> DPacket 5 4 1 0 := drecode_4 5 4 1 0 (table (fun (i : Fin 1) => table (fun (j : Fin 4) => select j {3, 5, 7, 11})))
+def three_rows : DPacket 5 4 1 3 -> DPacket 5 4 1 2 := drecode_4 5 4 1 2 (table (fun (i : Fin 3) => table (fun (j : Fin 4) => select i {select j {1, 0, 0, 2}, select j {0, 1, 0, 3}, select j {0, 0, 1, 4}})))
+def with_row : Messages_4 -> DPacket 5 4 1 0 -> DReception 5 4 1 5 := fun (m : Messages_4) => fun (q : DPacket 5 4 1 0) => dreceive_next 5 4 1 4 0 (dreceive 5 4 1 3 (source_of m)) q
+def enough_4 : DReception 5 4 1 5 := with_row words_4 (one_row (source_of words_4))
+def short_4 : DReception 5 4 1 3 := dreceive 5 4 1 2 (three_rows (source_of words_4))
+-- The coefficients of the last row are correct, and its symbol is false.
+def false_rows_4 : DReception 5 4 1 5 := with_row words_4 (dpacket 5 4 1 0 (table (fun (i : Fin 1) => table (fun (j : Fin 5) => select j {1, 2, 3, 4, 0}))))
+-- All rows agree, but they come from other messages. Only the digests refuse them.
+def other_4 : Messages_4 := bytes_as_4 100 101 102 104
+def false_digest_4 : DReception 5 4 1 5 := with_row other_4 (one_row (source_of other_4))
+law gives_decoded_4 : Path Seen_by_4 (drun_4_5 5 hash_4 signed_4 enough_4) (gives_4 (decoded_4 words_4)) := refl
+-- These two are for each digest function and all signed digests.
+law gives_not_yet_4 : Path (Hash_4 -> Signed_4 -> Seen_by_4) (fun (h : Hash_4) => fun (d : Signed_4) => drun_4_3 5 h d short_4) (fun (h : Hash_4) => fun (d : Signed_4) => gives_4 (not_yet_4 3)) := refl
+law gives_polluted_4 : Path (Hash_4 -> Signed_4 -> Seen_by_4) (fun (h : Hash_4) => fun (d : Signed_4) => drun_4_5 5 h d false_rows_4) (fun (h : Hash_4) => fun (d : Signed_4) => gives_4 polluted_4) := refl
+law gives_polluted_digest_4 : Path Seen_by_4 (drun_4_5 5 hash_4 signed_4 false_digest_4) (gives_4 polluted_4) := refl

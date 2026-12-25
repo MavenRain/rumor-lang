@@ -128,7 +128,9 @@ h-proposition is `trunc -1 A`.
   `learn_2`, `sum_2`, `inside_2` and the same for 4 and 8 columns. The type
   also has tables that are not reduced, and the checker does not refuse
   them. On those tables L7 is false and a row can be lost, so make each
-  span from `nothing`. The mode `exact` is open (DECIDE-23).
+  span from `nothing`. DECIDE-23 gives the rule: only reduced forms, and
+  for the mode `exact` the reduced forms modulo several primes. S6 does not
+  have these two parts yet.
 - `Mesh`: cells `graft` and `prune` over a monoid in which the last cell
   for each edge wins.
 
@@ -274,6 +276,21 @@ A topic names its observation, and this sets the cost of the wire:
   no h, and `packet_residue` maps an exact packet to its residue. The type
   refuses the rational rows, but it does not hide the coded rows: `drow_at`
   gives a row over F_p, and `index` gives its remainders from 0 to p - 1.
+  For two messages of two bytes each, a program on a `decode` topic has
+  type `DProgram A` from `std/decode_program.rumor`. For four messages of
+  one byte each, it has type `DProgram_4 A` from `std/decode_program_4.rumor`.
+  In both cases the library settles the received packets and passes only
+  the outcome to the program. This is `NotYet` with the rank, `Polluted`,
+  or the decoded messages. S6 has both types and their laws. The topics
+  come in a later slice.
+  The intended rule is that only the library relays and recodes. S6 does
+  not check this rule.
+  Limit: a program that imports `std/packet_mode.rumor` can still take a
+  packet and read a row. It can also recode a packet with `drecode_2` and
+  make a packet from its own rows with `dpacket`. A program that is made
+  from a packet can hold it. S21 adds a type whose content only its own
+  module can read. It completes the requirement that programs observe only
+  the messages.
 
 ### 5.7 What this coding costs
 
@@ -571,10 +588,10 @@ DECIDE-21 to DECIDE-25 give those of S6.
 | DECIDE-19 | Number limit 2^62 - 1 | A larger bound gives `SIZE_LIMIT`. This refuses c = 127 with h = 5. |
 | DECIDE-20 | L11 | A property of the typing rules, with counted closed laws at the bound and refusals at the bound + 1. |
 | DECIDE-21 | Numbers modulo p | Decided. Owner answers of 2026-12-25: a built-in type with sum, product, `residue` and `index`, as a stated exception. p is an odd prime, and the first p is 257. Default of S6, not an owner answer: p is at most 65535. |
-| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. |
-| DECIDE-23 | What `Span` observes | Decided for `decode`: the reduced echelon form over F_p. Open for `exact`. |
+| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. Second owner answer of 2026-12-25: exact elimination over the rationals is part of S6, and solving modulo several primes is accepted as the final method. This part is not built yet, and S6 is not complete before it. |
+| DECIDE-23 | What `Span` observes | Decided. For `decode`: the reduced echelon form over F_p. Owner answers of 2026-12-25: `Span m` allows only reduced forms, and for `exact` it is the echelon forms modulo several primes, with laws for the witnesses. State of S6: these two answers are not built yet. The type of `decode` still allows tables that are not reduced, and there is no `Span` for `exact`. |
 | DECIDE-24 | Digests in decode | Decided. Owner answer of 2026-12-25: the digest function and the signed digests are inputs. The real hash comes with S8. |
-| DECIDE-25 | Mode of a packet | The mode is in the type. An `exact` packet is the `Packet` of S5. |
+| DECIDE-25 | Mode of a packet | Decided. The mode is in the type. An `exact` packet is the `Packet` of S5. Owner answer of 2026-12-25: in S6 a program on a `decode` topic gets only the outcome (`DProgram` or `DProgram_4`). A type whose content only its own module can read is a separate later slice, S21. Until then a program that imports the packet module can read a row. |
 
 ## 15. Risks
 

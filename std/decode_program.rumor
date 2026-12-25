@@ -1,0 +1,27 @@
+import "coding.rumor"
+import "packet_mode.rumor"
+import "settle.rumor"
+-- A program on a topic in decode mode (docs/DESIGN.md 5.6), for k = 2 messages of 2 bytes. decode_program_4.rumor has k = 4.
+-- Its only input is the outcome of the last step of decode. A is the type of its result.
+def DProgram : Type -> Type := fun (A : Type) => Outcome -> A
+
+-- The received rows of generation g, m rows: those of the first packet and then those of each later packet. The tag refuses a packet of another generation.
+def DReception (g : Size) (k : Size) (s : Size) (m : Size) : Type := Product (Rows m k s) (Mark g k)
+def dreceive (g : Size) (k : Size) (s : Size) (n : Size) : DPacket g k s n -> DReception g k s (plus n 1) := fun (p : DPacket g k s n) => pair (first p) (mark g k)
+def dreceive_next (g : Size) (k : Size) (s : Size) (m : Size) (n : Size) : DReception g k s m -> DPacket g k s n -> DReception g k s (plus m (plus n 1)) :=
+  fun (r : DReception g k s m) => fun (p : DPacket g k s n) => pair (concat (first r) (first p)) (mark g k)
+
+-- A run settles the reception first and gives only the outcome to the program. The topic gives the digest function and the signed digests, and not the program.
+def DRun (g : Size) (m : Size) : Type 1 := Hash -> Signed -> DReception g 2 2 m -> (A : Type) -> DProgram A -> A
+def drun_with (g : Size) (m : Size) : Settle m -> DRun g m :=
+  fun (settle : Settle m) => fun (h : Hash) => fun (d : Signed) => fun (r : DReception g 2 2 m) => fun (A : Type) => fun (P : DProgram A) => P (settle h d (first r))
+-- The closed names. Use these and not drun_with: drun_with takes the settle function from the caller, and such a function can put rows into an outcome.
+def drun_1 (g : Size) : DRun g 1 := drun_with g 1 settle_1
+def drun_2 (g : Size) : DRun g 2 := drun_with g 2 settle_2
+def drun_3 (g : Size) : DRun g 3 := drun_with g 3 settle_3
+
+-- Two receptions with the same outcome give the same result for each program.
+def same_result (g : Size) (m : Size) : (settle : Settle m) -> (h : Hash) -> (d : Signed) -> (x : DReception g 2 2 m) -> (y : DReception g 2 2 m) -> Path Outcome (settle h d (first x)) (settle h d (first y)) ->
+  (A : Type) -> (P : DProgram A) -> Path A (drun_with g m settle h d x A P) (drun_with g m settle h d y A P) :=
+  fun (settle : Settle m) => fun (h : Hash) => fun (d : Signed) => fun (x : DReception g 2 2 m) => fun (y : DReception g 2 2 m) => fun (e : Path Outcome (settle h d (first x)) (settle h d (first y))) =>
+  fun (A : Type) => fun (P : DProgram A) => line (t : I) => P (at e t)

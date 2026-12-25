@@ -58,7 +58,7 @@ status, position, code and hint agree.
 | S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, built-in finite types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
 | S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
 | S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 count in `laws_discharged`. L11 is a property of the trusted typing rules: closed laws at the bound count, and fixtures at the bound + 1 must be refused. Domain checks D1 to D3. |
-| S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4 to D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
+| S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4, D5 and the S6 part of D6. S21 completes D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
 | S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
 | S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
 | S9 | Own wire format and target T2 (WASI runtime, one process for each peer, loopback TCP). | Law L13 and altered frames. The S7 programs reach the T1 results for a run without loss. A stopped peer gives `PeerGone`. |
@@ -73,6 +73,7 @@ status, position, code and hint agree.
 | S18 | `docs/TOKENS.md`: equal programs in Rumor, Python and Rust. | Each program passes the same T1 cases. Count with one fixed tokenizer and record its version. |
 | S19 | Full Glue and univalence, local truncation, square packets with `fill` and the proposed primitive Tw(2). The exact row form and the wire row form equal by univalence. | Inverse and transport laws. Corner and edge laws of `fill`. Transport L6 across the two row forms. Compare reduction with defined Tw(2). Keep K1 open without a model argument. |
 | S20 | Publication: funding files, llms.txt, OpenAPI, a priced x402 route, MCP registry entry, AgentFund milestones and measurement. | Validate metadata locally. Test the 402 price and paid response with fixtures. Record approval per outward action. Measure actual calls and payments only after approved deployment. |
+| S21 | Closed content: a type whose content only its own module can read. `DPacket` becomes such a type. This is new trusted code, so it needs an owner approval first. | An attack of its own on the new rule: `first`, `nth`, `index`, a path, a transport, an import with a selection, the store and the text of an error must not give the content. A program that imports the packet module and reads a row is refused, and `test/s6/coding/packet_mode_index.rumor` moves to the refused programs. The library still relays, recodes and settles. This completes D6. |
 
 ## Domain checks for S5 to S16
 
@@ -93,7 +94,11 @@ status, position, code and hint agree.
   refused. In S6 the functions of the `exact` packet refuse a packet of
   the mode `decode`, and only remainders modulo p come out of it. With
   `index` a program can put the remainders on a grid. That gives no more
-  information.
+  information. In S6, `DProgram` for two messages and `DProgram_4` for
+  four messages get only the outcome of decode. The checker refuses a
+  packet reader in place of either program. A program that imports the
+  packet module can still read a coded row. S21 refuses that and completes
+  D6.
 - D7 (S7 to S16): on a split topology the program is refused. After the
   missing edge is added it passes.
 - D8 (S9 to S16): a cut link at each step gives an outcome and never a
@@ -103,7 +108,9 @@ status, position, code and hint agree.
 
 The owner decided DECIDE-1 on 2026-12-23. NAME and DECIDE-2 through
 DECIDE-15 are open. DECIDE-16 through DECIDE-20 give the choices that S5
-uses. Use the defaults in
+uses. The owner decided DECIDE-21 through DECIDE-25 on 2026-12-25. S6 does
+not have two parts of them yet: a `Span` with only reduced forms, and the
+mode `exact` modulo several primes. For the open ones, use the defaults in
 [DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
 rules. Carry that list, the risks in section 15 and the inputs in
 section 16 into every handoff.
