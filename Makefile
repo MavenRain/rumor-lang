@@ -2,7 +2,7 @@ TCC ?= tcc
 CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
-SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/grid.c src/vector.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/update.c src/query.c src/export.c
+SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/grid.c src/vector.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/family.c src/update.c src/query.c src/export.c
 HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h
 
 S1 := $(BUILD)/s1
@@ -80,12 +80,19 @@ S4_EXPORT_SAME := $(patsubst test/s4/export/same/%,$(S4)/export-%.same,$(wildcar
 S4_EXPORTS += $(S4_EXPORT_SAME)
 S4_STORES += $(S4_EXPORTS)
 
-# A second checker has a small total of fuel. It is above ITEM_FUEL and the
-# items of conversion-fuel, so that one item can still use its own limit. In
-# units, the head costs 314, a law of burn 2831 and an import 8192. An equal
-# item is not checked again, so each law has its own text. The third argument
-# keeps the laws of two files different.
+# A second checker has a small total of fuel and a small limit for one item.
+# The total is above ITEM and the items of conversion-fuel, so that one item
+# can still use its own limit. In units, the head costs 314, a law of burn
+# 2831 and an import 8192. An equal item is not checked again, so each law has
+# its own text. The third argument keeps the laws of two files different.
+# The tests overlap-fuel of S2 and fuel of S5 use a third checker, with the
+# normal total and the limit ITEM. The limit of build/langc is larger, and it
+# accepts these two programs.
 TOTAL := 69085
+ITEM := 65536
+ITEM_LANGC := $(BUILD)/langc-item
+CHECKER := $(LANGC)
+S2_ITEM := $(S2)/overlap-fuel.refused
 S4_TOTALS := $(patsubst test/s4/total/%.expected,$(S4)/total-%.ok,$(wildcard test/s4/total/*.expected))
 burn = for i in $$(seq $(2)); do echo "law $(1)$$i : Path Bin (combine four) plus := let n : Fin $$((i + $(3))) := 0 in refl"; done
 distinct = for i in $$(seq $(1)); do echo "law s$$i : Path (Fin $$i -> Bin) (fun (z : Fin $$i) => combine four) (fun (z : Fin $$i) => plus) := refl"; done
@@ -99,6 +106,7 @@ S5_ERRORS := $(patsubst $(S5_TERM)/%.stderr,%,$(wildcard $(S5_TERM)/*.stderr))
 S5_NAMES := $(filter-out $(patsubst $(S5)/term-%.form,%,$(S5_FORMS)),$(patsubst $(S5_TERM)/%.rumor,%,$(wildcard $(S5_TERM)/*.rumor)))
 S5_VALID := $(patsubst %,$(S5)/term-%.valid,$(filter-out $(S5_ERRORS),$(S5_NAMES)))
 S5_REFUSED := $(patsubst %,$(S5)/term-%.refused,$(filter $(S5_ERRORS),$(S5_NAMES)))
+S5_ITEM := $(S5)/term-fuel.refused
 
 # Grids, powers, boxes and the arithmetic on grids. The checker refuses each
 # program that has a .stderr file and accepts the others.
@@ -108,13 +116,39 @@ S5_QUOT_NAMES := $(patsubst $(S5_QUOT)/%.rumor,%,$(wildcard $(S5_QUOT)/*.rumor))
 S5_QUOT_VALID := $(patsubst %,$(S5)/quot-%.valid,$(filter-out $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
 S5_QUOT_REFUSED := $(patsubst %,$(S5)/quot-%.refused,$(filter $(S5_QUOT_ERRORS),$(S5_QUOT_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot strings-store clean
+# Size families in files that import by path.
+S5_IMPORT := test/s5/import
+S5_IMPORT_VALID := $(patsubst $(S5_IMPORT)/%.rumor,$(S5)/import-%.valid,$(wildcard $(S5_IMPORT)/*.rumor))
+
+# The laws of the module std/packet.rumor, and programs with a false law or a
+# wrong size of a packet. The checker refuses each program that has a .stderr
+# file and accepts the others.
+S5_PACKET := test/s5/packet
+S5_PACKET_ERRORS := $(patsubst $(S5_PACKET)/%.stderr,%,$(wildcard $(S5_PACKET)/*.stderr))
+S5_PACKET_NAMES := $(patsubst $(S5_PACKET)/%.rumor,%,$(wildcard $(S5_PACKET)/*.rumor))
+S5_PACKET_VALID := $(patsubst %,$(S5)/packet-%.valid,$(filter-out $(S5_PACKET_ERRORS),$(S5_PACKET_NAMES)))
+S5_PACKET_REFUSED := $(patsubst %,$(S5)/packet-%.refused,$(filter $(S5_PACKET_ERRORS),$(S5_PACKET_NAMES)))
+
+# Size families in the store. Each case has a .expected file, and the checker
+# refuses each case that has a .stderr file. A .sql file changes the copy of
+# the store that its case reads.
+S5_FAMILY := test/s5/family
+S5_FAMILY_ERRORS := $(patsubst $(S5_FAMILY)/%.stderr,%,$(wildcard $(S5_FAMILY)/*.stderr))
+S5_FAMILY_NAMES := $(patsubst $(S5_FAMILY)/%.expected,%,$(wildcard $(S5_FAMILY)/*.expected))
+S5_FAMILY_VALID := $(patsubst %,$(S5)/family-%.valid,$(filter-out $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
+S5_FAMILY_REFUSED := $(patsubst %,$(S5)/family-%.refused,$(filter $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
+
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store clean
 
 build: $(LANGC)
 
 $(LANGC): $(SOURCES) $(HEADERS)
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES) -lsqlite3
+
+$(ITEM_LANGC): $(SOURCES) $(HEADERS) Makefile
+	mkdir -p $(BUILD)
+	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
 
 check: s0 s1 s2 s3 s4 s5
 
@@ -240,22 +274,28 @@ $(S2_FULL): $(S2)/%.valid: $(S2)/%.input test/s2/%.expected $(LANGC) Makefile
 
 # A refused file: status 1, the check line and the stderr text.
 define s2_refusal
-$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+$(CHECKER) check --json $< > $@.json 2> $@.err; test $$? -eq 1
 cmp $@.json test/s2/$*.expected
 cmp $@.err test/s2/$*.stderr
 endef
 
 # The canonical text gets the same code and message. Its positions can change.
 define s2_same
-$(LANGC) fmt $< > $@.once
-$(LANGC) check --json $@.once > $@.again 2> $@.why; test $$? -eq 1
+$(CHECKER) fmt $< > $@.once
+$(CHECKER) check --json $@.once > $@.again 2> $@.why; test $$? -eq 1
 cut -d: -f1,2,5- $@.err > $@.want
 cut -d: -f1,2,5- $@.why > $@.got
 cmp $@.got $@.want
 touch $@
 endef
 
-$(S2_REFUSED): $(S2)/%.refused: test/s2/%.rumor test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile | $(S2)
+$(filter-out $(S2_ITEM),$(S2_REFUSED)): $(S2)/%.refused: test/s2/%.rumor test/s2/%.expected test/s2/%.stderr $(LANGC) Makefile | $(S2)
+	$(s2_refusal)
+	$(s2_same)
+
+# The two tests that use the checker with the limit ITEM.
+$(S2_ITEM) $(S5_ITEM): CHECKER := $(ITEM_LANGC)
+$(S2_ITEM): $(S2)/%.refused: test/s2/%.rumor test/s2/%.expected test/s2/%.stderr $(ITEM_LANGC) Makefile | $(S2)
 	$(s2_refusal)
 	$(s2_same)
 
@@ -330,7 +370,7 @@ $(S3_FAULTS): $(S3)/%.refusal: test/s3/%.bad test/s3/%.expected test/s3/%.stderr
 	cmp $@.err test/s3/$*.stderr
 	touch $@
 
-s4:$(S4_HASHED) $(S4_VALID) $(S4_REFUSED) $(S4_LINKED) $(S4)/sha3.ok $(S4)/refused.ok $(S4)/stderr.ok $(S4)/bare.ok $(S4)/names-full.valid $(S4_CHECKS) $(S4_STORES) $(S4_MORE) $(S4_CONTRACTS) from updates $(S4_TOTALS) $(S4)/item.ok $(S4)/again.ok $(S4)/reuse.ok $(S4)/reuse-limit.ok queries $(S4)/contract-query.ok
+s4:$(S4_HASHED) $(S4_VALID) $(S4_REFUSED) $(S4_LINKED) $(S4)/sha3.ok $(S4)/refused.ok $(S4)/stderr.ok $(S4)/bare.ok $(S4)/dotted.ok $(S4)/dotted-split.ok $(S4)/names-full.valid $(S4_CHECKS) $(S4_STORES) $(S4_MORE) $(S4_CONTRACTS) from updates $(S4_TOTALS) $(S4)/item.ok $(S4)/again.ok $(S4)/reuse.ok $(S4)/reuse-limit.ok queries $(S4)/contract-query.ok
 	@echo "s4 gate: ok"
 
 $(S4):
@@ -440,6 +480,103 @@ $(S4)/bare.ok: test/s4/import/cycle-two.expected test/s4/import/cycle-two.stderr
 	cmp $@.err test/s4/import/cycle-two.stderr
 	touch $@
 
+# Item names with points in the store. sqlite3 calculates each hash again from
+# the stored text. The files, the store and the exported files must give the
+# same hashes, and the exported laws must be true. An update must find the
+# users again. The modules std.packet and std can give one joined name: add,
+# update and rename refuse it, and the store keeps its bytes. A query by a
+# dotted name gives the same bytes as the query by the hash. A store with two
+# rows for one joined name is damaged.
+S4_DOTTED_HASH := 4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071
+S4_DOTTED := $(wildcard test/s4/dotted/*.* test/s4/dotted/*/*.rumor)
+$(S4)/dotted.ok: $(S4_DOTTED) $(LANGC) Makefile | $(S4)
+	rm -rf $@.dir
+	mkdir -p $@.dir
+	$(LANGC) --db $@.dir/a.db add test/s4/dotted/user.rumor > $@.json
+	sqlite3 -bail $@.dir/a.db < test/s4/dotted/rows.sql > $@.rows
+	cmp $@.rows test/s4/dotted/rows.expected
+	$(LANGC) hash test/s4/dotted/user.rumor | sort > $@.plain
+	$(LANGC) --db $@.dir/a.db hash test/s4/dotted/user.rumor | sort > $@.stored
+	cmp $@.stored $@.plain
+	$(LANGC) --db $@.dir/a.db check --json test/s4/dotted/from.rumor > $@.json
+	$(LANGC) --db $@.dir/a.db query name m.packet.join > $@.json
+	cmp $@.json test/s4/dotted/name.expected
+	$(LANGC) --db $@.dir/a.db query refs user.packet.copy > $@.json
+	cmp $@.json test/s4/dotted/refs.expected
+	set -e; for form in type callers dependents affected; do \
+	    $(LANGC) --db $@.dir/a.db query $$form m.packet.join > $@.dir/$$form.json; \
+	    $(LANGC) --db $@.dir/a.db query $$form $(S4_DOTTED_HASH) > $@.dir/by-hash.json; \
+	    cmp $@.dir/$$form.json $@.dir/by-hash.json; \
+	done
+	$(LANGC) --db $@.dir/a.db query hash $(S4_DOTTED_HASH) > $@.dir/hash.json
+	cd $@.dir && sqlite3 -bail :memory: < "$(CURDIR)/test/s4/dotted/forms.sql" > forms.txt
+	cmp $@.dir/forms.txt test/s4/dotted/forms.expected
+	$(LANGC) --db $@.dir/a.db export $@.dir/a > $@.json
+	$(LANGC) check --json $@.dir/a/user.rumor > $@.json
+	$(LANGC) hash $@.dir/a/user.rumor | sort > $@.again
+	cmp $@.again $@.plain
+	$(LANGC) --db $@.dir/a.db update test/s4/dotted/next/m.rumor > $@.json
+	sqlite3 -bail $@.dir/a.db < test/s4/dotted/rows.sql > $@.rows
+	cmp $@.rows test/s4/dotted/rows.expected
+	$(LANGC) --db $@.dir/a.db query history m.packet.join > $@.json
+	sqlite3 -bail $@.dir/a.db < test/s4/dotted/history.sql > $@.rows
+	cmp $@.json $@.rows
+	$(LANGC) --db $@.dir/t.db add test/s4/dotted/twin.rumor > $@.json
+	$(LANGC) --db $@.dir/t.db export $@.dir/t > $@.json
+	$(LANGC) hash test/s4/dotted/twin.rumor | sort > $@.plain
+	$(LANGC) hash $@.dir/t/twin.rumor | sort > $@.again
+	cmp $@.again $@.plain
+	$(LANGC) --db $@.dir/b.db add test/s4/dotted/std.packet.rumor > $@.json
+	cp $@.dir/b.db $@.dir/b.copy
+	$(LANGC) --db $@.dir/b.db add test/s4/dotted/std.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json test/s4/dotted/clash.expected
+	cmp $@.dir/b.db $@.dir/b.copy
+	$(LANGC) --db $@.dir/b.db query name std.packet.port > $@.json
+	cmp $@.json test/s4/dotted/split-module.expected
+	sqlite3 -bail $@.dir/b.copy "INSERT INTO names(module,name,hash) SELECT 'std','other',hash FROM names"
+	$(LANGC) --db $@.dir/b.copy query name std.other > $@.json
+	sqlite3 -bail $@.dir/b.copy "INSERT INTO names(module,name,hash) SELECT 'std','packet.port',hash FROM names WHERE name='port'"
+	$(LANGC) --db $@.dir/b.copy query name std.packet.port > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.err test/s4/dotted/damaged.stderr
+	$(LANGC) --db $@.dir/e.db add test/s4/dotted/std.packet.rumor > $@.json
+	$(LANGC) --db $@.dir/e.db add test/s4/dotted/plain/std.rumor > $@.json
+	cp $@.dir/e.db $@.dir/e.copy
+	$(LANGC) --db $@.dir/e.db update test/s4/dotted/next/std.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.err test/s4/dotted/update-clash.stderr
+	cmp $@.dir/e.db $@.dir/e.copy
+	$(LANGC) --db $@.dir/c.db add test/s4/dotted/std.rumor > $@.json
+	$(LANGC) --db $@.dir/c.db add test/s4/dotted/other/std.packet.rumor > $@.json
+	$(LANGC) --db $@.dir/c.db query name std.packet.port > $@.json
+	cmp $@.json test/s4/dotted/split-name.expected
+	$(LANGC) --db $@.dir/c.db check --json test/s4/dotted/beside.rumor > $@.json
+	cp $@.dir/c.db $@.dir/c.copy
+	$(LANGC) --db $@.dir/c.db rename std.packet.plain port > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json test/s4/dotted/rename.expected
+	cmp $@.dir/c.db $@.dir/c.copy
+	$(LANGC) --db $@.dir/c.db rename std.packet.port spare > $@.json
+	touch $@
+
+# A joined name that can be divided at more than one point. The item packet.port
+# of a.std and the item port of a.std.packet give one text, and only the last
+# point shows it. The word law alone is not a name, so the query of law.v.port
+# must continue at the next point.
+$(S4)/dotted-split.ok: $(S4_DOTTED) $(LANGC) Makefile | $(S4)
+	rm -rf $@.dir
+	mkdir -p $@.dir
+	cp test/s4/dotted/std.rumor $@.dir/a.std.rumor
+	cp test/s4/dotted/std.packet.rumor $@.dir/a.std.packet.rumor
+	cp test/s4/dotted/std.packet.rumor $@.dir/law.v.rumor
+	$(LANGC) --db $@.dir/a.db add $@.dir/a.std.packet.rumor > $@.json
+	cp $@.dir/a.db $@.dir/a.copy
+	$(LANGC) --db $@.dir/a.db add $@.dir/a.std.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json test/s4/dotted/clash.expected
+	cmp $@.dir/a.db $@.dir/a.copy
+	$(LANGC) --db $@.dir/a.db add $@.dir/law.v.rumor > $@.json
+	$(LANGC) --db $@.dir/a.db query type a.std.packet.port > $@.once
+	$(LANGC) --db $@.dir/a.db query type law.v.port > $@.json
+	cmp $@.json $@.once
+	touch $@
+
 # Each row has the items that the checker typed and those that it used again.
 S4_REUSE := names files folders stored control keyword contract shadow head limit almost almost undeclared literal names
 $(S4)/reuse: test/s4/reuse.c $(SOURCES) $(HEADERS) Makefile | $(S4)
@@ -525,6 +662,12 @@ $(S4_LINKED): $(S4)/%.linked: test/s4/import/%.hashes test/s4/import/%.rumor $(S
 $(S4)/rows: test/s4/rows.c Makefile | $(S4)
 	$(TCC) $(CFLAGS) -o $@ $< -lsqlite3
 
+# Each check of the case passed, so its store and the first dump of it can go.
+# A failed check ends the recipe before this line, and the files stay.
+define s4_passed
+rm -f $@.db $@.db-wal $@.db-shm $@.db-journal $@.before
+endef
+
 # Imports from the store. Each root gets its own copy of a store with the
 # module base. A .sql file damages the copy. no-store has no copy, and the
 # check must not make one.
@@ -541,6 +684,7 @@ $(S4_FROM): $(S4)/%.from: test/s4/from/%.rumor test/s4/from/%.expected $(wildcar
 	cmp $@.err $(or $(wildcard test/s4/from/$*.stderr),/dev/null)
 	test ! -e $@.db || test -e test/s4/from/$*.sql || cmp $@.db $(S4)/from.db
 	test $* != no-store || test ! -e $@.db
+	$(s4_passed)
 	touch $@
 
 # A stored item gives the hashes of its file. An add can use it, and a
@@ -553,6 +697,7 @@ $(S4)/from-add.ok: test/s4/from/module.rumor test/s4/import/all.hashes test/s4/s
 	$(call s4_rows,$@.db,from)
 	$(LANGC) --db test/s4 check --json $< > $@.json 2> $@.err; test $$? -eq 2
 	cmp $@.err test/s4/store/io-import.stderr
+	$(s4_passed)
 	touch $@
 
 # An empty file and an empty database have no store. A text file is not one.
@@ -583,6 +728,7 @@ $(S4)/from-deep.ok: test/s4/store/deep.rumor test/s4/store/deep.expected test/s4
 	$(LANGC) --db $@.db check --json test/s4/store/limit.rumor > $@.json 2> $@.err; test $$? -eq 1
 	cmp $@.json test/s4/store/limit.expected
 	cmp $@.err test/s4/store/limit.stderr
+	$(s4_passed)
 	touch $@
 
 # A store with three modules. It gets its name after the last add, so a
@@ -604,6 +750,7 @@ $(S4_MORE): $(S4)/%.more: test/s4/more/%.rumor test/s4/more/%.expected $(wildcar
 	cmp $@.json test/s4/more/$*.expected
 	cmp $@.err $(or $(wildcard test/s4/more/$*.stderr),/dev/null)
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # A query shows the kind of a contract.
@@ -633,6 +780,7 @@ $(S4_CONTRACTS): $(S4)/%.contract: test/s4/contract/%.rumor test/s4/contract/%.e
 	cmp $@.err $(or $(wildcard test/s4/contract/$*.stderr),/dev/null)
 	$(LANGC) fmt $< > $@.once
 	cmp $@.once $<
+	$(s4_passed)
 	touch $@
 
 .PHONY: from
@@ -664,6 +812,7 @@ $(S4)/store-forms.ok:
 	rm -f $@.db
 	$(call s4_add,$@.db,test/s4/more/lib/forms.rumor,forms)
 	$(call s4_rows,$@.db,forms)
+	$(s4_passed)
 	touch $@
 
 # An add to a store that is cut in the middle leaves the file as it is.
@@ -672,6 +821,7 @@ $(S4)/cut-add.ok: $(S4)/more.db
 	cp $@.db $@.copy
 	$(call s4_no_add,$@.db,test/s4/more/lib/forms.rumor,invalid,1)
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # A declaration can hide a built-in only for the items that follow it.
@@ -679,6 +829,7 @@ $(S4)/store-scope.ok:
 	rm -f $@.db
 	$(call s4_add,$@.db,test/s4/store/scope.rumor,first)
 	$(call s4_rows,$@.db,scope)
+	$(s4_passed)
 	touch $@
 
 # A store that grows. A conflict comes after new items, and leaves no row.
@@ -694,6 +845,7 @@ $(S4)/store-grow.ok:
 	$(call s4_add,$@.db,test/s4/import/equal.rumor,equal)
 	$(S4)/rows $@.db > $@.rows
 	tail -n 1 $@.rows | cmp - test/s4/store/equal.rows
+	$(s4_passed)
 	touch $@
 
 # One add gives the same rows as many. The default store is rumor.db.
@@ -707,6 +859,7 @@ $(S4)/store-fresh.ok:
 	rm -f $@.db
 	$(call s4_add,$@.db,$@.dir/empty.rumor,empty)
 	$(call s4_rows,$@.db,empty)
+	$(s4_passed)
 	touch $@
 
 # These refusals come before the store is opened, so it does not exist. The
@@ -742,6 +895,7 @@ $(S4_BROKEN):
 	cp $@.db $@.copy
 	$(call s4_no_add,$@.db,test/s4/import/all.rumor,invalid,1)
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # Another program changed the schema of a store. An add, a check and a hash
@@ -759,6 +913,7 @@ $(S4_CHANGED): $(S4)/%.changed: test/s4/changed/%.sql $(wildcard test/s4/from/wr
 	test ! -s $@.hashes
 	cmp $@.err test/s4/from/wrong-text.stderr
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # Another table is permitted. A table of the store that another program made
@@ -770,6 +925,7 @@ $(S4_KEPT): $(S4)/%.kept: test/s4/kept/%.sql $(wildcard test/s4/from/hash.*) $(S
 	cmp $@.json test/s4/from/hash.expected
 	$(call s4_add,$@.db,test/s4/import/all.rumor,grown)
 	$(call s4_rows,$@.db,all)
+	$(s4_passed)
 	touch $@
 
 # A write that stopped in the middle. Without its journal the copy has rows of
@@ -808,6 +964,7 @@ $(S4)/store-hot.ok: $(S4)/hot.db $(S4)/imports $(wildcard test/s4/from/hash.* te
 	test "$$(sqlite3 $@.db "$(S4_HALF)")" = '0 0'
 	$(LANGC) --db $@.db check --json test/s4/from/hash.rumor > $@.json
 	cmp $@.json test/s4/from/hash.expected
+	$(s4_passed)
 	touch $@
 
 # The fixtures of query and rename have marks for hashes, rows and faults. The
@@ -884,6 +1041,7 @@ endef
 $(S4)/ask-calls.same: $(S4)/ask-calls.db $(S4)/ask-calls.lone.rows $(S4)/ask-calls.used.rows
 	$(call s4_moved_by_sql,lone)
 	$(call s4_moved_by_sql,used)
+	$(s4_passed)
 	touch $@
 
 $(S4)/ask-version.db: $(S4)/ask-graph.db Makefile
@@ -916,6 +1074,7 @@ cp $(1) $@.db
 $(call s4_ask,$@.db,$(2))
 cmp $@.db $(1)
 test ! -e $@.db-journal
+$(s4_passed)
 touch $@
 endef
 
@@ -972,6 +1131,7 @@ $(S4)/ask-renamed.ok: $(S4)/ask-graph.db test/s4/query/rename.json test/s4/query
 	cp $@.db $@.copy
 	$(call s4_ask,$@.db,again)
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # A query does not write, so it refuses a store with a hot journal. A rename
@@ -987,6 +1147,7 @@ $(S4)/ask-hot.ok: $(S4)/hot.db test/s4/query/rename.json
 	test ! -e $@.db-journal
 	test "$$(sqlite3 $@.db "$(S4_HALF)")" = '0 0'
 	test "$$(sqlite3 $@.db "SELECT count(*) FROM names WHERE module='base' AND name='deux'")" = 1
+	$(s4_passed)
 	touch $@
 
 # A refused rename also rolls back that write. The store then has the rows from
@@ -998,12 +1159,14 @@ $(S4)/ask-undone.ok: $(S4)/hot.db
 	test ! -e $@.db-journal
 	sqlite3 $(S4)/hot.live .dump > $@.want
 	sqlite3 $@.db .dump | cmp - $@.want
+	$(s4_passed)
 	touch $@
 
 # A rename changes no row of a caller. An item without callers is not special.
 $(S4)/ask-calls.ok: $(S4)/ask-calls.db test/s4/query/rename.json
 	$(call s4_moved_by_rename,lone)
 	$(call s4_moved_by_rename,used)
+	$(s4_passed)
 	touch $@
 
 # The updates. A case is a folder with the old files, the new file and want.sql,
@@ -1033,6 +1196,7 @@ $(S4_UPDATE)/again.ok: $(S4_UPDATE)/good/stable.store test/s4/updates.c $(SOURCE
 	$(TCC) $(CFLAGS) -Isrc -o $@.run test/s4/updates.c $(filter-out src/main.c,$(SOURCES)) -lsqlite3
 	cp $<.db $@.db
 	$@.run $@.db
+	$(s4_passed)
 	touch $@
 
 # The argument is the folder of the case. The new file must have the hashes
@@ -1080,6 +1244,7 @@ $(filter $(S4_UPDATE)/good/%,$(S4_UPDATE_OK)): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%
 	sqlite3 $@.db .dump > $@.before
 	$(call s4_update,test/s4/update/$*,2,0)
 	sqlite3 $@.db .dump | cmp $@.before -
+	$(if $(filter good/level,$*),,$(s4_passed))
 	touch $@
 
 # A refusal leaves the five tables as they were.
@@ -1089,6 +1254,7 @@ $(filter $(S4_UPDATE)/bad/%,$(S4_UPDATE_OK)): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%.
 	sqlite3 $@.db .dump > $@.before
 	$(call s4_update,test/s4/update/$*,1,1)
 	sqlite3 $@.db .dump | cmp $@.before -
+	$(s4_passed)
 	touch $@
 
 # Without a store, and with an empty file in its place, update makes the store
@@ -1107,6 +1273,7 @@ $(patsubst %,$(S4_UPDATE)/%.ok,none empty): $(S4_UPDATE)/%.ok: $(S4_UPDATE)/%.st
 	$(if $(filter empty,$*),: > $@.db)
 	$(call s4_update,test/s4/update/first,1,0)
 	$(call s4_state,1)
+	$(s4_passed)
 	touch $@
 
 # The store of the stopped write above. An update rolls that write back first.
@@ -1130,6 +1297,7 @@ $(S4_UPDATE)/stopped.ok: $(S4_UPDATE)/stopped.store
 	test "$$(sqlite3 $@.db 'PRAGMA integrity_check')" = ok
 	sqlite3 -bail $@.db "$(S4_ONCE)"
 	$(call s4_state,1)
+	$(s4_passed)
 	touch $@
 
 # An update can affect 4096 definitions, and not 4097. limit.sql adds that
@@ -1153,6 +1321,8 @@ $(S4_UPDATE)/limit.ok: $(S4_UPDATE_FILES) $(LANGC) Makefile
 	sqlite3 -bail $@.db "$(S4_UPDATE_ROWS)" | cmp - $@.rows
 	sqlite3 -bail $@.db "SELECT count(*), json_array_length(CAST(readfile('$@.json') AS TEXT),'\$$.affected') FROM history" > $@.got
 	echo '8194|4096' | cmp $@.got -
+	rm -f $@.want
+	$(s4_passed)
 	touch $@
 
 $(S4_UPDATE)/over.ok: $(S4_UPDATE_FILES) $(LANGC) Makefile
@@ -1162,6 +1332,7 @@ $(S4_UPDATE)/over.ok: $(S4_UPDATE_FILES) $(LANGC) Makefile
 	$(LANGC) --db $@.db update $(S4_UPDATE_BASE)/new/base.rumor > $@.json 2> $@.err; test $$? -eq 1
 	case "$$(cat $@.err)" in 'langc: UPDATE_LIMIT: '*) ;; *) cat $@.err; exit 1;; esac
 	sqlite3 $@.db .dump | cmp $@.before -
+	$(s4_passed)
 	touch $@
 
 # The names in affected are the names that query affected gives before the
@@ -1180,6 +1351,7 @@ $(S4_UPDATE_ASKED): $(S4_UPDATE)/%.asked: $(S4_UPDATE)/%.ok test/s4/update/asked
 	cat $@.wrong
 	test ! -s $@.wrong
 	cmp $@.db $(S4_UPDATE)/$*.store.db
+	$(s4_passed)
 	touch $@
 
 # After the update of the case level: a new name for an affected item, three
@@ -1202,6 +1374,7 @@ $(S4_UPDATE)/after.ok: $(S4_UPDATE)/good/level.ok test/s4/update/after.sql test/
 	sqlite3 -bail $@.want "SELECT replace(line,'name caller.z ','name caller.fresh ') FROM dump WHERE p=1 AND part IN (1,4) ORDER BY 1" > $@.rows
 	sqlite3 -bail $@.db "$(S4_AFTER_ROWS)" | cmp - $@.rows
 	sqlite3 -bail $@.again "$(S4_AFTER_ROWS)" | cmp - $@.rows
+	$(s4_passed)
 	touch $@
 
 # SQLite takes a file of one byte for an empty database. It is not a store,
@@ -1216,6 +1389,7 @@ $(S4)/store-byte.ok: $(wildcard test/s4/from/wrong-text.*)
 	cmp $@.err test/s4/from/wrong-text.stderr
 	$(call s4_no_add,$@.db,test/s4/store/same.rumor,invalid,1)
 	printf x | cmp - $@.db
+	$(s4_passed)
 	touch $@
 
 # A database with a version but no tables still belongs to its owner.
@@ -1237,6 +1411,7 @@ $(S4)/store-integrity.ok:
 	cp $@.db $@.copy
 	$(call s4_no_add,$@.db,$@.dir/empty.rumor,invalid,1)
 	cmp $@.db $@.copy
+	$(s4_passed)
 	touch $@
 
 # A text file, the database of another program, a later version, another
@@ -1273,10 +1448,11 @@ $(S4)/store-damaged.ok:
 	$(call s4_no_add,$@.db,test/s4/import/all.rumor,invalid,1)
 	cmp $@.db $@.copy
 	$(call s4_no_add,test/s4,test/s4/import/all.rumor,io,2)
+	$(s4_passed)
 	touch $@
 
 $(S4)/small: $(SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -DTOTAL_FUEL=$(TOTAL) -o $@ $(SOURCES) -lsqlite3
+	$(TCC) $(CFLAGS) -DTOTAL_FUEL=$(TOTAL) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
 
 # 24 laws fit in the total and 25 do not. The files half and together have 12
 # laws each and fit alone, but together imports half.
@@ -1326,7 +1502,7 @@ $(S4)/item.ok: test/s2/conversion-fuel.rumor test/s2/conversion-fuel.expected te
 
 # Each check in one process starts with the full total.
 $(S4)/imports-small: test/s4/imports.c $(S4_COUNTED) $(S4_SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -Isrc -DTOTAL_FUEL=$(TOTAL) -o $@ $< $(S4_COUNTED) $(S4_SOURCES) -lsqlite3
+	$(TCC) $(CFLAGS) -Isrc -DTOTAL_FUEL=$(TOTAL) -DITEM_FUEL=$(ITEM) -o $@ $< $(S4_COUNTED) $(S4_SOURCES) -lsqlite3
 
 $(S4)/again.ok: $(S4)/imports-small $(S4)/total.made
 	$< $(S4) again
@@ -1359,6 +1535,7 @@ $(S4)/export.ok: test/s4/export/all.expected $(wildcard test/s4/export/want/*) $
 	cmp $@.db $(S4)/export.db
 	diff -r $@.dir test/s4/export/want
 	for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+	$(s4_passed)
 	touch $@
 
 # The exported files give the same modules, names, hashes and texts in a new
@@ -1394,6 +1571,7 @@ $(S4_EXPORT_NO): $(S4)/export-%.no: test/s4/export/refused/%.sql $(wildcard test
 	cp $(S4)/export.db $@.db
 	$(S4)/rows $@.db "$$(cat test/s4/export/refused/$*.sql)" > $@.rows
 	$(call s4_no_export,$@.db,test/s4/export/refused/$*)
+	$(s4_passed)
 	touch $@
 
 # Two adds to one module use two definitions with one name.
@@ -1424,6 +1602,7 @@ $(S4_EXPORT_SAME): $(S4)/export-%.same: $(wildcard test/s4/export/same/*/*.rumor
 	/usr/bin/sqlite3 -readonly $@.again "$(S4_MEANING)" | cmp - $@.rows
 	/usr/bin/sqlite3 -readonly $@.again "SELECT hash,text FROM definitions WHERE hash<>lower(hex(sha3('rumor-v1'||char(10)||text,256)))" > $@.bad
 	test ! -s $@.bad
+	$(s4_passed)
 	touch $@
 
 # A damaged text is found when the store is read, before the cycle of modules.
@@ -1435,6 +1614,7 @@ $(S4)/export-damaged.ok: test/s4/export/refused/cycle.sql $(S4)/export.db $(S4)/
 	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err; test $$? -eq 1
 	case "$$(cat $@.err)" in "langc: STORE_INVALID: user.rumor:"*) ;; *) exit 1;; esac
 	test ! -e $@.dir
+	$(s4_passed)
 	touch $@
 
 # Laws, two names in one import, imports from two files, the third prefix, and
@@ -1470,11 +1650,13 @@ endef
 # A contract stays a contract. The first case has only one contract.
 $(S4)/export-contract.ok: $(wildcard test/s4/export/contract/one/*.* test/s4/export/contract/one/want/*) $(LANGC) Makefile | $(S4)
 	$(call s4_export_case,test/s4/export/contract/one,least)
+	$(s4_passed)
 	touch $@
 
 # Here a contract uses a def of another file, and a law uses the contract.
 $(S4)/export-contract-used.ok: $(wildcard test/s4/export/contract/used/*.* test/s4/export/contract/used/want/*) $(LANGC) Makefile | $(S4)
 	$(call s4_export_case,test/s4/export/contract/used,base pact)
+	$(s4_passed)
 	touch $@
 
 # Each of 33 modules uses the next one, so each sweep makes one of them and the
@@ -1493,6 +1675,7 @@ $(S4)/export-chain.ok: $(wildcard test/s4/export/chain/*) $(LANGC) $(S4)/rows Ma
 	cmp $@.dir/mz02.rumor test/s4/export/chain/mz02.rumor
 	cmp $@.dir/mz33.rumor test/s4/export/chain/mz33.rumor
 	$(LANGC) check --json $@.dir/mz02.rumor > $@.json
+	$(s4_passed)
 	touch $@
 
 $(S4)/export_wide.rumor: Makefile | $(S4)
@@ -1506,6 +1689,7 @@ $(S4)/export-wide.ok: $(wildcard test/s4/export/wide.*) $(S4)/export_wide.rumor 
 	$(call s4_add_all,$@.db,$(S4)/export_wide.rumor)
 	$(S4)/rows $@.db "UPDATE names SET name='n'||hex(zeroblob(100)) WHERE name='z'" > $@.rows
 	$(call s4_no_export,$@.db,test/s4/export/wide)
+	$(s4_passed)
 	touch $@
 
 # A module name of 250 bytes is refused, and one of 249 bytes is accepted. The
@@ -1519,6 +1703,7 @@ $(S4)/export-long-name.ok: $(wildcard test/s4/export/long-name.*) $(S4)/export.d
 	$(LANGC) --db $@.db export $@.dir > $@.json
 	cmp $@.json test/s4/export/all.expected
 	test -f "$@.dir/$$(printf 'v%0248d' 0).rumor"
+	$(s4_passed)
 	touch $@
 
 # An item name of 255 bytes is accepted by the add and by the export. The add
@@ -1533,6 +1718,7 @@ $(S4)/export-name.ok: test/s4/export/name.expected $(LANGC) Makefile | $(S4)
 	cmp $@.dir/export_name.rumor $(S4)/export_name.rumor
 	$(LANGC) --db $@.none add $(S4)/export_name_long.rumor > $@.json 2> $@.err; test $$? -eq 1
 	case "$$(cat $@.err)" in "langc: LIMIT_SIZE: "*) ;; *) exit 1;; esac
+	$(s4_passed)
 	touch $@
 
 # One process makes five exports. The third one is refused.
@@ -1638,7 +1824,7 @@ $(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/e
 	$(call s4_export_left,$@.dir,)
 	touch $@
 
-s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot
+s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot s5-packet s5-family
 	@echo "s5 gate: ok"
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
@@ -1680,6 +1866,7 @@ $(S5_STORE)/same.ok: $(wildcard $(S5_STORE_IN)/same.* $(S5_STORE_IN)/same/*.rumo
 	sqlite3 -bail $@.again < test/s4/update/state.sql | cmp - $@.rows
 	$(call s4_add_all,$@.db,$(patsubst %,$(S5_STORE_IN)/same/%.rumor,text user))
 	$(call s4_state,0)
+	$(s4_passed)
 	touch $@
 
 # One byte of a string changes. The second run of the update changes nothing.
@@ -1692,6 +1879,7 @@ $(S5_STORE)/update.ok: $(wildcard $(S5_STORE_IN)/update/*.sql $(S5_STORE_IN)/upd
 	sqlite3 $@.db .dump > $@.before
 	$(call s4_update,$(S5_STORE_IN)/update,2,0)
 	sqlite3 $@.db .dump | cmp $@.before -
+	$(s4_passed)
 	touch $@
 
 $(S5):
@@ -1705,8 +1893,257 @@ $(S5_FORMS): $(S5)/term-%.form: $(S5_TERM)/%.rumor $(S5_TERM)/%.fmt $(LANGC) Mak
 	$(LANGC) fmt --check $@.once
 	touch $@
 
-s5-quot: $(S5_QUOT_VALID) $(S5_QUOT_REFUSED)
+s5-quot: $(S5_QUOT_VALID) $(S5_QUOT_REFUSED) $(S5_IMPORT_VALID) $(S5)/family.hashes
 	@echo "s5 quot: ok"
+
+# The formatted text is checked again beside the files that it imports.
+$(S5_IMPORT_VALID): $(S5)/import-%.valid: $(S5_IMPORT)/%.rumor $(S5_IMPORT)/%.expected $(wildcard $(S5_IMPORT)/*.rumor) $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json $(S5_IMPORT)/$*.expected
+	test ! -s $@.err
+	rm -rf $@.dir
+	mkdir -p $@.dir
+	cp $(S5_IMPORT)/*.rumor $@.dir
+	$(LANGC) fmt $< > $@.dir/$*.rumor
+	$(LANGC) check --json $@.dir/$*.rumor > $@.again
+	cmp $@.again $(S5_IMPORT)/$*.expected
+	$(LANGC) fmt $@.dir/$*.rumor > $@.twice
+	cmp $@.dir/$*.rumor $@.twice
+	touch $@
+
+# size-hash.sql has the hashed bytes of the size families, so the expected
+# hashes do not come from langc.
+$(S5)/family.hashes: $(S5_QUOT)/size-hash.rumor $(S5_QUOT)/size-hash.sql $(S5_QUOT)/size-hash.hashes $(LANGC) Makefile | $(S5)
+	sqlite3 -bail :memory: < $(S5_QUOT)/size-hash.sql > $@.sums
+	cmp $@.sums $(S5_QUOT)/size-hash.hashes
+	$(LANGC) hash $< > $@.out
+	cmp $@.out $(S5_QUOT)/size-hash.hashes
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) hash $@.once > $@.again
+	cmp $@.again $(S5_QUOT)/size-hash.hashes
+	touch $@
+
+s5-packet: $(S5)/packet.module $(S5_PACKET_VALID) $(S5_PACKET_REFUSED)
+	@echo "s5 packet: ok"
+
+$(S5)/packet.module: std/packet.rumor $(S5_PACKET)/module.expected $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json $(S5_PACKET)/module.expected
+	test ! -s $@.err
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	touch $@
+
+$(S5_PACKET_VALID): $(S5)/packet-%.valid: $(S5_PACKET)/%.rumor $(S5_PACKET)/%.expected std/packet.rumor $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json $(S5_PACKET)/$*.expected
+	test ! -s $@.err
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	touch $@
+
+$(S5_PACKET_REFUSED): $(S5)/packet-%.refused: $(S5_PACKET)/%.rumor $(S5_PACKET)/%.expected $(S5_PACKET)/%.stderr std/packet.rumor $(LANGC) Makefile | $(S5)
+	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json $(S5_PACKET)/$*.expected
+	cmp $@.err $(S5_PACKET)/$*.stderr
+	touch $@
+
+# The updates with families. A case has the files of its store in the order of
+# add, its new file, and the files that give the same names with add alone. A
+# refused case does not have the last list.
+S5_MOVE := $(S5_FAMILY)/update
+S5_OLD_value := f a
+S5_NEW_value := new/f
+S5_ADD_value := new/f a
+S5_OLD_chain := k g
+S5_NEW_chain := new/k
+S5_ADD_chain := new/k g
+S5_OLD_above := plain above
+S5_NEW_above := new/plain
+S5_ADD_above := new/plain above
+S5_OLD_both := f a
+S5_NEW_both := both/f
+S5_ADD_both := new/f a
+S5_OLD_to-item := h r
+S5_NEW_to-item := item/h
+S5_ADD_to-item := item/h r
+S5_OLD_to-family := item/h r
+S5_NEW_to-family := h
+S5_ADD_to-family := h r
+S5_OLD_fewer := two/h s
+S5_NEW_fewer := one/h
+S5_ADD_fewer := one/h s
+S5_OLD_more := one/h s
+S5_NEW_more := two/h
+S5_ADD_more := two/h s
+S5_OLD_size := f w
+S5_NEW_size := new/f
+S5_OLD_law := f lf
+S5_NEW_law := new/f
+S5_OLD_chain-law := k g lc
+S5_NEW_chain-law := new/k
+S5_OLD_both-law := f p lf
+S5_NEW_both-law := both-law/f
+S5_OLD_args := f a
+S5_NEW_args := args/f
+S5_OLD_item := f a
+S5_NEW_item := item/f
+S5_OLD_sized := item/f q
+S5_NEW_sized := new/f
+S5_OLD_no-function := two/h s
+S5_NEW_no-function := h
+S5_OLD_contract-law := c
+S5_NEW_contract-law := law/c
+S5_OLD_contract-def := c
+S5_NEW_contract-def := def/c
+S5_OLD_contract-below := f ck
+S5_NEW_contract-below := new/f
+S5_MOVED := $(patsubst %,$(S5)/family-move-%.ok,value chain above both to-item to-family fewer more)
+S5_UNMOVED := $(patsubst %,$(S5)/family-move-%.no,size law chain-law both-law args item sized no-function contract-law contract-def contract-below)
+S5_MOVE_FILES := $(wildcard $(S5_MOVE)/*.rumor $(S5_MOVE)/*/*.rumor $(S5_MOVE)/*.sql)
+
+s5-family: $(S5)/family.sums $(S5)/family.db $(S5)/family-user.ok $(S5_MOVED) $(S5_UNMOVED) $(S5)/family-move-limit.no $(S5)/family-ask.ok $(S5)/family-ask-text.no $(S5)/family-ask-type.no $(S5_FAMILY_VALID) $(S5_FAMILY_REFUSED)
+	@echo "s5 family: ok"
+
+# hashes.sql has the hashed bytes, so the expected rows do not come from langc.
+$(S5)/family.sums: $(S5_FAMILY)/hashes.sql $(S5_FAMILY)/hashes.sums Makefile | $(S5)
+	sqlite3 -bail :memory: < $< > $@.new
+	cmp $@.new $(S5_FAMILY)/hashes.sums
+	mv $@.new $@
+
+# The arguments are the store and the file with all its rows.
+define s5_family_rows
+sqlite3 -bail $(1) < test/s4/update/state.sql > $@.rows
+cmp $@.rows $(2)
+endef
+
+# The rows after the adds, and after a second add that changes nothing.
+$(S5)/family.db: $(S5_FAMILY)/never.rumor $(S5_FAMILY)/stored.rumor $(S5_FAMILY)/store.rows test/s4/update/state.sql $(LANGC) Makefile | $(S5)
+	rm -f $@ $@.new
+	$(call s4_add_all,$@.new,$(S5_FAMILY)/never.rumor $(S5_FAMILY)/stored.rumor)
+	$(call s5_family_rows,$@.new,$(S5_FAMILY)/store.rows)
+	$(call s4_add_all,$@.new,$(S5_FAMILY)/never.rumor $(S5_FAMILY)/stored.rumor)
+	$(call s5_family_rows,$@.new,$(S5_FAMILY)/store.rows)
+	mv $@.new $@
+
+# The cases with pair in the name have a store with two families of one file.
+$(S5)/family-pair.db: $(S5_FAMILY)/pair.rumor $(LANGC) Makefile | $(S5)
+	rm -f $@ $@.new
+	$(call s4_add_all,$@.new,$<)
+	mv $@.new $@
+
+# The argument is the name of the case.
+define s5_family_store
+cp $(S5)/family$(if $(filter pair-%,$(1)),-pair).db $@.db
+$(if $(wildcard $(S5_FAMILY)/$(1).sql),sqlite3 -bail $@.db < $(S5_FAMILY)/$(1).sql)
+endef
+
+$(S5_FAMILY_VALID): $(S5)/family-%.valid: $(S5_FAMILY)/%.rumor $(S5_FAMILY)/%.expected $(wildcard $(S5_FAMILY)/*.sql) $(S5)/family.db $(S5)/family-pair.db $(LANGC) Makefile | $(S5)
+	$(call s5_family_store,$*)
+	$(LANGC) --db $@.db check --json $< > $@.json 2> $@.err
+	cmp $@.json $(S5_FAMILY)/$*.expected
+	test ! -s $@.err
+	touch $@
+
+$(S5_FAMILY_REFUSED): $(S5)/family-%.refused: $(S5_FAMILY)/%.rumor $(S5_FAMILY)/%.expected $(S5_FAMILY)/%.stderr $(wildcard $(S5_FAMILY)/*.sql) $(S5)/family.db $(S5)/family-pair.db $(LANGC) Makefile | $(S5)
+	$(call s5_family_store,$*)
+	$(LANGC) --db $@.db check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json $(S5_FAMILY)/$*.expected
+	cmp $@.err $(S5_FAMILY)/$*.stderr
+	touch $@
+
+# A file that uses a stored family goes into the store.
+$(S5)/family-user.ok: $(S5_FAMILY)/user.rumor $(S5_FAMILY)/user.rows $(S5)/family.db test/s4/update/state.sql $(LANGC) Makefile | $(S5)
+	cp $(S5)/family.db $@.db
+	$(call s4_add_all,$@.db,$<)
+	$(call s5_family_rows,$@.db,$(S5_FAMILY)/user.rows)
+	touch $@
+
+# The argument is a list of files of the updates, without the folder and the end.
+s5_move = $(patsubst %,$(S5_MOVE)/%.rumor,$(1))
+
+# The argument is the name of the case. The line in $@.json must be the wanted
+# one.
+define s5_answer
+sqlite3 -bail :memory: "CREATE TABLE answer(name,j); INSERT INTO answer VALUES('$(1)',CAST(readfile('$@.json') AS TEXT))" '.read $(S5_MOVE)/cases.sql' > $@.wrong
+test ! -s $@.wrong || { cat $@.wrong; exit 1; }
+endef
+
+# The names after the update are those of a store that add alone makes. The same
+# update again changes no row. The exported files give the same names again.
+$(S5_MOVED): $(S5)/family-move-%.ok: $(S5_MOVE_FILES) test/s4/update/state.sql $(LANGC) Makefile | $(S5)
+	rm -rf $@.db $@.add $@.again $@.out
+	$(call s4_add_all,$@.db,$(call s5_move,$(S5_OLD_$*)))
+	$(LANGC) --db $@.db update $(call s5_move,$(S5_NEW_$*)) > $@.json 2> $@.err; $(call s5_answer,$*)
+	test ! -s $@.err
+	sqlite3 -bail $@.db < $(S5_MOVE)/names.sql > $@.names
+	$(call s4_add_all,$@.add,$(call s5_move,$(S5_ADD_$*)))
+	sqlite3 -bail $@.add < $(S5_MOVE)/names.sql > $@.add.names
+	cmp $@.names $@.add.names
+	sqlite3 -bail $@.db < test/s4/update/state.sql > $@.before
+	$(LANGC) --db $@.db update $(call s5_move,$(S5_NEW_$*)) > $@.json
+	$(call s5_family_rows,$@.db,$@.before)
+	$(LANGC) --db $@.db export $@.out > $@.json
+	$(call s4_add_all,$@.again,$(patsubst %,$@.out/%.rumor,$(notdir $(S5_ADD_$*))))
+	sqlite3 -bail $@.again < $(S5_MOVE)/names.sql > $@.again.names
+	cmp $@.names $@.again.names
+	touch $@
+
+# A refused update leaves each byte of the store.
+$(S5_UNMOVED): $(S5)/family-move-%.no: $(S5_MOVE_FILES) $(LANGC) Makefile | $(S5)
+	rm -f $@.db
+	$(call s4_add_all,$@.db,$(call s5_move,$(S5_OLD_$*)))
+	cp $@.db $@.copy
+	$(LANGC) --db $@.db update $(call s5_move,$(S5_NEW_$*)) > $@.json 2> $@.err; test $$? -eq 1
+	$(call s5_answer,$*)
+	cmp $@.db $@.copy
+	touch $@
+
+# Two files use one family at 600 sizes each. Each add is below the limit of
+# 1024 checks. The update of the family checks both files, so it is above it.
+$(S5)/family-move-limit.no: $(S5_MOVE_FILES) $(LANGC) Makefile | $(S5)
+	rm -rf $@.db $@.dir
+	mkdir $@.dir
+	for from in 3 603; do sqlite3 -bail :memory: "SELECT 'import f'; WITH RECURSIVE i(n) AS (VALUES($$from) UNION ALL SELECT n+1 FROM i WHERE n<$$from+599) SELECT 'def p'||n||' : Fin '||n||' := F '||n FROM i" > $@.dir/from$$from.rumor || exit 1; done
+	$(call s4_add_all,$@.db,$(call s5_move,f) $@.dir/from3.rumor $@.dir/from603.rumor)
+	cp $@.db $@.copy
+	$(LANGC) --db $@.db update $(call s5_move,new/f) > $@.json 2> $@.err; test $$? -eq 1
+	test "$$(cut -d: -f2 $@.err)" = ' FAMILY_LIMIT'
+	cmp $@.db $@.copy
+	touch $@
+
+# items.sql has the rows, the questions and the answers, so none of them comes
+# from langc.
+S5_ASK := $(S5_FAMILY)/query
+$(S5)/family-ask.db: $(S5_ASK)/base.rumor $(S5_ASK)/caller.rumor $(S5_ASK)/items.sql $(LANGC) Makefile | $(S5)
+	rm -f $@ $@.new
+	$(call s4_add_all,$@.new,$(S5_ASK)/base.rumor $(S5_ASK)/caller.rumor)
+	sqlite3 -bail :memory: '.read $(S5_ASK)/items.sql' 'SELECT line FROM stored' > $@.want
+	sqlite3 -bail $@.new "SELECT hash||' '||type_hash||' '||module||'.'||name FROM names JOIN definitions USING(hash) ORDER BY id" > $@.rows
+	cmp $@.rows $@.want
+	mv $@.new $@
+
+# Each form of query with a family as the item or as a row of the answer.
+$(S5)/family-ask.ok: $(S5)/family-ask.db $(S5_ASK)/items.sql $(LANGC) Makefile | $(S5)
+	sqlite3 -bail :memory: '.read $(S5_ASK)/items.sql' 'SELECT line FROM question' > $@.asked
+	sqlite3 -bail :memory: '.read $(S5_ASK)/items.sql' 'SELECT line FROM answer' > $@.want
+	rm -f $@.got
+	bad=0; while read -r form item; do $(LANGC) --db $< query $$form $$item >> $@.got || bad=1; done < $@.asked; test $$bad -eq 0
+	cmp $@.got $@.want
+	touch $@
+
+# A row of a family with a wrong text or a wrong type hash stops each query that
+# reads it.
+$(S5)/family-ask-text.no $(S5)/family-ask-type.no: $(S5)/family-ask-%.no: $(S5_ASK)/%.sql $(S5_ASK)/items.sql $(S5)/family-ask.db $(LANGC) Makefile | $(S5)
+	cp $(S5)/family-ask.db $@.db
+	sqlite3 -bail $@.db < $<
+	sqlite3 -bail :memory: '.read $(S5_ASK)/items.sql' "SELECT line FROM question JOIN reader USING(id) WHERE '$*' LIKE damage ORDER BY id" > $@.asked
+	rm -f $@.err
+	bad=0; while read -r form item; do $(LANGC) --db $@.db query $$form $$item > $@.json 2>> $@.err; test $$? -eq 1 || bad=1; done < $@.asked; test $$bad -eq 0
+	test "$$(cut -d: -f2 $@.err | sort -u)" = ' STORE_INVALID'
+	touch $@
 
 $(S5_VALID): $(S5)/term-%.valid: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(LANGC) Makefile | $(S5)
 $(S5_QUOT_VALID): $(S5)/quot-%.valid: $(S5_QUOT)/%.rumor $(S5_QUOT)/%.expected $(LANGC) Makefile | $(S5)
@@ -1721,10 +2158,11 @@ $(S5_VALID) $(S5_QUOT_VALID):
 	cmp $@.again $(basename $<).expected
 	touch $@
 
-$(S5_REFUSED): $(S5)/term-%.refused: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(S5_TERM)/%.stderr $(LANGC) Makefile | $(S5)
+$(filter-out $(S5_ITEM),$(S5_REFUSED)): $(S5)/term-%.refused: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(S5_TERM)/%.stderr $(LANGC) Makefile | $(S5)
+$(S5_ITEM): $(S5)/term-%.refused: $(S5_TERM)/%.rumor $(S5_TERM)/%.expected $(S5_TERM)/%.stderr $(ITEM_LANGC) Makefile | $(S5)
 $(S5_QUOT_REFUSED): $(S5)/quot-%.refused: $(S5_QUOT)/%.rumor $(S5_QUOT)/%.expected $(S5_QUOT)/%.stderr $(LANGC) Makefile | $(S5)
 $(S5_REFUSED) $(S5_QUOT_REFUSED):
-	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	$(CHECKER) check --json $< > $@.json 2> $@.err; test $$? -eq 1
 	cmp $@.json $(basename $<).expected
 	cmp $@.err $(basename $<).stderr
 	$(s2_same)
