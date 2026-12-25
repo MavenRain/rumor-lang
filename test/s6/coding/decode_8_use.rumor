@@ -1,0 +1,16 @@
+import "../../../std/coding.rumor"
+import "decode_laws_8.rumor" (mixed)
+
+-- form_8 and decode_8 at s = 1, with all 8 rows in one call. The matrix mixed has rank 8 and the generation is closed.
+def G : Generation 8 1 := table (fun (i : Fin 8) => table (fun (j : Fin 1) => select i {72, 101, 108, 0, 111, 33, 1, 255}))
+def sent : Rows 8 8 1 := encode_8 8 1 mixed G
+law formed : Path (Form 8 1) (form_8 1 sent) (encode_8 8 1 unit_8 G) := refl
+law decoded : Path (Decoded 8 1) (decode_8 1 sent) (pair unit_8 G) := refl
+
+-- A start form that is not reduced: the row (0, 1) is at the place of pivot column 0. The rows (0, 1) and (1, 0) have rank 2, but the insertion keeps only one row.
+def crooked : Form 2 0 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {0, 1}, 0}))
+def added : Row 2 0 := table (fun (j : Fin 2) => select j {1, 0})
+def one_row : Form 2 0 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 0}, 0}))
+law lost : Path (Form 2 0) (fold_1 2 0 (insert_2 0) crooked (table (fun (i : Fin 1) => added))) one_row := refl
+-- The same two rows from the empty form, which is reduced: no row is lost.
+law kept : Path (Form 2 0) (form_2 0 (table (fun (i : Fin 2) => select i {nth crooked 0, added}))) unit_2 := refl

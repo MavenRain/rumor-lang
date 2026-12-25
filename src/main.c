@@ -11,7 +11,7 @@
 #include "store.h"
 #include "update.h"
 
-#define VERSION "rumor-lang 0.1.0 (S5 packet)"
+#define VERSION "rumor-lang 0.1.0 (S6 coding)"
 
 static const Fault cannot_write = {"IO", "cannot write the output", "check the disk and the reader of stdout"};
 static const Fault not_canonical = {"FMT_DIFF", "the file is not in canonical form", "run langc fmt FILE and save the output"};

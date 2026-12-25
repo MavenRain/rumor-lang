@@ -94,6 +94,23 @@ Value *nth_value(Kernel *k, Value *x, Value *i, Value *type)
     return v;
 }
 
+/* The residue of a row is the row of the residues. */
+Value *residue_value(Kernel *k, Value *ring, Value *x)
+{
+    Value *v;
+    unsigned i;
+    enter(k);
+    if (is_operation(x, F_TABLE)) {
+        v = new_row(k, x->literal.row->length);
+        for (i = 0; i < x->literal.row->length; i++)
+            v->literal.row->items[i] = residue_value(k, ring, row_item(k, x, i));
+    } else {
+        v = is_atom(x) ? residue_atom(k, ring, x) : residue_number(k, ring, x);
+    }
+    leave(k);
+    return v;
+}
+
 Value *concat_value(Kernel *k, Value *x, Value *y, Value *lengths)
 {
     unsigned i, a, b;
@@ -129,17 +146,17 @@ Value *pick_value(Kernel *k, Value *x, Value *steps)
 }
 
 /* A row is never one number, so a row here is a fault of the checker. */
-static Value *number_operation(Kernel *k, Operation op, Value *x, Value *y)
+static Value *number_operation(Kernel *k, Operation op, Value *x, Value *y, Value *ring)
 {
     Value *v = NULL;
     if (is_operation(x, F_TABLE) || is_operation(y, F_TABLE))
         exhausted(k);
     if (op == F_PLUS)
-        v = add_numbers(k, x, y);
+        v = add_numbers(k, x, y, ring);
     else if (op == F_SCALE)
-        v = scale_number(k, x, y);
+        v = scale_number(k, x, y, ring);
     else if (op == F_MUL)
-        v = multiply_numbers(k, x, y);
+        v = multiply_numbers(k, x, y, ring);
     if (v == NULL)
         exhausted(k);
     return v;
@@ -151,8 +168,8 @@ Value *vector_operation(Kernel *k, Operation op, Value *x, Value *y, Value *leng
 {
     unsigned i, n;
     Value *v;
-    if (lengths == NULL)
-        return number_operation(k, op, x, y);
+    if (lengths == NULL || is_literal(lengths, L_MONOID))
+        return number_operation(k, op, x, y, lengths);
     if (!is_operation(lengths, F_ITEM))
         exhausted(k);
     enter(k);
@@ -172,13 +189,13 @@ Value *vector_operation(Kernel *k, Operation op, Value *x, Value *y, Value *leng
 static Value *lengths_value(Kernel *k, Monoid *m)
 {
     if (m->form != M_POWER)
-        return NULL;
+        return m->form == M_MOD ? monoid_value(k, m) : NULL;
     return finite_node(k, F_ITEM, length_value(k, m->length), lengths_value(k, m->base), NULL);
 }
 
 Code *power_lengths(Kernel *k, Monoid *m)
 {
-    return m->form == M_POWER ? constant(k, lengths_value(k, m)) : NULL;
+    return m->form == M_POWER || m->form == M_MOD ? constant(k, lengths_value(k, m)) : NULL;
 }
 
 int closed_row(Kernel *k, Value *v)
@@ -284,6 +301,9 @@ static Monoid *atom_monoid(Kernel *k, Value *v)
         m = m != NULL && m->form == M_POWER ? m->base : NULL;
     } else if (is_operation(v, F_OPEN)) {
         m = cut_monoid(atom_schema(k, v->a));
+    } else if (is_operation(v, F_RESIDUE)) {
+        m = atom_monoid(k, v->b);
+        m = m != NULL ? with_leaf(k, m, v->a->literal.monoid) : NULL;
     } else {
         m = box_monoid(atom_schema(k, v));
     }
@@ -299,11 +319,18 @@ static int is_hollow(Monoid *m)
     return m->form == M_POWER;
 }
 
+/* Two grids with the same lengths, or mod p with the same lengths and the same
+   p. Each other pair of leaves is refused. */
+static int same_space(Kernel *k, Monoid *m, Monoid *n)
+{
+    return same_lengths(m, n) || (on_modulus(m) && same_monoid(k, m, n));
+}
+
 /* The two types have the same form, and each has exactly one element. That is a
    box with a length 0, a cut quotient over such a length, or a product of two
    such types. A box is never compared with a quotient, and an unknown type is
-   never enough. The bounds and the exponents can differ, because widen does not
-   change the value. */
+   never enough. On a grid the bounds and the exponents can differ, because
+   widen does not change the value. */
 static int same_hollow(Kernel *k, Schema *p, Schema *q)
 {
     int ok = 0;
@@ -313,7 +340,7 @@ static int same_hollow(Kernel *k, Schema *p, Schema *q)
     if (p->shape == PRODUCT)
         ok = same_hollow(k, p->a, q->a) && same_hollow(k, p->b, q->b);
     else if (p->shape == BOX || p->shape == CUT)
-        ok = is_hollow(p->monoid) && same_lengths(p->monoid, q->monoid);
+        ok = is_hollow(p->monoid) && same_space(k, p->monoid, q->monoid);
     leave(k);
     return ok;
 }
@@ -359,7 +386,7 @@ int same_empty(Kernel *k, Value *a, Value *b)
     m = s == NULL ? atom_monoid(k, a) : box_monoid(schema_of(s));
     n = t == NULL ? atom_monoid(k, b) : box_monoid(schema_of(t));
     if (m != NULL && n != NULL)
-        return is_hollow(m) && same_lengths(m, n);
+        return is_hollow(m) && same_space(k, m, n);
     return same_hollow(k, s == NULL ? atom_schema(k, a) : schema_of(s), t == NULL ? atom_schema(k, b) : schema_of(t));
 }
 

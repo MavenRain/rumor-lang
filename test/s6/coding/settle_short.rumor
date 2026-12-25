@@ -1,0 +1,28 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+import "decode_laws_2.rumor" (arrive, one_row)
+import "settle_decode.rumor" (relayed)
+import "settle_4_decode.rumor" (relayed_4)
+-- D4, the second part: encode, two recodings, and one row too few. The outcome is NotYet with the rank k - 1. The coefficient matrices are closed samples, not variables.
+-- The generation G is a variable (all its elements, not only bytes), and so are the digest function and the signed digests. For k = 4, three of the ten choices of 3 rows from 5 have a law: 0 1 2, 2 3 4 and 0 2 4.
+def Short : Type := Hash -> Signed -> Generation 2 2 -> Outcome
+-- k = 2: the last node makes only 1 row from the 3 rows that it has.
+law short_recoded : Path Short (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => settle_1 h d (arrive 1 2 one_row G)) (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => not_yet 1) := refl
+-- k = 2: the last node makes 3 rows (they give Decoded in settle_decode.rumor), and only the row r is received, for each r.
+def only_row : Fin 3 -> Rows 3 2 2 -> Rows 1 2 2 := fun (r : Fin 3) => fun (X : Rows 3 2 2) => table (fun (i : Fin 1) => nth X r)
+def Each : Type := Hash -> Signed -> Generation 2 2 -> Product Outcome (Product Outcome Outcome)
+law short_each : Path Each
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => let t : Fin 3 -> Outcome := fun (r : Fin 3) => settle_1 h d (only_row r (relayed G)) in pair (t 0) (pair (t 1) (t 2)))
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => pair (not_yet 1) (pair (not_yet 1) (not_yet 1))) := refl
+-- k = 4, s = 1: the last node makes 5 rows (they give Decoded in settle_4_decode.rumor), and 3 of them are received. keep a b c has the rows a, b and c.
+def Keep : Type := Fin 3 -> Fin 5
+def keep (a : Size) (b : Size) (c : Size) : Keep := fun (i : Fin 3) => select i {a, b, c}
+def short_of : Keep -> Hash_4 -> Signed_4 -> Generation 4 1 -> Outcome_4 := fun (r : Keep) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) =>
+  let X : Rows 5 4 1 := relayed_4 G in settle_4_with 3 all_3 receive_3_4 h d (table (fun (i : Fin 3) => nth X (r i)))
+def rank_3 : Hash_4 -> Signed_4 -> Generation 4 1 -> Outcome_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => not_yet_4 3
+law short_4_012 : Path Run_4 (short_of (keep 0 1 2)) rank_3 := refl
+law short_4_234 : Path Run_4 (short_of (keep 2 3 4)) rank_3 := refl
+law short_4_024 : Path Run_4 (short_of (keep 0 2 4)) rank_3 := refl

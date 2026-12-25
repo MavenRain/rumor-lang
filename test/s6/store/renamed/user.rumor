@@ -1,0 +1,9 @@
+import "base.rumor" (F, lower, place)
+
+law back : Path (Fin 257) (place (lower 260)) 3 := refl
+
+def five : F := 5
+
+law sum : Path F (times (mod 257) five 255) 3 := refl
+
+law wrap : Path F (lower 260) 3 := refl

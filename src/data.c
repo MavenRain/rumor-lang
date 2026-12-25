@@ -11,7 +11,7 @@ Schema *index_schema(Kernel *k, Count *count)
 
 enum { BYTE_VALUES = 256, WORD_BYTES = 32, STRING_BOUND = 256 };
 
-static const Fault box_part = {"BOX_PART", "a type with a box is not permitted here", "use Product, Option, Sum or List"};
+static const Fault box_part = {"BOX_PART", "a type with a box, a cut or numbers modulo p is not permitted here", "use Fin n, or use Product, Option, Sum or List in place of Set, Map or Sigma"};
 static const Fault finite_bound = {"FINITE_BOUND", "invalid capacity", "use a decimal capacity from 0 to 65535"};
 static const Fault list_full = {"LIST_FULL", "list capacity exhausted", "increase the capacity or use nil"};
 static const Fault string_full = {"LIST_FULL", "a string is longer than its type", "use a type with room for each byte"};

@@ -1,0 +1,16 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+-- The sent symbol 256 is no byte. With it at one of the 4 places the outcome is Polluted, for k = 4 and the 5 closed rows rows_5. The laws give the outcome, not the test that refuses.
+-- The digest function h, the signed digests d and the other three symbols a, b, c (any elements of F, not only bytes) are variables.
+def one_each : F -> F -> F -> F -> Generation 4 1 := fun (a : F) => fun (b : F) => fun (c : F) => fun (d : F) => table (fun (i : Fin 4) => table (fun (j : Fin 1) => select i {a, b, c, d}))
+def sent_4 : Run_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => settle_4_with 5 all_5 (received_5_4 1) h d (encode_4 5 1 rows_5 G)
+def Big_4 : Type := Hash_4 -> Signed_4 -> F -> F -> F -> Outcome_4
+def big_refused : Big_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (a : F) => fun (b : F) => fun (c : F) => polluted_4
+law big_4_0 : Path Big_4 (fun (h : Hash_4) => fun (d : Signed_4) => fun (a : F) => fun (b : F) => fun (c : F) => sent_4 h d (one_each 256 a b c)) big_refused := refl
+law big_4_1 : Path Big_4 (fun (h : Hash_4) => fun (d : Signed_4) => fun (a : F) => fun (b : F) => fun (c : F) => sent_4 h d (one_each a 256 b c)) big_refused := refl
+law big_4_2 : Path Big_4 (fun (h : Hash_4) => fun (d : Signed_4) => fun (a : F) => fun (b : F) => fun (c : F) => sent_4 h d (one_each a b 256 c)) big_refused := refl
+law big_4_3 : Path Big_4 (fun (h : Hash_4) => fun (d : Signed_4) => fun (a : F) => fun (b : F) => fun (c : F) => sent_4 h d (one_each a b c 256)) big_refused := refl
+-- byte reads 256 as 0. d is a variable, so these laws include the signed digests of the bytes with 0 at this place.

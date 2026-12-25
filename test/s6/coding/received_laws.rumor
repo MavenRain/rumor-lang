@@ -1,0 +1,35 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "received_samples.rumor"
+
+-- (1) k = 2, 3 encoded rows, 2 symbols. The coefficient matrix is one closed matrix, only the symbols are variables. Rank 2: the decoder gives the generation and each rest is 0.
+law encoded_rank_2 : Path (Generation 2 2 -> Received 3 2 2)
+  (fun (G : Generation 2 2) => received_3_2 2 (encode_2 3 2 (three_by_two 3 1 4 2 5 7) G))
+  (fun (G : Generation 2 2) => pair (pair unit_2 G) (agreed 3 2 2)) := refl
+-- Rank 1: place 1 is empty, so the decoder does not give the generation, and each rest is 0.
+law encoded_rank_1 : Path (Generation 2 2 -> Received 3 2 2)
+  (fun (G : Generation 2 2) => received_3_2 2 (encode_2 3 2 (three_by_two 3 6 5 10 7 14) G))
+  (fun (G : Generation 2 2) => pair (pair (two_by_two 1 2 0 0) (combined_2 2 (two_by_two 1 2 0 0) G)) (agreed 3 2 2)) := refl
+
+-- (2) The same after two recodings: 2 rows, then 2 rows, then 3 rows. The first recoding has rank 2 or 1.
+law recoded_rank_2 : Path (Generation 2 2 -> Received 3 2 2)
+  (fun (G : Generation 2 2) => received_3_2 2 (recode_2 3 2 2 (three_by_two 1 1 1 2 3 5) (recode_2 2 2 2 (two_by_two 2 3 5 7) (encode_2 2 2 (two_by_two 1 2 3 4) G))))
+  (fun (G : Generation 2 2) => pair (pair unit_2 G) (agreed 3 2 2)) := refl
+-- 185 is 10 / 7, because the first recoding gives the coefficients (7, 10) and (14, 20).
+law recoded_rank_1 : Path (Generation 2 2 -> Received 3 2 2)
+  (fun (G : Generation 2 2) => received_3_2 2 (recode_2 3 2 2 (three_by_two 1 1 1 2 3 5) (recode_2 2 2 2 (two_by_two 1 2 2 4) (encode_2 2 2 (two_by_two 1 2 3 4) G))))
+  (fun (G : Generation 2 2) => pair (pair (two_by_two 1 185 0 0) (combined_2 2 (two_by_two 1 185 0 0) G)) (agreed 3 2 2)) := refl
+
+-- (3) The example with one false row. Three orders give three results, and each order has one rest that is not 0. 256 is -1.
+law false_last : Path (Received 3 2 1) (received_3_2 1 (in_order_3 first second wrong))
+  (pair (pair unit_2 (messages 10 20)) (in_order_3 (coded 0 0 0) (coded 0 0 0) (coded 0 0 1))) := refl
+law false_first : Path (Received 3 2 1) (received_3_2 1 (in_order_3 wrong first second))
+  (pair (pair unit_2 (messages 10 21)) (in_order_3 (coded 0 0 0) (coded 0 0 0) (coded 0 0 256))) := refl
+law false_middle : Path (Received 3 2 1) (received_3_2 1 (in_order_3 second wrong first))
+  (pair (pair unit_2 (messages 11 20)) (in_order_3 (coded 0 0 0) (coded 0 0 0) (coded 0 0 256))) := refl
+
+-- (4) Two rows with equal coefficients (3, 6) and the symbols 5 and 7. The rank is 1. 173 is 5 / 3 and 88 is 7 / 3.
+law equal_5_7 : Path (Received 2 2 1) (received_2_2 1 (in_order_2 (coded 3 6 5) (coded 3 6 7)))
+  (pair (pair (two_by_two 1 2 0 0) (messages 173 0)) (in_order_2 (coded 0 0 0) (coded 0 0 2))) := refl
+law equal_7_5 : Path (Received 2 2 1) (received_2_2 1 (in_order_2 (coded 3 6 7) (coded 3 6 5)))
+  (pair (pair (two_by_two 1 2 0 0) (messages 88 0)) (in_order_2 (coded 0 0 0) (coded 0 0 255))) := refl

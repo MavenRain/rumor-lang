@@ -1,0 +1,7 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+-- The recoding of 4 rows (k = 4, s = 2). Each row of the result is the sum of the products, written out.
+law recode_rows_4 : Path (Coefficients 4 4 -> DPacket 5 4 2 3 -> DPacket 5 4 2 3) (drecode_4 5 4 2 3)
+  (fun (C : Coefficients 4 4) => fun (p : DPacket 5 4 2 3) => dpacket 5 4 2 3 (table (fun (i : Fin 4) => table (fun (j : Fin 6) =>
+    let t : Fin 4 -> F := fun (c : Fin 4) => repeat (nth (nth C i) c) (nth (drow_at 5 4 2 3 p c) j) in
+    times Field (t 0) (times Field (t 1) (times Field (t 2) (t 3))))))) := refl

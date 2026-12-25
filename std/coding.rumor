@@ -1,0 +1,117 @@
+-- Random linear network coding over the field F with 257 elements.
+-- A generation has k messages with s symbols. A coded row has k coefficients and s symbols in one vector.
+def Field : Monoid := mod 257
+def F : Type := carrier Field
+def Vec (w : Size) : Type := carrier (power w Field)
+def Table (n : Size) (w : Size) : Type := carrier (power n (power w Field))
+def Row (k : Size) (s : Size) : Type := Vec (plus k s)
+def Rows (n : Size) (k : Size) (s : Size) : Type := Table n (plus k s)
+def Coefficients (n : Size) (k : Size) : Type := Table n k
+def Generation (k : Size) (s : Size) : Type := Table k s
+-- A reduced form has one row for each of the m pivot columns, and t more columns. The row at an empty place is 0.
+def Form (m : Size) (t : Size) : Type := Table m (plus m t)
+-- The two parts of a form after decode: the coefficients and the symbols. The rank is k if the coefficients are the unit matrix.
+def Decoded (k : Size) (s : Size) : Type := Product (Coefficients k k) (Generation k s)
+
+-- Numbers. The checker refuses x^255 for a variable x (POLY_LIMIT), but it calculates the body of a definition only at a use.
+-- In chain the step g is a variable, so its powers are not calculated there. inv 0 is 0, and nonzero x is 1 or 0.
+def less : F -> F -> F := fun (a : F) => fun (b : F) => times Field a (minus b)
+def next : F -> F -> F := fun (x : F) => fun (a : F) => repeat (repeat a a) x
+def chain : (F -> F -> F) -> F -> F := fun (g : F -> F -> F) => fun (x : F) => g x (g x (g x (g x (g x (g x (g x x))))))
+def inv : F -> F := chain next
+def flag : (F -> F) -> F -> F := fun (inverse : F -> F) => fun (x : F) => repeat x (inverse x)
+def nonzero : F -> F := flag inv
+
+-- Vectors and tables.
+def zeros (w : Size) : Vec w := one (power w Field)
+def scaled (w : Size) : F -> Vec w -> Vec w := fun (a : F) => fun (v : Vec w) => table (fun (j : Fin w) => repeat a (nth v j))
+def column (n : Size) (w : Size) : Table n w -> Fin w -> Vec n := fun (M : Table n w) => fun (j : Fin w) => table (fun (i : Fin n) => nth (nth M i) j)
+def unit_1 : Coefficients 1 1 := table (fun (i : Fin 1) => table (fun (j : Fin 1) => 1))
+def unit_twice (k : Size) : Coefficients k k -> Coefficients (plus k k) (plus k k) := fun (d : Coefficients k k) =>
+  concat (table (fun (i : Fin k) => concat (nth d i) (zeros k))) (table (fun (i : Fin k) => concat (zeros k) (nth d i)))
+def unit_2 : Coefficients 2 2 := unit_twice 1 unit_1
+def unit_4 : Coefficients 4 4 := unit_twice 2 unit_2
+def unit_8 : Coefficients 8 8 := unit_twice 4 unit_4
+
+-- The sum of the products a[i] * b[i], by doubling.
+def Dot (n : Size) : Type := Vec n -> Vec n -> F
+def dot_1 : Dot 1 := fun (a : Vec 1) => fun (b : Vec 1) => repeat (nth a 0) (nth b 0)
+def dot_twice (n : Size) : Dot n -> Dot (plus n n) := fun (dot : Dot n) => fun (a : Vec (plus n n)) => fun (b : Vec (plus n n)) =>
+  times Field (dot (pick a 0 1 n) (pick b 0 1 n)) (dot (pick a n 1 n) (pick b n 1 n))
+def dot_2 : Dot 2 := dot_twice 1 dot_1
+def dot_4 : Dot 4 := dot_twice 2 dot_2
+def dot_8 : Dot 8 := dot_twice 4 dot_4
+
+-- mix C M: row i is the combination of the k rows of M with the coefficients of row i of C.
+def mix_with (n : Size) (k : Size) (w : Size) : Dot k -> Coefficients n k -> Table k w -> Table n w :=
+  fun (dot : Dot k) => fun (C : Coefficients n k) => fun (M : Table k w) =>
+  table (fun (i : Fin n) => table (fun (j : Fin w) => dot (nth C i) (column k w M j)))
+-- encode A G is the n rows (A | A * G).
+def encode_with (n : Size) (k : Size) (s : Size) : Dot k -> Coefficients n k -> Generation k s -> Rows n k s :=
+  fun (dot : Dot k) => fun (A : Coefficients n k) => fun (G : Generation k s) =>
+  let S : Table n s := mix_with n k s dot A G in table (fun (i : Fin n) => concat (nth A i) (nth S i))
+def encode_2 (n : Size) (s : Size) : Coefficients n 2 -> Generation 2 s -> Rows n 2 s := encode_with n 2 s dot_2
+def encode_4 (n : Size) (s : Size) : Coefficients n 4 -> Generation 4 s -> Rows n 4 s := encode_with n 4 s dot_4
+def encode_8 (n : Size) (s : Size) : Coefficients n 8 -> Generation 8 s -> Rows n 8 s := encode_with n 8 s dot_8
+-- recode_r R rows makes p rows from r rows, with a coefficient matrix of p rows. The rows can be recoded before.
+def recode_2 (p : Size) (k : Size) (s : Size) : Coefficients p 2 -> Rows 2 k s -> Rows p k s := mix_with p 2 (plus k s) dot_2
+def recode_4 (p : Size) (k : Size) (s : Size) : Coefficients p 4 -> Rows 4 k s -> Rows p k s := mix_with p 4 (plus k s) dot_4
+def recode_8 (p : Size) (k : Size) (s : Size) : Coefficients p 8 -> Rows 8 k s -> Rows p k s := mix_with p 8 (plus k s) dot_8
+
+-- lead z has a 1 at the first place where the flag z is 1, and 0 at each other place. Its last element is 1 if there is no such place.
+def Lead (m : Size) : Type := Vec m -> Vec (plus m 1)
+def lead_1 : Lead 1 := fun (z : Vec 1) => concat z (table (fun (i : Fin 1) => less 1 (nth z 0)))
+def lead_twice (n : Size) : Lead n -> Lead (plus n n) := fun (lead : Lead n) => fun (z : Vec (plus n n)) =>
+  let x : Vec (plus n 1) := lead (pick z 0 1 n) in concat (pick x 0 1 n) (scaled (plus n 1) (nth x n) (lead (pick z n 1 n)))
+def lead_2 : Lead 2 := lead_twice 1 lead_1
+def lead_4 : Lead 4 := lead_twice 2 lead_2
+def lead_8 : Lead 8 := lead_twice 4 lead_4
+
+-- The rest of a row: v - sum over c of v[c] * form[c]. For t = 0 and a reduced form it is 0 if and only if the row is in the span of the form.
+def Step (m : Size) (t : Size) : Type := Form m t -> Row m t -> Form m t
+def rest_with (m : Size) (t : Size) : Dot m -> Form m t -> Row m t -> Row m t :=
+  fun (dot : Dot m) => fun (S : Form m t) => fun (v : Row m t) =>
+  table (fun (j : Fin (plus m t)) => less (nth v j) (dot (pick v 0 1 m) (column m (plus m t) S j)))
+-- One insertion: r is the rest, h its first m elements, u their inverses, p marks the pivot, w is r with the pivot 1, and each row loses its entry in the pivot column.
+def insert_with (m : Size) (t : Size) : (F -> F) -> Dot m -> Lead m -> Step m t :=
+  fun (inverse : F -> F) => fun (dot : Dot m) => fun (lead : Lead m) => fun (S : Form m t) => fun (v : Row m t) =>
+  let r : Row m t := rest_with m t dot S v in
+  let h : Vec m := pick r 0 1 m in
+  let u : Vec m := table (fun (c : Fin m) => inverse (nth h c)) in
+  let f : Vec (plus m 1) := lead (table (fun (c : Fin m) => repeat (nth h c) (nth u c))) in
+  let p : Vec m := pick f 0 1 m in
+  let w : Row m t := scaled (plus m t) (dot p u) r in
+  let a : Vec m := table (fun (j : Fin m) => less (nth p j) (dot p (pick (nth S j) 0 1 m))) in
+  table (fun (j : Fin m) => table (fun (i : Fin (plus m t)) => times Field (nth (nth S j) i) (repeat (nth a j) (nth w i))))
+def rest_2 (t : Size) : Form 2 t -> Row 2 t -> Row 2 t := rest_with 2 t dot_2
+def rest_4 (t : Size) : Form 4 t -> Row 4 t -> Row 4 t := rest_with 4 t dot_4
+def rest_8 (t : Size) : Form 8 t -> Row 8 t -> Row 8 t := rest_with 8 t dot_8
+def insert_2 (t : Size) : Step 2 t := insert_with 2 t inv dot_2 lead_2
+def insert_4 (t : Size) : Step 4 t := insert_with 4 t inv dot_4 lead_4
+def insert_8 (t : Size) : Step 8 t := insert_with 8 t inv dot_8 lead_8
+
+-- The insertion of n rows, in order, into a reduced form. The type Form also has tables that are not reduced, and there a row can be lost (law lost in decode_8_use.rumor). A list of a + b rows is the first a rows and then the last b rows.
+def Fold (n : Size) (m : Size) (t : Size) : Type := Form m t -> Rows n m t -> Form m t
+def fold_1 (m : Size) (t : Size) : Step m t -> Fold 1 m t := fun (step : Step m t) => fun (S : Form m t) => fun (M : Rows 1 m t) => step S (nth M 0)
+def fold_join (a : Size) (b : Size) (m : Size) (t : Size) : Fold a m t -> Fold b m t -> Fold (plus a b) m t :=
+  fun (f : Fold a m t) => fun (g : Fold b m t) => fun (S : Form m t) => fun (M : Rows (plus a b) m t) => g (f S (pick M 0 1 a)) (pick M a 1 b)
+def fold_twice (n : Size) (m : Size) (t : Size) : Fold n m t -> Fold (plus n n) m t := fun (f : Fold n m t) => fold_join n n m t f f
+def fold_2 (m : Size) (t : Size) : Step m t -> Fold 2 m t := fun (step : Step m t) => fold_twice 1 m t (fold_1 m t step)
+def fold_4 (m : Size) (t : Size) : Step m t -> Fold 4 m t := fun (step : Step m t) => fold_twice 2 m t (fold_2 m t step)
+def fold_8 (m : Size) (t : Size) : Step m t -> Fold 8 m t := fun (step : Step m t) => fold_twice 4 m t (fold_4 m t step)
+
+-- The form of m rows with m pivot columns. For another number of rows use fold_n with the same insertion.
+def empty_form (m : Size) (t : Size) : Form m t := one (power m (power (plus m t) Field))
+def form_2 (t : Size) : Rows 2 2 t -> Form 2 t := fold_2 2 t (insert_2 t) (empty_form 2 t)
+def form_4 (t : Size) : Rows 4 4 t -> Form 4 t := fold_4 4 t (insert_4 t) (empty_form 4 t)
+def form_8 (t : Size) : Rows 8 8 t -> Form 8 t := fold_8 8 t (insert_8 t) (empty_form 8 t)
+
+-- decode: the form of the rows with k pivot columns, in its two parts.
+def coefficients (m : Size) (t : Size) : Form m t -> Coefficients m m := fun (S : Form m t) => table (fun (i : Fin m) => pick (nth S i) 0 1 m)
+def symbols (m : Size) (t : Size) : Form m t -> Generation m t := fun (S : Form m t) => table (fun (i : Fin m) => pick (nth S i) m 1 t)
+def parts (m : Size) (t : Size) : Form m t -> Decoded m t := fun (S : Form m t) => pair (coefficients m t S) (symbols m t S)
+def decode_with (k : Size) (s : Size) : (Rows k k s -> Form k s) -> Rows k k s -> Decoded k s :=
+  fun (form : Rows k k s -> Form k s) => fun (M : Rows k k s) => parts k s (form M)
+def decode_2 (s : Size) : Rows 2 2 s -> Decoded 2 s := decode_with 2 s (form_2 s)
+def decode_4 (s : Size) : Rows 4 4 s -> Decoded 4 s := decode_with 4 s (form_4 s)
+def decode_8 (s : Size) : Rows 8 8 s -> Decoded 8 s := decode_with 8 s (form_8 s)

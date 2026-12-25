@@ -1,0 +1,46 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+-- The laws of the packet in decode mode, for generation 5, k = 2 and s = 2. The coefficients and the symbols are variables.
+-- A law whose values are packets also says that the tag stays: DPacket 5 2 and DPacket 6 2 are two types.
+def P (n : Size) : Type := DPacket 5 2 2 n
+def R : Type := DRow 2 2
+def Ends : Type := Product R R
+def JoinRows : Type := (p : P 1) -> (q : P 1) -> Path R (dtgt 5 2 2 1 p) (dsrc 5 2 2 1 q) -> P 2
+def JoinEnds : Type := (p : P 2) -> (q : P 1) -> Path R (dtgt 5 2 2 2 p) (dsrc 5 2 2 1 q) -> Ends
+
+-- Source and target.
+law made_ends : Path (DRows 2 2 2 -> Ends) (fun (X : DRows 2 2 2) => let p : P 2 := dpacket 5 2 2 2 X in pair (dsrc 5 2 2 2 p) (dtgt 5 2 2 2 p)) (fun (X : DRows 2 2 2) => pair (nth X 0) (nth X 2)) := refl
+law flip_ends : Path (P 2 -> Ends) (fun (p : P 2) => let q : P 2 := dflip 5 2 2 2 p in pair (dsrc 5 2 2 2 q) (dtgt 5 2 2 2 q)) (fun (p : P 2) => pair (dtgt 5 2 2 2 p) (dsrc 5 2 2 2 p)) := refl
+law flip_twice : Path (P 2 -> P 2) (fun (p : P 2) => dflip 5 2 2 2 (dflip 5 2 2 2 p)) (fun (p : P 2) => p) := refl
+
+-- The join has the rows of p and then the rows of q without its first row. The first row of q is there, because it is the last row of p.
+law join_rows : Path JoinRows (djoin 5 2 2 1 1)
+  (fun (p : P 1) => fun (q : P 1) => fun (r : Path R (dtgt 5 2 2 1 p) (dsrc 5 2 2 1 q)) => dpacket 5 2 2 2 (table (fun (i : Fin 3) => select i {dsrc 5 2 2 1 p, dtgt 5 2 2 1 p, dtgt 5 2 2 1 q}))) := refl
+law join_ends : Path JoinEnds
+  (fun (p : P 2) => fun (q : P 1) => fun (r : Path R (dtgt 5 2 2 2 p) (dsrc 5 2 2 1 q)) => let j : P 3 := djoin 5 2 2 2 1 p q r in pair (dsrc 5 2 2 3 j) (dtgt 5 2 2 3 j))
+  (fun (p : P 2) => fun (q : P 1) => fun (r : Path R (dtgt 5 2 2 2 p) (dsrc 5 2 2 1 q)) => pair (dsrc 5 2 2 2 p) (dtgt 5 2 2 1 q)) := refl
+
+-- A recoding: row i of the result is the combination of the rows of the packet with row i of the matrix.
+law recode_rows : Path (Coefficients 2 2 -> P 1 -> P 1) (drecode_2 5 2 2 1)
+  (fun (C : Coefficients 2 2) => fun (p : P 1) => dpacket 5 2 2 1 (table (fun (i : Fin 2) => table (fun (j : Fin 4) =>
+    times Field (repeat (nth (nth C i) 0) (nth (dsrc 5 2 2 1 p) j)) (repeat (nth (nth C i) 1) (nth (dtgt 5 2 2 1 p) j)))))) := refl
+-- There is no cap: three recodings have the type of one recoding, and they are one recoding with the product of the matrices.
+law recode_thrice : Path (Coefficients 2 2 -> Coefficients 2 2 -> Coefficients 2 2 -> P 1 -> P 1)
+  (fun (A : Coefficients 2 2) => fun (B : Coefficients 2 2) => fun (C : Coefficients 2 2) => fun (p : P 1) => drecode_2 5 2 2 1 A (drecode_2 5 2 2 1 B (drecode_2 5 2 2 1 C p)))
+  (fun (A : Coefficients 2 2) => fun (B : Coefficients 2 2) => fun (C : Coefficients 2 2) => fun (p : P 1) => drecode_2 5 2 2 1 (mix_with 2 2 2 dot_2 A (mix_with 2 2 2 dot_2 B C)) p) := refl
+-- A recoded packet is a coded packet of the same generation: the symbols are still the coefficients times G.
+law recode_encoded : Path (Coefficients 2 2 -> Coefficients 2 2 -> Generation 2 2 -> P 1)
+  (fun (C : Coefficients 2 2) => fun (A : Coefficients 2 2) => fun (G : Generation 2 2) => drecode_2 5 2 2 1 C (dpacket 5 2 2 1 (encode_2 2 2 A G)))
+  (fun (C : Coefficients 2 2) => fun (A : Coefficients 2 2) => fun (G : Generation 2 2) => dpacket 5 2 2 1 (encode_2 2 2 (mix_with 2 2 2 dot_2 C A) G)) := refl
+-- The combination p + u * q of two coded packets of one generation is a coded packet of the same generation: row i of its coefficients is row i of A plus u[i] times row i of B.
+law combine_encoded : Path (Weights 2 -> Coefficients 3 2 -> Coefficients 3 2 -> Generation 2 2 -> P 2)
+  (fun (u : Weights 2) => fun (A : Coefficients 3 2) => fun (B : Coefficients 3 2) => fun (G : Generation 2 2) => dcombine 5 2 2 2 u (dpacket 5 2 2 2 (encode_2 3 2 A G)) (dpacket 5 2 2 2 (encode_2 3 2 B G)))
+  (fun (u : Weights 2) => fun (A : Coefficients 3 2) => fun (B : Coefficients 3 2) => fun (G : Generation 2 2) => dpacket 5 2 2 2 (encode_2 3 2 (table (fun (i : Fin 3) => table (fun (j : Fin 2) =>
+    times Field (nth (nth A i) j) (repeat (nth u i) (nth (nth B i) j))))) G)) := refl
+-- Two combinations with the same q are one combination with the sum of the coefficients.
+law combine_twice : Path (Weights 2 -> Weights 2 -> P 2 -> P 2 -> P 2)
+  (fun (u : Weights 2) => fun (v : Weights 2) => fun (p : P 2) => fun (q : P 2) => dcombine 5 2 2 2 u (dcombine 5 2 2 2 v p q) q)
+  (fun (u : Weights 2) => fun (v : Weights 2) => fun (p : P 2) => fun (q : P 2) => dcombine 5 2 2 2 (table (fun (i : Fin 3) => times Field (nth u i) (nth v i))) p q) := refl
+
+-- The types of djoin and drecode_2 keep g and k, and the refusals mode_tag_g and mode_tag_k show it.
+law one_mark : Path (Mark 5 2 -> Mark 5 2 -> Mark 5 2) (fun (x : Mark 5 2) => fun (y : Mark 5 2) => x) (fun (x : Mark 5 2) => fun (y : Mark 5 2) => y) := refl

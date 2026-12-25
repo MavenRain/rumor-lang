@@ -1,0 +1,20 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_bytes.rumor"
+-- (d) D4, for one closed sample of matrices: the rows of the source and of two relays give Decoded with the messages, for each digest function and for bytes w, x, y, z that come with a path Back.
+-- The three matrices are mix 1 1 1 2, mix 2 3 5 7 and last_mix. Their product has rank 2. The law recoded says nothing about other matrices.
+-- Back b is a path byte (symbol b) = b. It is an argument here, because of the fuel. byte_each gives it for byte_at a b with two digits a and b. No law says that each byte is some byte_at a b.
+def mix (a : Size) (b : Size) (c : Size) (d : Size) : Coefficients 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def last_mix : Coefficients 3 2 := table (fun (i : Fin 3) => table (fun (j : Fin 2) => select i {select j {1, 1}, select j {1, 2}, select j {3, 5}}))
+def sign : Hash -> Messages -> Signed := fun (h : Hash) => fun (m : Messages) => pair (h (first m)) (h (second m))
+def relayed : Generation 2 2 -> Rows 3 2 2 := fun (G : Generation 2 2) => recode_2 3 2 2 last_mix (recode_2 2 2 2 (mix 2 3 5 7) (encode_2 2 2 (mix 1 1 1 2) G))
+def four : Byte -> Byte -> Byte -> Byte -> Messages := fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => pair (pair w x) (pair y z)
+-- The digest of each message is the signed one when the signer has the same messages.
+law own_digest : Path (Hash -> Messages -> Bool) (fun (h : Hash) => fun (m : Messages) => matches h m (sign h m)) (fun (h : Hash) => fun (m : Messages) => true) := refl
+def Relay : Type := (h : Hash) -> (w : Byte) -> (x : Byte) -> (y : Byte) -> (z : Byte) -> Back w -> Back x -> Back y -> Back z -> Outcome
+law recoded : Path Relay
+  (fun (h : Hash) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) => let m : Messages := four w x y z in settle_3 h (sign h m) (relayed (symbols_of m)))
+  (fun (h : Hash) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) => decoded (four w x y z))
+  := line (t : I) => fun (h : Hash) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) =>
+  let m : Messages := four w x y z in let u : Messages := four (at a t) (at b t) (at c t) (at d t) in judge (evidence 2 true 2 (fits (symbols_of m) u) (matches h u (sign h m))) u

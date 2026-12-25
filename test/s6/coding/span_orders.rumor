@@ -1,0 +1,56 @@
+import "../../../std/coding.rumor"
+import "span_laws.rumor"
+import "span_laws_8.rumor"
+-- L7 for whole lists of variable rows, as witness laws in the two directions.
+-- Commutative: X and then Y has the span of Y and then X. Idempotent: X two times has the span of X.
+
+-- The two laws, with the witness in two parts a and b.
+law swap_4_4 : Path (Witness 4 -> Witness 4 -> Rows 4 4 1 -> Rows 4 4 1 -> Row 4 1)
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 (concat a b) (more 4 4 4 1 X Y))
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 (concat b a) (more 4 4 4 1 Y X)) := refl
+law again_4_4 : Path (Witness 4 -> Witness 4 -> Rows 4 4 1 -> Row 4 1)
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (X : Rows 4 4 1) => combine_8 4 1 (concat a b) (more 4 4 4 1 X X))
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 (added 4 a b) X) := refl
+
+-- exchanged c has the last n coefficients of c first. folded c is the sum of the two halves of c.
+def exchanged (n : Size) : Witness (plus n n) -> Witness (plus n n) := fun (c : Witness (plus n n)) => concat (pick c n 1 n) (pick c 0 1 n)
+def folded (n : Size) : Witness (plus n n) -> Witness n := fun (c : Witness (plus n n)) => added n (pick c 0 1 n) (pick c n 1 n)
+
+-- 4 + 4 rows with 5 columns, for each witness c.
+-- The way back of commute_4 is the same law with X and Y exchanged: commute_4_back is commute_4 with the names X and Y exchanged, and it says nothing more.
+law commute_4 : Path (Witness 8 -> Rows 4 4 1 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 c (more 4 4 4 1 X Y))
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 (exchanged 4 c) (more 4 4 4 1 Y X)) := refl
+law commute_4_back : Path (Witness 8 -> Rows 4 4 1 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 c (more 4 4 4 1 Y X))
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 (exchanged 4 c) (more 4 4 4 1 X Y)) := refl
+law idempotent_4 : Path (Witness 8 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => combine_8 4 1 c (more 4 4 4 1 X X))
+  (fun (c : Witness 8) => fun (X : Rows 4 4 1) => combine_4 4 1 (folded 4 c) X) := refl
+law idempotent_4_back : Path (Witness 4 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 c X)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_8 4 1 (extended 4 4 c) (more 4 4 4 1 X X)) := refl
+
+-- 8 + 8 rows with 9 columns, for each witness c.
+-- The way back of commute_8 is the same law with X and Y exchanged: commute_8_back is commute_8 with the names X and Y exchanged, and it says nothing more.
+law commute_8 : Path (Witness 16 -> Rows 8 8 1 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_16 8 1 c (more 8 8 8 1 X Y))
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_16 8 1 (exchanged 8 c) (more 8 8 8 1 Y X)) := refl
+law commute_8_back : Path (Witness 16 -> Rows 8 8 1 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_16 8 1 c (more 8 8 8 1 Y X))
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_16 8 1 (exchanged 8 c) (more 8 8 8 1 X Y)) := refl
+law idempotent_8_back : Path (Witness 8 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_8 8 1 c X)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_16 8 1 (extended 8 8 c) (more 8 8 8 1 X X)) := refl
+law idempotent_8 : Path (Witness 16 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => combine_16 8 1 c (more 8 8 8 1 X X))
+  (fun (c : Witness 16) => fun (X : Rows 8 8 1) => combine_8 8 1 (folded 8 c) X) := refl
+
+-- 8 + 8 rows with 12 columns (8 coefficients and 4 symbols). With 16 columns commute_8_wide is over the fuel (CHECK_FUEL).
+-- The way back of commute_8_wide is the same law with X and Y exchanged. The way back of idempotent_8_wide is idempotent_8_back, for 9 columns only.
+law idempotent_8_wide : Path (Witness 16 -> Rows 8 8 4 -> Row 8 4)
+  (fun (c : Witness 16) => fun (X : Rows 8 8 4) => combine_16 8 4 c (more 8 8 8 4 X X))
+  (fun (c : Witness 16) => fun (X : Rows 8 8 4) => combine_8 8 4 (folded 8 c) X) := refl
+law commute_8_wide : Path (Witness 16 -> Rows 8 8 4 -> Rows 8 8 4 -> Row 8 4)
+  (fun (c : Witness 16) => fun (X : Rows 8 8 4) => fun (Y : Rows 8 8 4) => combine_16 8 4 c (more 8 8 8 4 X Y))
+  (fun (c : Witness 16) => fun (X : Rows 8 8 4) => fun (Y : Rows 8 8 4) => combine_16 8 4 (exchanged 8 c) (more 8 8 8 4 Y X)) := refl

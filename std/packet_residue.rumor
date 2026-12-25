@@ -1,0 +1,16 @@
+-- The map from a packet of exact numbers on a grid to a packet over F, the field with 257 elements (law L6 of the design).
+-- The residue of x / 2^e is x times the inverse of 2^e modulo 257. The hop cap, the exponent and the bound go away, the generation stays.
+import "packet.rumor" (Coeff, Node, Packet, Row, row_at)
+import "packet_mode.rumor" (DPacket, DRow, Weights, dpacket)
+
+-- One row, and one coefficient for each node.
+def row_residue (k : Size) (s : Size) (e : Size) (m : Size) : Row k s e m -> DRow k s := fun (r : Row k s e m) => residue 257 r
+def weight_residue (n : Size) (a : Size) (c : Size) : Coeff n a c -> Weights n := fun (u : Coeff n a c) => residue 257 u
+
+-- Entry j of row i is the residue of entry j of row_at i.
+def packet_residue (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> DPacket g k s n :=
+  fun (p : Packet g h k s n e m) => dpacket g k s n (table (fun (i : Node n) => row_residue k s e m (row_at g h k s n e m p i)))
+
+-- A path between two rows gives a path between their residues. The join of two images needs it.
+def path_residue (k : Size) (s : Size) (e : Size) (m : Size) : (r : Row k s e m) -> (t : Row k s e m) -> Path (Row k s e m) r t -> Path (DRow k s) (row_residue k s e m r) (row_residue k s e m t) :=
+  fun (r : Row k s e m) => fun (t : Row k s e m) => fun (x : Path (Row k s e m) r t) => line (i : I) => row_residue k s e m (at x i)

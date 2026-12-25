@@ -1,0 +1,24 @@
+import "../../../std/coding.rumor"
+import "span_laws.rumor"
+import "span_closed.rumor"
+-- The laws of span_closed.rumor for 8 columns.
+
+def R : Lines 4 8 := table (fun (i : Fin 4) => table (fun (j : Fin 8) => select i {
+  select j {1, 1, 7, 1, 8, 6, 1, 19}, select j {2, 1, 9, 0, 7, 4, 1, 21}, select j {1, 3, 17, 2, 14, 13, 0, 26}, select j {0, 1, 5, 1, 5, 5, 5, 43}}))
+def R_span : Span 8 := table (fun (i : Fin 8) => table (fun (j : Fin 8) => select i {
+  select j {1, 0, 2, 0, 3, 1, 0, 4}, select j {0, 1, 5, 0, 1, 2, 0, 6}, 0, select j {0, 0, 0, 1, 4, 3, 0, 2}, 0, 0, select j {0, 0, 0, 0, 0, 0, 1, 7}, 0}))
+def v : Row 8 0 := table (fun (j : Fin 8) => select j {1, 1, 10, 1, 8, 6, 1, 25})
+def Rv_span : Span 8 := table (fun (i : Fin 8) => table (fun (j : Fin 8) => select i {
+  select j {1, 0, 0, 0, 3, 1, 0, 0}, select j {0, 1, 0, 0, 1, 2, 0, 253}, select j {0, 0, 1, 0, 0, 0, 0, 2}, select j {0, 0, 0, 1, 4, 3, 0, 2}, 0, 0, select j {0, 0, 0, 0, 0, 0, 1, 7}, 0}))
+
+-- The 4 rows of R are (1, 1, 1, 1), (2, 1, 0, 1), (1, 3, 2, 0), (0, 1, 1, 5) times the rows of R_span. The pivots are 0, 1, 3, 6.
+law span_r : Path (Span 8) (fold_4 8 0 (insert_8 0) (empty_form 8 0) R) R_span := refl
+-- 8 rows: each row two times, in two orders.
+law span_rr : Path (Span 8) (form_8 0 (table (fun (i : Fin 8) => nth R (select i {2, 0, 3, 1, 0, 1, 2, 3})))) R_span := refl
+-- Idempotent.
+law span_again_8 : Path (Span 8) (form_8 0 R_span) R_span := refl
+law span_twice_8 : Path (Span 8) (fold_8 8 0 (insert_8 0) R_span R_span) R_span := refl
+-- A row outside: v is row 0 of R and (0, 0, 3, 0, 0, 0, 0, 6). The new pivot is 2.
+law outside_8 : Path (Span 8) (insert_8 0 R_span v) Rv_span := refl
+-- Monotone: each row with a witness for R changes nothing in the form of R and v.
+law inside_8 : Path (Witness 4 -> Span 8) (fun (c : Witness 4) => insert_8 0 Rv_span (combine_4 8 0 c R)) (fun (c : Witness 4) => Rv_span) := refl

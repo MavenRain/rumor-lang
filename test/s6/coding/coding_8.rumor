@@ -1,0 +1,5 @@
+import "../../../std/coding.rumor"
+-- One insertion with 8 pivot columns: the row (0, 2, 4, 6, 8, 10, 12, 14 | x) goes to place 1. 129 is the inverse of 2.
+law insert_8_one : Path (Vec 1 -> Form 8 1)
+  (fun (x : Vec 1) => insert_8 1 (empty_form 8 1) (concat (table (fun (j : Fin 8) => select j {0, 2, 4, 6, 8, 10, 12, 14})) x))
+  (fun (x : Vec 1) => table (fun (i : Fin 8) => table (fun (j : Fin 9) => select i {0, select j {0, 1, 2, 3, 4, 5, 6, 7, repeat 129 (nth x 0)}, 0, 0, 0, 0, 0, 0}))) := refl

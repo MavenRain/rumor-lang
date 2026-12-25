@@ -51,11 +51,13 @@ struct Count {
    has length copies of its base, which is a monoid by rule. finite_space
    gives zeros, so M_TABLE must stay the first form. The bits hold a
    MonoidForm, SCALE_BOUND and LENGTH_BOUND. They are in one word, because
-   FINITE_BYTES counts each byte of a monoid. */
-typedef enum { M_TABLE, M_TWIST, M_GRID, M_POWER } MonoidForm;
+   FINITE_BYTES counts each byte of a monoid. M_MOD is also a monoid by rule. It
+   has the numbers modulo an odd prime, which is in size, and its product is
+   the sum. */
+typedef enum { M_TABLE, M_TWIST, M_GRID, M_POWER, M_MOD } MonoidForm;
 
 struct Monoid {
-    unsigned form : 2, exponent : 6, length : 13;
+    unsigned form : 3, exponent : 6, length : 13;
     unsigned size, unit, depth;
     unsigned char *table;
     Monoid *base;
@@ -80,7 +82,8 @@ struct Monoid {
    first part. family has one F_BRANCH with a presentation for each element of
    a. SQUASH is the propositional truncation of a: it has at most one
    element. BOX has a monoid by rule. Its elements are the numbers n / 2^e with
-   abs(n) <= most, or the vectors of such numbers. CUT has a monoid by rule, a
+   abs(n) <= most, or the vectors of such numbers. For M_MOD they are the numbers
+   from 0 to p - 1, and most is p - 1. CUT has a monoid by rule, a
    most and fields. It has the histories whose image is in the BOX with this
    monoid and this most. Each of its fields is a CutCell. It has no labels, and
    as for a BOX its elements have no ranks. Only a BOX and a CUT have a most and
@@ -160,6 +163,8 @@ typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKin
    numbers of a grid. F_SCALE has an L_GRID factor and a number. F_MUL has two
    numbers of grids. Their code for vectors has a third part: an F_ITEM with the
    length and the F_ITEM of the items, which is NULL when the items are numbers.
+   On mod p that last part is the L_MONOID and not NULL, also for one number, and
+   each of these three nodes in a value has it as its third part.
    There F_PLUS has two vectors, and F_SCALE and F_MUL have one number and a
    vector. In a value F_PLUS has one part and then the other parts,
    at most PART_BOUND in all. The products of two parts are not known to be
@@ -176,7 +181,10 @@ typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKin
    F_BRANCH. Each branch is a path. The type of its value is the second part, so
    that it computes at each end. F_SEAL makes a history of a CUT from its image,
    and F_OPEN gives the image of such a history. The value F_OPEN has a neutral
-   history, and it is an atom. */
+   history, and it is an atom. F_RESIDUE has the L_MONOID of mod p and a number or
+   a vector on a grid. The value F_RESIDUE has an atom that is not F_NTH, and it is
+   an atom on mod p. F_INDEX has the L_MONOID of mod p and one number on mod p. The
+   value F_INDEX has an open number, and it is an element of Fin p, not a number. */
 typedef enum {
     F_QUOT, F_MONOID, F_PRESENTATION, F_TIMES, F_PAIR, F_FIRST, F_SECOND, F_IMAGE, F_WRAP, F_FOLD,
     F_STATE, F_ANSWER, F_NEXT, F_NONE, F_SOME, F_LEFT, F_RIGHT, F_NIL, F_CONS,
@@ -186,7 +194,8 @@ typedef enum {
     F_PLUS, F_SCALE, F_MUL,
     F_TABLE, F_PART, F_NTH, F_CONCAT, F_PICK,
     F_SPLIT,
-    F_SEAL, F_OPEN
+    F_SEAL, F_OPEN,
+    F_RESIDUE, F_INDEX
 } Operation;
 
 /* The built-in names. A local name or an earlier declaration with the
@@ -202,12 +211,13 @@ typedef enum {
     B_CLASSES, B_DIGITS,
     B_GRID, B_POWER, B_BOX, B_MINUS, B_WIDEN, B_REPEAT,
     B_TABLE, B_NTH, B_CONCAT, B_PICK,
-    B_CUT
+    B_CUT, B_MOD, B_RESIDUE, B_INDEX
 } Builtin;
 
 enum { BUILTIN_ARGUMENTS = 4 };
 
 extern const Fault select_index;
+extern const Fault finite_index;
 extern const Fault count_expect;
 
 /* NOT_YET: a presentation with a cut, and a select with a result or a path in
@@ -345,11 +355,18 @@ Value *carrier(Kernel *k, Monoid *m);
 Code *product_code(Kernel *k, Monoid *m, Code *x, Code *y);
 Value *monoid_value(Kernel *k, Monoid *m);
 
-/* The monoids by rule and their types. by_rule is true for M_GRID and M_POWER.
+/* The monoids by rule and their types. by_rule is true for M_GRID, M_POWER and
+   M_MOD. need_grid and grid_monoid refuse each leaf that is not M_GRID.
    A size is a numeral up to SIZE_BOUND. box_number reads a numeral at a BOX
    type. dyadic_value gives n / 2^scale in lowest terms. */
 int by_rule(Monoid *m);
-Monoid *rule_monoid(Kernel *k, Scope *s, Term *t);
+/* on_modulus is true for mod p and for a power of it. modular_carrier is the
+   type of its elements: a BOX with the bound p - 1. */
+int on_modulus(Monoid *m);
+Value *modular_carrier(Kernel *k, Monoid *m);
+Monoid *need_grid(Kernel *k, Position at, Monoid *m);
+Monoid *grid_monoid(Kernel *k, Scope *s, Term *t);
+Judgement mod_term(Kernel *k, Scope *s, Term *t);
 uint64_t size_term(Kernel *k, Scope *s, Term *t);
 /* A size is a numeral, or plus a b, mul a b or pow2 a of sizes. size_digits
    gives its digits. size_call gives 0 for another built-in name, and
@@ -363,9 +380,11 @@ Judgement box_type(Kernel *k, Scope *s, Term **args);
 Judgement box_number(Kernel *k, Token token, Value *expected);
 Value *dyadic_value(Kernel *k, int64_t n, unsigned scale);
 
-/* The numbers of a grid. The bound of a sum is the sum of the bounds. minus_term
-   keeps the bound, and widen_term keeps the number. repeat_term multiplies the
-   bounds and adds the exponents. is_number is true for a number with a
+/* The numbers of a grid and of mod p. On a grid the bound of a sum is the sum of
+   the bounds. minus_term keeps the bound, and widen_term keeps the number.
+   repeat_term multiplies the bounds and adds the exponents. On mod p a result
+   has the type modular_carrier, and widen_term refuses these numbers.
+   is_number is true for a number with a
    constant, a factor, a product or a sum. A number is a sum of parts, and
    same_number compares the parts in any order. */
 Judgement sum_term(Kernel *k, Scope *s, Position at, Monoid *m, Term **args);
@@ -373,10 +392,27 @@ Judgement minus_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
 Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected);
 Judgement repeat_term(Kernel *k, Scope *s, Position at, Term **args);
 int is_number(Value *v);
-Value *add_numbers(Kernel *k, Value *x, Value *y);
-Value *scale_number(Kernel *k, Value *factor, Value *x);
-Value *multiply_numbers(Kernel *k, Value *x, Value *y);
+/* ring is NULL on a grid. On mod p it is that monoid as an L_MONOID, and each
+   result is reduced. */
+Value *add_numbers(Kernel *k, Value *x, Value *y, Value *ring);
+Value *scale_number(Kernel *k, Value *factor, Value *x, Value *ring);
+Value *multiply_numbers(Kernel *k, Value *x, Value *y, Value *ring);
 int same_number(Kernel *k, Value *a, Value *b);
+
+/* residue p x is the map from the numbers of a grid to mod p. with_leaf gives the
+   lengths of a monoid by rule with another leaf. residue_value takes the L_MONOID
+   of mod p and a number or a vector on a grid. It calls residue_atom for an atom
+   and residue_number for each other number. */
+Monoid *with_leaf(Kernel *k, Monoid *m, Monoid *leaf);
+Judgement residue_term(Kernel *k, Scope *s, Term **args);
+Value *residue_value(Kernel *k, Value *ring, Value *x);
+Value *residue_atom(Kernel *k, Value *ring, Value *x);
+Value *residue_number(Kernel *k, Value *ring, Value *x);
+
+/* index x is the element of Fin p with the number of x, which is from 0 to p - 1.
+   index_value takes the L_MONOID of mod p and one number on mod p. */
+Judgement index_term(Kernel *k, Scope *s, Term *t);
+Value *index_value(Kernel *k, Value *ring, Value *x);
 
 /* box_of gives the type of a monoid by rule and a bound. is_atom is true for the
    neutral values that can have a BOX type. */
@@ -399,10 +435,11 @@ Value *nth_value(Kernel *k, Value *x, Value *i, Value *type);
 Value *concat_value(Kernel *k, Value *x, Value *y, Value *lengths);
 Value *pick_value(Kernel *k, Value *x, Value *steps);
 
-/* vector_operation evaluates F_PLUS, F_SCALE and F_MUL. With no lengths the
-   parts are numbers. Else the result is a row, and each of its numbers is made
-   by the operation on numbers. power_lengths gives the lengths of a monoid by
-   rule as code, or NULL for a grid. */
+/* vector_operation evaluates F_PLUS, F_SCALE and F_MUL. With no lengths, or with
+   only the L_MONOID of mod p, the parts are numbers. Else the result is a row,
+   and each of its numbers is made by the operation on numbers. power_lengths
+   gives the lengths of a monoid by rule as code, or NULL for a grid. On mod p
+   the lengths end with that monoid. */
 Value *vector_operation(Kernel *k, Operation op, Value *x, Value *y, Value *lengths);
 Code *power_lengths(Kernel *k, Monoid *m);
 

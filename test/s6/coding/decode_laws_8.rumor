@@ -1,0 +1,23 @@
+import "../../../std/coding.rumor"
+
+-- L9 for k = 8 and s = 1: a closed coefficient matrix A of rank 8 and a variable generation G. 256 is -1. The first pivot is in column 1.
+def mixed : Coefficients 8 8 := table (fun (i : Fin 8) => table (fun (j : Fin 8) => select i {
+  select j {0, 3, 1, 256, 0, 2, 5, 1}, select j {1, 2, 0, 7, 1, 0, 3, 256}, select j {4, 0, 9, 1, 2, 1, 0, 6}, select j {1, 1, 1, 1, 1, 1, 1, 1},
+  select j {100, 0, 2, 0, 50, 3, 0, 8}, select j {2, 256, 0, 5, 0, 7, 1, 0}, select j {0, 0, 11, 2, 1, 0, 13, 4}, select j {17, 5, 0, 0, 3, 1, 2, 200}}))
+
+-- after_n: the closed coefficient part after the first n rows. The form after n rows is (after_n | after_n * G), so it is encode_8 of after_n.
+def closed_2 : Fold 2 8 0 := fold_2 8 0 (insert_8 0)
+def after_2 : Coefficients 8 8 := closed_2 (empty_form 8 0) (pick mixed 0 1 2)
+def after_4 : Coefficients 8 8 := closed_2 after_2 (pick mixed 2 1 2)
+def after_6 : Coefficients 8 8 := closed_2 after_4 (pick mixed 4 1 2)
+def after_8 : Coefficients 8 8 := closed_2 after_6 (pick mixed 6 1 2)
+-- onward a: insert the coded rows a and a + 1 into a form. form_8 is by definition these four steps, one after the other.
+def onward (a : Size) (s : Size) : Fold 2 8 s -> Form 8 s -> Generation 8 s -> Form 8 s :=
+  fun (step : Fold 2 8 s) => fun (S : Form 8 s) => fun (G : Generation 8 s) => step S (pick (encode_8 8 s mixed G) a 1 2)
+
+-- One law for each step, then the end: the coefficient part is the unit matrix, and decode gives G. No law joins the steps: that is a reading of the definition of fold_8.
+law rows_01 : Path (Generation 8 1 -> Form 8 1) (fun (G : Generation 8 1) => onward 0 1 (fold_2 8 1 (insert_8 1)) (empty_form 8 1) G) (fun (G : Generation 8 1) => encode_8 8 1 after_2 G) := refl
+law rows_23 : Path (Generation 8 1 -> Form 8 1) (fun (G : Generation 8 1) => onward 2 1 (fold_2 8 1 (insert_8 1)) (encode_8 8 1 after_2 G) G) (fun (G : Generation 8 1) => encode_8 8 1 after_4 G) := refl
+law rows_45 : Path (Generation 8 1 -> Form 8 1) (fun (G : Generation 8 1) => onward 4 1 (fold_2 8 1 (insert_8 1)) (encode_8 8 1 after_4 G) G) (fun (G : Generation 8 1) => encode_8 8 1 after_6 G) := refl
+law rows_67 : Path (Generation 8 1 -> Form 8 1) (fun (G : Generation 8 1) => onward 6 1 (fold_2 8 1 (insert_8 1)) (encode_8 8 1 after_6 G) G) (fun (G : Generation 8 1) => encode_8 8 1 after_8 G) := refl
+law end : Path (Generation 8 1 -> Decoded 8 1) (fun (G : Generation 8 1) => parts 8 1 (encode_8 8 1 after_8 G)) (fun (G : Generation 8 1) => pair unit_8 G) := refl

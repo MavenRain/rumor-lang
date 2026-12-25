@@ -1,0 +1,26 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+
+-- every has 0 and then each element plus 1, so it has all 257 elements of F.
+def every : Vec 257 := concat numbers (table (fun (i : Fin 1) => 256))
+law every_number : Path (Vec 257) every (concat (zeros 1) (table (fun (i : Fin 256) => times Field 1 (nth every (index (nth numbers i)))))) := refl
+-- (a) A flag for each element of F: 1 for yes and 0 for no.
+def bit : Bool -> F := fun (b : Bool) => select b {0, 1}
+def flags : (F -> Bool) -> Vec 257 := fun (p : F -> Bool) => table (fun (i : Fin 257) => bit (p (nth every i)))
+def ones (n : Size) : Vec n := table (fun (i : Fin n) => 1)
+law zero_each : Path (Vec 257) (flags is_zero) (concat (ones 1) (zeros 256)) := refl
+-- Checking is_byte for all 257 values in one law gives CHECK_FUEL. See symbol_is_byte and no_byte in settle_bytes_laws.rumor.
+
+-- The order of the tests, for all messages and for each result of the later tests.
+def Four : Type := Product (Product Outcome Outcome) (Product Outcome Outcome)
+law order : Path (Count 2 -> Bool -> Bool -> Messages -> Four)
+  (fun (r : Count 2) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages) => pair (pair (judge (evidence 2 false r b c) m) (judge (evidence 2 true 0 b c) m)) (pair (judge (evidence 2 true 1 b c) m) (judge (evidence 2 true 2 false c) m)))
+  (fun (r : Count 2) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages) => pair (pair polluted (not_yet 0)) (pair (not_yet 1) polluted)) := refl
+
+-- (c) For each digest function, each pair of signed digests and all messages.
+def When : Bool -> Type := fun (b : Bool) => (h : Hash) -> (d : Signed) -> (m : Messages) -> Path Bool (matches h m d) b -> Outcome
+law unsigned : Path (When false) (fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) false) => verdict h d m) (fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) false) => polluted)
+  := line (t : I) => fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) false) => judge (evidence 2 true 2 true (at p t)) m
+law signed : Path (When true) (fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) true) => verdict h d m) (fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) true) => decoded m)
+  := line (t : I) => fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => fun (p : Path Bool (matches h m d) true) => judge (evidence 2 true 2 true (at p t)) m

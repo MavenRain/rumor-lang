@@ -1,0 +1,16 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_bytes.rumor"
+-- For each a and b, the symbol of byte_at a b is the number 16 a + b. These are the 256 numbers 0 to 255. No law says that each byte is some byte_at a b. Two rows for each law, because of the fuel.
+def Two_rows : Type := Fin 2 -> Nibble
+def symbols_at : Two_rows -> Table 2 16 := fun (r : Two_rows) => table (fun (i : Fin 2) => table (fun (b : Fin 16) => symbol (byte_at (r i) b)))
+def numbers_at : F -> F -> Table 2 16 := fun (x : F) => fun (y : F) => table (fun (i : Fin 2) => table (fun (b : Fin 16) => times Field (select i {x, y}) (nth sixteen b)))
+law bytes_0 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {0, 1})) (numbers_at 0 16) := refl
+law bytes_2 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {2, 3})) (numbers_at 32 48) := refl
+law bytes_4 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {4, 5})) (numbers_at 64 80) := refl
+law bytes_6 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {6, 7})) (numbers_at 96 112) := refl
+law bytes_8 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {8, 9})) (numbers_at 128 144) := refl
+law bytes_10 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {10, 11})) (numbers_at 160 176) := refl
+law bytes_12 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {12, 13})) (numbers_at 192 208) := refl
+law bytes_14 : Path (Table 2 16) (symbols_at (fun (i : Fin 2) => select i {14, 15})) (numbers_at 224 240) := refl

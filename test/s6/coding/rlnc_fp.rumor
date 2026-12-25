@@ -1,0 +1,85 @@
+-- An independent RLNC over the field with 257 elements. It imports nothing.
+-- Each symbol of a packet is a sum of products. solve uses the determinant and the adjugate matrix, and no elimination.
+def Field : Type := carrier (mod 257)
+def Message (s : Size) : Type := carrier (power s (mod 257))
+def Messages (k : Size) (s : Size) : Type := carrier (power k (power s (mod 257)))
+def Factors (n : Size) (k : Size) : Type := carrier (power n (power k (mod 257)))
+def Packets (n : Size) (k : Size) (s : Size) : Type := carrier (power n (power (plus k s) (mod 257)))
+-- The flag is 1 if the determinant is not 0. If it is 0, the generation is zero.
+def Flag : Type := carrier (mod 257)
+def Outcome (k : Size) (s : Size) : Type := Product Flag (Messages k s)
+
+-- The sum of k products.
+def Dot (k : Size) : Type := (Fin k -> Field) -> (Fin k -> Field) -> Field
+def dots_2 : Dot 2 := fun (a : Fin 2 -> Field) => fun (b : Fin 2 -> Field) => times (mod 257) (repeat (a 0) (b 0)) (repeat (a 1) (b 1))
+def dots_3 : Dot 3 := fun (a : Fin 3 -> Field) => fun (b : Fin 3 -> Field) =>
+  times (mod 257) (repeat (a 0) (b 0)) (times (mod 257) (repeat (a 1) (b 1)) (repeat (a 2) (b 2)))
+def dots_4 : Dot 4 := fun (a : Fin 4 -> Field) => fun (b : Fin 4 -> Field) =>
+  times (mod 257) (repeat (a 0) (b 0)) (times (mod 257) (repeat (a 1) (b 1)) (times (mod 257) (repeat (a 2) (b 2)) (repeat (a 3) (b 3))))
+
+-- The matrix product. packets puts the factors before the symbols, remix makes p new packets from n packets.
+def multiplied (n : Size) (k : Size) (w : Size) : Dot k -> Factors n k -> Messages k w -> Messages n w :=
+  fun (dot : Dot k) => fun (A : Factors n k) => fun (G : Messages k w) =>
+  table (fun (i : Fin n) => table (fun (j : Fin w) => dot (fun (l : Fin k) => nth (nth A i) l) (fun (l : Fin k) => nth (nth G l) j)))
+def packed (n : Size) (k : Size) (s : Size) : Dot k -> Factors n k -> Messages k s -> Packets n k s :=
+  fun (dot : Dot k) => fun (A : Factors n k) => fun (G : Messages k s) =>
+  let Y : Messages n s := multiplied n k s dot A G in table (fun (i : Fin n) => concat (nth A i) (nth Y i))
+def packets_2 (n : Size) (s : Size) : Factors n 2 -> Messages 2 s -> Packets n 2 s := packed n 2 s dots_2
+def packets_3 (n : Size) (s : Size) : Factors n 3 -> Messages 3 s -> Packets n 3 s := packed n 3 s dots_3
+def packets_4 (n : Size) (s : Size) : Factors n 4 -> Messages 4 s -> Packets n 4 s := packed n 4 s dots_4
+def remix_2 (p : Size) (k : Size) (s : Size) : Factors p 2 -> Packets 2 k s -> Packets p k s := multiplied p 2 (plus k s) dots_2
+def remix_3 (p : Size) (k : Size) (s : Size) : Factors p 3 -> Packets 3 k s -> Packets p k s := multiplied p 3 (plus k s) dots_3
+def remix_4 (p : Size) (k : Size) (s : Size) : Factors p 4 -> Packets 4 k s -> Packets p k s := multiplied p 4 (plus k s) dots_4
+
+-- The inverse is x^255, with 255 = 15 + 240. The product is an argument, so an open x stays closed to the sum of products.
+def product : Field -> Field -> Field := fun (x : Field) => fun (y : Field) => repeat x y
+def power_255 : (Field -> Field -> Field) -> Field -> Field := fun (m : Field -> Field -> Field) => fun (x : Field) =>
+  let a : Field := m x (m x x) in
+  let b : Field := m a a in
+  let c : Field := m a (m b b) in
+  let d : Field := m c c in
+  let e : Field := m d d in
+  let f : Field := m e e in m c (m f f)
+def inverse : Field -> Field := power_255 product
+
+-- The adjugate has at (i, j) the sign times the determinant without row j and column i.
+def sign_2 : Fin 2 -> Field := fun (i : Fin 2) => select i {1, minus 1}
+def sign_3 : Fin 3 -> Field := fun (i : Fin 3) => select i {1, minus 1, 1}
+def sign_4 : Fin 4 -> Field := fun (i : Fin 4) => select i {1, minus 1, 1, minus 1}
+-- skip i counts the places that are not i.
+def skip_2 : Fin 2 -> Fin 2 := fun (i : Fin 2) => select i {1, 0}
+def skip_3 : Fin 3 -> Fin 2 -> Fin 3 := fun (i : Fin 3) => fun (t : Fin 2) => select i {select t {1, 2}, select t {0, 2}, select t {0, 1}}
+def skip_4 : Fin 4 -> Fin 3 -> Fin 4 := fun (i : Fin 4) => fun (t : Fin 3) => select i {select t {1, 2, 3}, select t {0, 2, 3}, select t {0, 1, 3}, select t {0, 1, 2}}
+-- The determinant of rows a and b in the columns c and d.
+def cross (k : Size) : Factors k k -> Fin k -> Fin k -> Fin k -> Fin k -> Field :=
+  fun (A : Factors k k) => fun (a : Fin k) => fun (b : Fin k) => fun (c : Fin k) => fun (d : Fin k) =>
+  times (mod 257) (repeat (nth (nth A a) c) (nth (nth A b) d)) (minus (repeat (nth (nth A b) c) (nth (nth A a) d)))
+def Adjugate (k : Size) : Type := Factors k k -> Factors k k
+def adjugate_2 : Adjugate 2 := fun (A : Factors 2 2) => table (fun (i : Fin 2) => table (fun (j : Fin 2) =>
+  repeat (repeat (sign_2 i) (sign_2 j)) (nth (nth A (skip_2 j)) (skip_2 i))))
+def adjugate_3 : Adjugate 3 := fun (A : Factors 3 3) => table (fun (i : Fin 3) => table (fun (j : Fin 3) =>
+  repeat (repeat (sign_3 i) (sign_3 j)) (cross 3 A (skip_3 j 0) (skip_3 j 1) (skip_3 i 0) (skip_3 i 1))))
+-- For k = 4 the determinants of two rows are shared. Row 0 of pairs_4 is from rows 2 and 3 of A, row 1 from rows 0 and 1.
+def left_4 : Fin 6 -> Fin 4 := fun (t : Fin 6) => select t {0, 0, 0, 1, 1, 2}
+def right_4 : Fin 6 -> Fin 4 := fun (t : Fin 6) => select t {1, 2, 3, 2, 3, 3}
+def pairs_4 : Factors 4 4 -> Factors 2 6 := fun (A : Factors 4 4) => table (fun (h : Fin 2) => table (fun (t : Fin 6) =>
+  cross 4 A (select h {2, 0}) (select h {3, 1}) (left_4 t) (right_4 t)))
+-- facing_4 i t is the pair of columns that stays without i and without place t of skip_4 i.
+def facing_4 : Fin 4 -> Fin 3 -> Fin 6 := fun (i : Fin 4) => fun (t : Fin 3) => select i {select t {5, 4, 3}, select t {5, 2, 1}, select t {4, 2, 0}, select t {3, 1, 0}}
+def adjugate_4 : Adjugate 4 := fun (A : Factors 4 4) => let D : Factors 2 6 := pairs_4 A in
+  table (fun (i : Fin 4) => table (fun (j : Fin 4) => repeat (repeat (sign_4 i) (sign_4 j))
+    (dots_3 (fun (t : Fin 3) => repeat (sign_3 t) (nth (nth A (select j {1, 0, 3, 2})) (skip_4 i t))) (fun (t : Fin 3) => nth (nth D (select j {0, 0, 1, 1})) (facing_4 i t)))))
+
+-- The generation is (1 / d) * B * Y with the adjugate B. d is row o of A times column o of B, and o is 0.
+def solved (k : Size) (s : Size) : Fin k -> Dot k -> Adjugate k -> (Field -> Field) -> Packets k k s -> Outcome k s :=
+  fun (o : Fin k) => fun (dot : Dot k) => fun (adjugate : Adjugate k) => fun (inv : Field -> Field) => fun (R : Packets k k s) =>
+  let A : Factors k k := table (fun (i : Fin k) => pick (nth R i) 0 1 k) in
+  let Y : Messages k s := table (fun (i : Fin k) => pick (nth R i) k 1 s) in
+  let B : Factors k k := adjugate A in
+  let d : Field := dot (fun (l : Fin k) => nth (nth A o) l) (fun (l : Fin k) => nth (nth B l) o) in
+  let q : Field := inv d in
+  let X : Messages k s := multiplied k k s dot B Y in
+  pair (repeat d q) (table (fun (i : Fin k) => table (fun (j : Fin s) => repeat q (nth (nth X i) j))))
+def solve_2 (s : Size) : Packets 2 2 s -> Outcome 2 s := solved 2 s 0 dots_2 adjugate_2 inverse
+def solve_3 (s : Size) : Packets 3 3 s -> Outcome 3 s := solved 3 s 0 dots_3 adjugate_3 inverse
+def solve_4 (s : Size) : Packets 4 4 s -> Outcome 4 s := solved 4 s 0 dots_4 adjugate_4 inverse

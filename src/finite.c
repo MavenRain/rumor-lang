@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const Fault finite_index = {"FINITE_INDEX", "index outside the finite type", "use a number below the size of the type"};
+const Fault finite_index = {"FINITE_INDEX", "index outside the finite type", "use a number below the size of the type"};
 static const Fault finite_args = {"FINITE_ARGS", "wrong number of arguments", "give all arguments of the finite operation"};
 
 /* Schemas and counts do not fit in a cell. check_file releases them on
@@ -180,7 +180,7 @@ static const BuiltinInfo builtins[] = {
     {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}, {"minus", B_MINUS, 1}, {"widen", B_WIDEN, 1},
     {"repeat", B_REPEAT, 2},
     {"table", B_TABLE, 1}, {"nth", B_NTH, 2}, {"concat", B_CONCAT, 2}, {"pick", B_PICK, 4},
-    {"cut", B_CUT, 2}
+    {"cut", B_CUT, 2}, {"mod", B_MOD, 1}, {"residue", B_RESIDUE, 2}, {"index", B_INDEX, 1}
 };
 
 static const BuiltinInfo *find_builtin(Kernel *k, Text name)
@@ -372,6 +372,8 @@ int is_closed(Kernel *k, Value *v)
     case F_PLUS:
     case F_SCALE:
     case F_MUL:
+    case F_RESIDUE:
+    case F_INDEX:
         break;
     }
     leave(k);
@@ -601,6 +603,12 @@ Value *reduce_typed(Kernel *k, Operation op, Value *a, Value *b, Value *c, Value
     case F_SPLIT:
         v = split_value(k, a, b, c);
         break;
+    case F_RESIDUE:
+        v = residue_value(k, a, b);
+        break;
+    case F_INDEX:
+        v = index_value(k, a, b);
+        break;
     case F_PART: /* Only read_row reads this code. */
         break;
     }
@@ -655,11 +663,18 @@ int finite_equal(Kernel *k, Value *a, Value *b)
     return same_part(k, a->a, b->a) && same_part(k, a->b, b->b) && same_part(k, a->c, b->c);
 }
 
-/* A history of a CUT is an F_SEAL or an atom. F_OPEN and F_NTH are atoms, but
-   they are numbers or rows. */
+/* A history of a CUT is an F_SEAL or an atom with a CUT type. An atom of a BOX
+   can come here: first of a neutral choice of pairs does not compare the types
+   of the second parts. A first, a second or a choice does not store its type.
+   It can pass, because same_row and same_empty read the type of its F_OPEN,
+   and a BOX has none. This test uses no fuel. */
 static int is_history(Value *v)
 {
-    return is_operation(v, F_SEAL) || (is_atom(v) && !is_operation(v, F_OPEN) && !is_operation(v, F_NTH));
+    if (is_atom(v) && v->type != NULL) {
+        Schema *p = schema_of(v->type);
+        return p != NULL && p->shape == CUT;
+    }
+    return is_operation(v, F_SEAL) || is_operation(v, F_FIRST) || is_operation(v, F_SECOND) || is_operation(v, F_CHOICE);
 }
 
 /* A history has no part but its image, so the two images are compared. The

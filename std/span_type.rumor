@@ -1,0 +1,49 @@
+import "coding.rumor"
+-- The span of rows with m elements. All m columns are pivot columns (t = 0).
+-- A span is its reduced form, so two lists of rows with the same span give the same element of Span m.
+-- The type Span m also has tables that are not reduced, and the checker does not refuse them. Make each span from nothing, with learn, sum or span_n_m.
+-- The comments on learn, inside and sum are true only for a reduced S and T. With other tables a row can be lost, and the order of S and T can change the sum (test/s6/coding/span_not_reduced.rumor).
+def Span (m : Size) : Type := Form m 0
+def Word (m : Size) : Type := Row m 0
+def Words (n : Size) (m : Size) : Type := Rows n m 0
+-- One span for each of n rows.
+def Spans (n : Size) (m : Size) : Type := carrier (power n (power m (power (plus m 0) Field)))
+
+-- The empty span has no row.
+def nothing (m : Size) : Span m := empty_form m 0
+-- learn S r is the span of S and one more row.
+def Learn (m : Size) : Type := Span m -> Word m -> Span m
+def learn_2 : Learn 2 := insert_2 0
+def learn_4 : Learn 4 := insert_4 0
+def learn_8 : Learn 8 := insert_8 0
+-- inside S r: the row r is in the span S, so learn S r does not change S. Its proofs are paths of spans.
+def inside_2 : Span 2 -> Word 2 -> Type := fun (S : Span 2) => fun (r : Word 2) => Path (Span 2) (learn_2 S r) S
+def inside_4 : Span 4 -> Word 4 -> Type := fun (S : Span 4) => fun (r : Word 4) => Path (Span 4) (learn_4 S r) S
+def inside_8 : Span 8 -> Word 8 -> Type := fun (S : Span 8) => fun (r : Word 8) => Path (Span 8) (learn_8 S r) S
+-- covers_4 n S M: each of the n rows of M is inside S. One path for all rows: row i alone changes S to element i of learned_4.
+def learned_4 (n : Size) : Span 4 -> Words n 4 -> Spans n 4 := fun (S : Span 4) => fun (M : Words n 4) => table (fun (i : Fin n) => learn_4 S (nth M i))
+def same_4 (n : Size) : Span 4 -> Spans n 4 := fun (S : Span 4) => table (fun (i : Fin n) => S)
+def covers_4 (n : Size) : Span 4 -> Words n 4 -> Type := fun (S : Span 4) => fun (M : Words n 4) => Path (Spans n 4) (learned_4 n S M) (same_4 n S)
+
+-- sum S T is the span of S and T: each row of the form T goes into S. A row that is 0 changes nothing.
+def Sum (m : Size) : Type := Span m -> Span m -> Span m
+def sum_2 : Sum 2 := fold_2 2 0 learn_2
+def sum_4 : Sum 4 := fold_4 4 0 learn_4
+def sum_8 : Sum 8 := fold_8 8 0 learn_8
+
+-- span_n_m X is the span of n rows with m elements.
+def Spanned (n : Size) (m : Size) : Type := Words n m -> Span m
+def span_2_2 : Spanned 2 2 := form_2 0
+def span_3_4 : Spanned 3 4 := fold_join 2 1 4 0 (fold_2 4 0 learn_4) (fold_1 4 0 learn_4) (nothing 4)
+def span_4_4 : Spanned 4 4 := form_4 0
+def span_8_4 : Spanned 8 4 := fold_8 4 0 learn_4 (nothing 4)
+def span_8_8 : Spanned 8 8 := form_8 0
+
+-- Ways n m: each of the m rows of a form as a combination of n rows. ways_4_4 X is W with W * X = span X:
+-- the 4 columns after the first 4 in the form of (X | 1).
+def Ways (n : Size) (m : Size) : Type := Coefficients m n
+-- The form is an argument, because the checker calculates it at once for an open M (POLY_LIMIT).
+def ways_with (n : Size) (m : Size) : (Rows n m n -> Form m n) -> Coefficients n n -> Words n m -> Ways n m :=
+  fun (form : Rows n m n -> Form m n) => fun (unit : Coefficients n n) => fun (M : Words n m) =>
+  symbols m n (form (table (fun (i : Fin n) => concat (nth M i) (nth unit i))))
+def ways_4_4 : Words 4 4 -> Ways 4 4 := ways_with 4 4 (form_4 4) unit_4

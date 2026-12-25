@@ -1,0 +1,34 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+-- The order of the reasons for k = 4. The right sides are the names polluted_4, not_yet_4 and decoded_4 of settle_4.rumor and not literals. The model is the law order in settle_laws.rumor.
+-- The evidence is: the rows agree, the rank, each symbol is a byte, each digest is the signed one. m is all messages.
+-- 1. Rows that do not agree: Polluted, for each rank r, each symbol flag b and each digest flag c.
+law order_rows_4 : Path (Count 4 -> Bool -> Bool -> Messages_4 -> Outcome_4)
+  (fun (r : Count 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => judge_4 (evidence 4 false r b c) m)
+  (fun (r : Count 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => polluted_4) := refl
+-- 2. A rank r below 4: NotYet with this r, for each b and c. below r is r as a count. The case split is on r.
+def below : Rank 4 -> Count 4 := fun (r : Rank 4) => select r {0, 1, 2, 3}
+def Low_rank : Type := Rank 4 -> Bool -> Bool -> Messages_4 -> Outcome_4
+def at_rank : Low_rank := fun (r : Rank 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => judge_4 (evidence 4 true (below r) b c) m
+def each_rank : (r : Rank 4) -> (b : Bool) -> (c : Bool) -> (m : Messages_4) -> Path Outcome_4 (at_rank r b c m) (not_yet_4 r) := fun (r : Rank 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => select r {refl, refl, refl, refl}
+law order_rank_4 : Path Low_rank at_rank (fun (r : Rank 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => not_yet_4 r)
+  := line (t : I) => fun (r : Rank 4) => fun (b : Bool) => fun (c : Bool) => fun (m : Messages_4) => at (each_rank r b c m) t
+-- 3. The rank 4 and a symbol 256: Polluted, for each c.
+law order_symbol_4 : Path (Bool -> Messages_4 -> Outcome_4) (fun (c : Bool) => fun (m : Messages_4) => judge_4 (evidence 4 true 4 false c) m) (fun (c : Bool) => fun (m : Messages_4) => polluted_4) := refl
+-- 4. Only a digest is wrong: Polluted. 5. All tests are good: Decoded with the messages.
+law order_digest_4 : Path (Messages_4 -> Outcome_4) (fun (m : Messages_4) => judge_4 (evidence 4 true 4 true false) m) (fun (m : Messages_4) => polluted_4) := refl
+law order_decoded_4 : Path (Messages_4 -> Outcome_4) (fun (m : Messages_4) => judge_4 (evidence 4 true 4 true true) m) (fun (m : Messages_4) => decoded_4 m) := refl
+
+-- The closed names give Polluted for these two sets of rows that do not agree, for each h, d and G. Each has one place of the error. settle_conflict_4.rumor has the error at each row place, with other coefficients: for 3 rows it has 3 equal rows, and for 3 and 5 rows it has rows with one blank row.
+-- conflict_3: the rows 0 and 1 have the same coefficients, and 5 is added to the symbol of row 1. The rank is 2.
+def twice : Coefficients 3 4 := table (fun (i : Fin 3) => table (fun (j : Fin 4) => powers (select i {0, 0, 1}) j))
+def conflict_run_3 : Run_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) =>
+  let X : Rows 3 4 1 := encode_4 3 1 twice G in settle_4_3 h d (table (fun (i : Fin 3) => table (fun (j : Fin 5) => times Field (nth (nth X i) j) (select j {0, 0, 0, 0, select i {0, 5, 0}}))))
+law conflict_3 : Path Run_4 conflict_run_3 refused_4 := refl
+-- conflict_5: 5 is added to the symbol of row 4 of rows_5. The rank is 4.
+def conflict_run_5 : Run_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) =>
+  let X : Rows 5 4 1 := encode_4 5 1 rows_5 G in settle_4_5 h d (table (fun (i : Fin 5) => table (fun (j : Fin 5) => times Field (nth (nth X i) j) (select j {0, 0, 0, 0, select i {0, 0, 0, 0, 5}}))))
+law conflict_5 : Path Run_4 conflict_run_5 refused_4 := refl

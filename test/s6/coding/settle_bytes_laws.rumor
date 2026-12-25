@@ -1,0 +1,10 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_bytes.rumor"
+
+-- The laws of std/settle_bytes.rumor.
+law byte_symbol : Path (Nibble -> Nibble -> Byte) (fun (a : Nibble) => fun (b : Nibble) => byte (symbol (byte_at a b))) byte_at := line (t : I) => fun (a : Nibble) => fun (b : Nibble) => at (byte_each a b) t
+-- is_byte is yes for the symbol of each byte b that has a Back b, and no for 256.
+law symbol_is_byte : Path ((b : Byte) -> Back b -> Bool) (fun (b : Byte) => fun (q : Back b) => is_byte (symbol b)) (fun (b : Byte) => fun (q : Back b) => true) := line (t : I) => fun (b : Byte) => fun (q : Back b) => is_symbol_of (symbol b) (at q t)
+law no_byte : Path Bool (is_byte 256) false := refl

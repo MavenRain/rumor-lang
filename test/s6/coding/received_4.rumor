@@ -1,0 +1,7 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "received_samples.rumor"
+-- (1) k = 4, 5 encoded rows with 1 symbol, rank 4. The coefficient matrix is one closed matrix (dense), only the symbols are variables.
+law encoded_rank_4 : Path (Generation 4 1 -> Received 5 4 1)
+  (fun (G : Generation 4 1) => received_5_4 1 (encode_4 5 1 dense G))
+  (fun (G : Generation 4 1) => pair (pair unit_4 G) (agreed 5 4 1)) := refl

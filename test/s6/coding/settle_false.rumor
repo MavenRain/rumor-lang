@@ -1,0 +1,32 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+-- (e) D5 with exactly k rows, one of them false, and (f) a symbol 256.
+def ends (a : Size) (b : Size) (c : Size) (d : Size) : Generation 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def sent : Coefficients 2 2 := ends 1 1 1 2
+-- toy: the 2 bytes of the message and 30 zeros. It is closed and it calculates. It is not a digest for real use.
+def toy : Hash := fun (m : Message) => pair (first m) (pair (second m)
+  (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0
+  (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0
+  (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0
+  (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0
+  (pair 0 0))))))))))
+  ))))))))))
+  ))))))))))
+def words : Messages := pair (pair 100 101) (pair 102 103)
+def signed_words : Signed := pair (toy (first words)) (toy (second words))
+-- hit i j: 5 is added to symbol j of row i.
+def hit : Fin 2 -> Fin 2 -> Rows 2 2 2 := fun (i : Fin 2) => fun (j : Fin 2) => table (fun (a : Fin 2) => table (fun (b : Fin 4) => select a {select i {select b {0, 0, select j {5, 0}, select j {0, 5}}, 0}, select i {0, select b {0, 0, select j {5, 0}, select j {0, 5}}}}))
+def arrived : Fin 2 -> Fin 2 -> Rows 2 2 2 := fun (i : Fin 2) => fun (j : Fin 2) => times (power 2 (power 4 Field)) (encode_2 2 2 sent (symbols_of words)) (hit i j)
+def tests : Fin 2 -> Fin 2 -> Evidence 2 := fun (i : Fin 2) => fun (j : Fin 2) => first (review_2 toy signed_words (arrived i j))
+law toy_true : Path Outcome (settle_2 toy signed_words (encode_2 2 2 sent (symbols_of words))) (decoded words) := refl
+def Two : Type := Product Outcome Outcome
+law toy_first : Path Two (pair (settle_2 toy signed_words (arrived 0 0)) (settle_2 toy signed_words (arrived 0 1))) (pair polluted polluted) := refl
+law toy_second : Path Two (pair (settle_2 toy signed_words (arrived 1 0)) (settle_2 toy signed_words (arrived 1 1))) (pair polluted polluted) := refl
+-- Only the digest refuses: the rows agree, the rank is 2 and each symbol is a byte.
+law only_digest : Path (Product (Evidence 2) (Evidence 2)) (pair (tests 0 0) (tests 1 1)) (pair (evidence 2 true 2 true false) (evidence 2 true 2 true false)) := refl
+-- (f) One symbol 256 at each place, for each digest function and each pair of signed digests.
+def Big : Type := Hash -> Signed -> Two
+def big (a : Size) (b : Size) (c : Size) (d : Size) : Hash -> Signed -> Outcome := fun (h : Hash) => fun (e : Signed) => settle_2 h e (encode_2 2 2 sent (ends a b c d))
+law big_first : Path Big (fun (h : Hash) => fun (d : Signed) => pair (big 256 101 102 103 h d) (big 100 256 102 103 h d)) (fun (h : Hash) => fun (d : Signed) => pair polluted polluted) := refl
+law big_second : Path Big (fun (h : Hash) => fun (d : Signed) => pair (big 100 101 256 103 h d) (big 100 101 102 256 h d)) (fun (h : Hash) => fun (d : Signed) => pair polluted polluted) := refl

@@ -1,0 +1,22 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor"
+-- The type Span 2 also has tables that are not reduced. These laws show what learn_2 and sum_2 do with them.
+def word (a : Size) (b : Size) : Word 2 := table (fun (j : Fin 2) => select j {a, b})
+def rows (a : Size) (b : Size) (c : Size) (d : Size) : Span 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def full : Span 2 := rows 1 0 0 1
+-- The rows (1, 1) and (0, 1) of slanted have the full span, but slanted is not the reduced form of it.
+def slanted : Span 2 := rows 1 1 0 1
+law slanted_span : Path (Span 2) (span_2_2 slanted) full := refl
+-- The sum of slanted and slanted is not slanted, and its own row 0 is not inside it.
+law slanted_twice : Path (Span 2) (sum_2 slanted slanted) full := refl
+law slanted_own_row : Path (Span 2) (learn_2 slanted (nth slanted 0)) full := refl
+-- crooked has the one row (0, 1) at the place of pivot column 0. first_axis has the one row (1, 0).
+def crooked : Span 2 := rows 0 1 0 0
+def first_axis : Span 2 := rows 1 0 0 0
+-- The row (0, 1) is lost, and the order of the two parts changes the sum.
+law crooked_loses : Path (Span 2) (learn_2 crooked (word 1 0)) first_axis := refl
+law crooked_first : Path (Span 2) (sum_2 crooked first_axis) first_axis := refl
+law crooked_last : Path (Span 2) (sum_2 first_axis crooked) full := refl
+-- A span made from nothing has the row (0, 1) at the place of pivot column 1, and keeps it.
+law from_nothing : Path (Span 2) (learn_2 (nothing 2) (word 0 1)) (rows 0 0 0 1) := refl
+law from_nothing_keeps : Path (Span 2) (learn_2 (learn_2 (nothing 2) (word 0 1)) (word 1 0)) full := refl

@@ -1,0 +1,44 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+-- Any received rows, k = 2: if the digests of the decoded messages do not match the signed ones, the outcome is a refusal with zero rows.
+
+-- The parts of the review of any rows X. receive is any function, thus also the one of settle_2 or settle_3.
+def Receive (n : Size) : Type := Rows n 2 2 -> Received n 2 2
+def part (n : Size) : Receive n -> Rows n 2 2 -> Generation 2 2 := fun (receive : Receive n) => fun (X : Rows n 2 2) => second (first (receive X))
+def messages (n : Size) : Receive n -> Rows n 2 2 -> Messages := fun (receive : Receive n) => fun (X : Rows n 2 2) => bytes_of (part n receive X)
+def rests (n : Size) : All n -> Receive n -> Rows n 2 2 -> Bool := fun (rows : All n) => fun (receive : Receive n) => fun (X : Rows n 2 2) => agree n 2 2 rows all_4 (second (receive X))
+def rank (n : Size) : Receive n -> Rows n 2 2 -> Count 2 := fun (receive : Receive n) => fun (X : Rows n 2 2) => count_2 (empty 2 (first (first (receive X))))
+def digests (n : Size) : Receive n -> Hash -> Signed -> Rows n 2 2 -> Bool := fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => matches h (messages n receive X) d
+def settled (n : Size) : All n -> Receive n -> Settle n := fun (rows : All n) => fun (receive : Receive n) => settle_with n (review_with n rows receive)
+def tested (n : Size) : All n -> Receive n -> Rows n 2 2 -> Bool -> Evidence 2 := fun (rows : All n) => fun (receive : Receive n) => fun (X : Rows n 2 2) => fun (c : Bool) =>
+  evidence 2 (rests n rows receive X) (rank n receive X) (fits (part n receive X) (messages n receive X)) c
+
+-- refused: for each receive, h, d and X with a false digest test p, the outcome is refuse of a reason that uses no message and no digest.
+def Unmatched (n : Size) : Type := (receive : Receive n) -> (h : Hash) -> (d : Signed) -> (X : Rows n 2 2) -> Path Bool (digests n receive h d X) false -> Outcome
+def settled_any (n : Size) : All n -> Unmatched n := fun (rows : All n) => fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) => settled n rows receive h d X
+def refused_any (n : Size) : All n -> Unmatched n := fun (rows : All n) => fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) => refuse (why (rests n rows receive X) (rank n receive X))
+def refused_at (n : Size) : All n -> I -> Unmatched n := fun (rows : All n) => fun (t : I) => fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) =>
+  judge (tested n rows receive X (at p t)) (messages n receive X)
+law refused_2 : Path (Unmatched 2) (settled_any 2 all_2) (refused_any 2 all_2) := line (t : I) => refused_at 2 all_2 t
+law refused_3 : Path (Unmatched 3) (settled_any 3 all_3) (refused_any 3 all_3) := line (t : I) => refused_at 3 all_3 t
+
+-- unmatched: what a caller sees of that outcome is nothing: not Decoded, and the zero rows.
+def is_decoded : Outcome -> Bool := fun (o : Outcome) => select (first o) {false, false, false, true}
+def View : Type := Product Bool Messages
+def view : Outcome -> View := fun (o : Outcome) => pair (is_decoded o) (second o)
+def nothing : View := pair false zero_rows
+def Seen (n : Size) : Type := (receive : Receive n) -> (h : Hash) -> (d : Signed) -> (X : Rows n 2 2) -> Path Bool (digests n receive h d X) false -> View
+def seen_any (n : Size) : All n -> Seen n := fun (rows : All n) => fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) => view (settled n rows receive h d X)
+def seen_nothing (n : Size) : Seen n := fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) => nothing
+-- `select` on `inl s` has no result for an open s, so the case split is on the count of the reason, a Fin 3. o is the outcome of the other tests.
+def by_count : (i : Count 2) -> (c : Bool) -> (o : Outcome) -> Path Bool c false -> Path View (view (select c {refuse (refusal i), o})) nothing := fun (i : Count 2) => fun (c : Bool) => fun (o : Outcome) => fun (p : Path Bool c false) =>
+  select i {line (t : I) => view (select (at p t) {refuse (refusal 0), o}), line (t : I) => view (select (at p t) {refuse (refusal 1), o}), line (t : I) => view (select (at p t) {refuse (refusal 2), o})}
+def seen_at (n : Size) : All n -> I -> Seen n := fun (rows : All n) => fun (t : I) => fun (receive : Receive n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => fun (p : Path Bool (digests n receive h d X) false) =>
+  at (by_count (select (rests n rows receive X) {2, rank n receive X}) (digests n receive h d X) (others (tested n rows receive X (digests n receive h d X)) (messages n receive X)) p) t
+law unmatched_2 : Path (Seen 2) (seen_any 2 all_2) (seen_nothing 2) := line (t : I) => seen_at 2 all_2 t
+law unmatched_3 : Path (Seen 3) (seen_any 3 all_3) (seen_nothing 3) := line (t : I) => seen_at 3 all_3 t
+
+-- The same two laws for one received row.
+law refused_1 : Path (Unmatched 1) (settled_any 1 all_1) (refused_any 1 all_1) := line (t : I) => refused_at 1 all_1 t
+law unmatched_1 : Path (Seen 1) (seen_any 1 all_1) (seen_nothing 1) := line (t : I) => seen_at 1 all_1 t

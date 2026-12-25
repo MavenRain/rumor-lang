@@ -1,0 +1,6 @@
+import "../../../std/coding.rumor"
+import "rlnc_fp_8.rumor" (packets_8, remix_8)
+-- encode and recode of the two modules agree for k = 8, for each coefficient matrix and each generation or row table.
+law encode_agrees_8 : Path (Coefficients 8 8 -> Generation 8 2 -> Rows 8 8 2) (encode_8 8 2) (packets_8 8 2) := refl
+-- recode makes one new row from 8 rows. With 4, 6 and 8 new rows the law stops with CHECK_FUEL.
+law recode_agrees_8 : Path (Coefficients 1 8 -> Rows 8 8 2 -> Rows 1 8 2) (recode_8 1 8 2) (remix_8 1 8 2) := refl

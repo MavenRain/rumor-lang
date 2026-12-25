@@ -1,0 +1,15 @@
+import "../../../std/coding.rumor"
+import "rlnc_fp.rumor" (packets_2, packets_4, remix_2, remix_4, solve_2, solve_4)
+-- encode and recode of the two modules agree for each coefficient matrix and each generation or row table.
+law encode_agrees_2 : Path (Coefficients 2 2 -> Generation 2 2 -> Rows 2 2 2) (encode_2 2 2) (packets_2 2 2) := refl
+law encode_agrees_4 : Path (Coefficients 4 4 -> Generation 4 2 -> Rows 4 4 2) (encode_4 4 2) (packets_4 4 2) := refl
+law recode_agrees_2 : Path (Coefficients 2 2 -> Rows 2 2 2 -> Rows 2 2 2) (recode_2 2 2 2) (remix_2 2 2 2) := refl
+law recode_agrees_4 : Path (Coefficients 4 4 -> Rows 4 4 2 -> Rows 4 4 2) (recode_4 4 4 2) (remix_4 4 4 2) := refl
+
+-- Decode by elimination after encode gives the unit matrix and the generation that the adjugate gives after packets.
+def pair_of (a : Size) (b : Size) (c : Size) (d : Size) : Coefficients 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def eliminated_2 : Coefficients 2 2 -> Generation 2 2 -> Decoded 2 2 := fun (A : Coefficients 2 2) => fun (G : Generation 2 2) => decode_2 2 (encode_2 2 2 A G)
+def adjugated_2 : Coefficients 2 2 -> Generation 2 2 -> Decoded 2 2 := fun (A : Coefficients 2 2) => fun (G : Generation 2 2) => pair unit_2 (second (solve_2 2 (packets_2 2 2 A G)))
+law decode_agrees_0115 : Path (Generation 2 2 -> Decoded 2 2) (eliminated_2 (pair_of 0 1 1 5)) (adjugated_2 (pair_of 0 1 1 5)) := refl
+law decode_agrees_high : Path (Generation 2 2 -> Decoded 2 2) (eliminated_2 (pair_of 200 17 33 101)) (adjugated_2 (pair_of 200 17 33 101)) := refl
+law decode_agrees_last : Path (Generation 2 2 -> Decoded 2 2) (eliminated_2 (pair_of 1 1 256 1)) (adjugated_2 (pair_of 1 1 256 1)) := refl

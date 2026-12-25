@@ -1,4 +1,4 @@
-# rumor-lang plan (updated in S5, 2026-12-25)
+# rumor-lang plan (updated in S6, 2026-12-25)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
 seed. S0 to S5 exist. S5 has string literals, grids, powers, boxes and
@@ -6,7 +6,10 @@ scalar box numerals. It checks arithmetic on grids and vectors, vector
 construction and indexing, and proofs by cases on a `Fin n` variable.
 It also has cut quotients, dotted names, size families and the packet
 module `std/packet.rumor`. `add` puts size families into the store, and
-`update` replaces them. The later rows are future work.
+`update` replaces them. S6 is partial. It has the numbers modulo p,
+`residue`, `index`, encode, recode, decode and `Span` for the mode `decode`.
+`Span` for the mode `exact` and the check against the integer coding paper
+are open. The later rows are future work.
 
 ## Rules for each slice and handoff
 
@@ -87,7 +90,10 @@ status, position, code and hint agree.
   too few the outcome is `NotYet`.
 - D5: one false row gives `Polluted`, never a wrong message.
 - D6: a program that observes a rational row on a `decode` topic is
-  refused.
+  refused. In S6 the functions of the `exact` packet refuse a packet of
+  the mode `decode`, and only remainders modulo p come out of it. With
+  `index` a program can put the remainders on a grid. That gives no more
+  information.
 - D7 (S7 to S16): on a split topology the program is refused. After the
   missing edge is added it passes.
 - D8 (S9 to S16): a cut link at each step gives an outcome and never a

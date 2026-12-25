@@ -1,0 +1,18 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_bytes.rumor"
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+-- D4 for k = 4 and s = 1, for one closed sample of matrices (steps, turns and rows_5): 5 rows after two recodings give Decoded, for each digest function and for bytes w, x, y, z that come with a path Back (settle_decode.rumor says where the path comes from). The law recoded_4 says nothing about other matrices.
+def steps : Coefficients 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {1, 2, 3, 4}, select j {0, 1, 5, 6}, select j {0, 0, 1, 7}, select j {0, 0, 0, 1}}))
+def turns : Coefficients 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {0, 1, 0, 0}, select j {1, 0, 0, 0}, select j {0, 3, 1, 0}, select j {2, 0, 0, 1}}))
+def bytes_as_4 : Byte -> Byte -> Byte -> Byte -> Messages_4 := fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => pair (pair w x) (pair y z)
+def sign_4 : Hash_4 -> Messages_4 -> Signed_4 := fun (h : Hash_4) => fun (m : Messages_4) => pair (pair (h (first (first m))) (h (second (first m)))) (pair (h (first (second m))) (h (second (second m))))
+def relayed_4 : Generation 4 1 -> Rows 5 4 1 := fun (G : Generation 4 1) => recode_4 5 4 1 rows_5 (recode_4 4 4 1 turns (encode_4 4 1 steps G))
+def Relay_4 : Type := (h : Hash_4) -> (w : Byte) -> (x : Byte) -> (y : Byte) -> (z : Byte) -> Back w -> Back x -> Back y -> Back z -> Outcome_4
+law recoded_4 : Path Relay_4
+  (fun (h : Hash_4) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) => let m : Messages_4 := bytes_as_4 w x y z in settle_4_with 5 all_5 (received_5_4 1) h (sign_4 h m) (relayed_4 (symbols_4 m)))
+  (fun (h : Hash_4) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) => decoded_4 (bytes_as_4 w x y z))
+  := line (t : I) => fun (h : Hash_4) => fun (w : Byte) => fun (x : Byte) => fun (y : Byte) => fun (z : Byte) => fun (a : Back w) => fun (b : Back x) => fun (c : Back y) => fun (d : Back z) =>
+  let m : Messages_4 := bytes_as_4 w x y z in let u : Messages_4 := bytes_as_4 (at a t) (at b t) (at c t) (at d t) in judge_4 (evidence 4 true 4 (fits_4 (symbols_4 m) u) (matches_4 h u (sign_4 h m))) u

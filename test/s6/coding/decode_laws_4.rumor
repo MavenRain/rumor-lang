@@ -1,0 +1,49 @@
+import "../../../std/coding.rumor"
+
+-- Three closed matrices of rank 4. 256 is -1. In swap the first pivot is in column 2, so the rows change their places.
+def signs : Coefficients 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {1, 256, 0, 1}, select j {256, 0, 1, 1}, select j {0, 1, 1, 256}, select j {1, 1, 256, 0}}))
+def swap : Coefficients 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {0, 0, 2, 1}, select j {0, 3, 0, 5}, select j {4, 1, 0, 0}, select j {1, 0, 0, 7}}))
+def other : Coefficients 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {17, 200, 3, 45}, select j {99, 3, 128, 7}, select j {250, 61, 5, 12}, select j {31, 77, 140, 2}}))
+
+-- A sum of products with one more element, and the recoding of 5 rows. dot_more and decode_rows are also in decode_laws_2.rumor.
+def dot_more (n : Size) : Dot n -> Dot (plus n 1) := fun (dot : Dot n) => fun (a : Vec (plus n 1)) => fun (b : Vec (plus n 1)) =>
+  times Field (dot (pick a 0 1 n) (pick b 0 1 n)) (dot_1 (pick a n 1 1) (pick b n 1 1))
+def recode_5 (p : Size) (k : Size) (s : Size) : Coefficients p 5 -> Rows 5 k s -> Rows p k s := mix_with p 5 (plus k s) (dot_more 4 dot_4)
+
+-- The way of a generation: the source makes 5 rows, one node makes 5 rows from them, and the last node makes p rows.
+def source : Coefficients 5 4 := table (fun (i : Fin 5) => table (fun (j : Fin 4) =>
+  select i {select j {1, 0, 2, 1}, select j {0, 1, 1, 3}, select j {2, 1, 0, 1}, select j {1, 1, 1, 0}, select j {3, 0, 1, 2}}))
+def node : Coefficients 5 5 := table (fun (i : Fin 5) => table (fun (j : Fin 5) =>
+  select i {select j {1, 1, 0, 0, 0}, select j {0, 1, 0, 1, 0}, select j {0, 0, 1, 0, 1}, select j {1, 0, 0, 0, 2}, select j {0, 0, 1, 1, 0}}))
+def arrive (p : Size) (s : Size) : Coefficients p 5 -> Generation 4 s -> Rows p 4 s := fun (C : Coefficients p 5) => fun (G : Generation 4 s) =>
+  let coded : Rows 5 4 s := encode_4 5 s source G in let passed : Rows 5 4 s := recode_5 5 4 s node coded in recode_5 p 4 s C passed
+def all_rows : Coefficients 5 5 := table (fun (i : Fin 5) => table (fun (j : Fin 5) =>
+  select i {select j {1, 0, 0, 0, 1}, select j {0, 1, 0, 1, 0}, select j {0, 2, 1, 0, 0}, select j {1, 0, 0, 3, 0}, select j {0, 0, 1, 0, 2}}))
+-- 253, 251, 256 and 254 are -4, -6, -1 and -3.
+def three_rows : Coefficients 3 5 := table (fun (i : Fin 3) => table (fun (j : Fin 5) =>
+  select i {select j {3, 253, 0, 0, 0}, select j {251, 0, 1, 0, 0}, select j {256, 254, 0, 0, 1}}))
+
+-- The receiver: the form of 3 rows or of 5 rows with 4 pivot columns, and its two parts.
+def form_of_3 (s : Size) : Rows 3 4 s -> Form 4 s := fold_join 2 1 4 s (fold_2 4 s (insert_4 s)) (fold_1 4 s (insert_4 s)) (empty_form 4 s)
+def form_of_5 (s : Size) : Rows 5 4 s -> Form 4 s := fold_join 4 1 4 s (fold_4 4 s (insert_4 s)) (fold_1 4 s (insert_4 s)) (empty_form 4 s)
+def decode_rows (n : Size) (k : Size) (s : Size) : (Rows n k s -> Form k s) -> Rows n k s -> Decoded k s :=
+  fun (form : Rows n k s -> Form k s) => fun (M : Rows n k s) => parts k s (form M)
+
+-- L9 for k = 4: a closed coefficient matrix A of rank 4 and a variable generation G.
+-- Law one (unit_*): the coefficient part of the form is the unit matrix. Law two (gives_*): decode gives G.
+law unit_signs : Path (Generation 4 2 -> Coefficients 4 4) (fun (G : Generation 4 2) => coefficients 4 2 (form_4 2 (encode_4 4 2 signs G))) (fun (G : Generation 4 2) => unit_4) := refl
+law gives_signs : Path (Generation 4 2 -> Generation 4 2) (fun (G : Generation 4 2) => second (decode_4 2 (encode_4 4 2 signs G))) (fun (G : Generation 4 2) => G) := refl
+law unit_swap : Path (Generation 4 2 -> Coefficients 4 4) (fun (G : Generation 4 2) => coefficients 4 2 (form_4 2 (encode_4 4 2 swap G))) (fun (G : Generation 4 2) => unit_4) := refl
+law gives_swap : Path (Generation 4 2 -> Generation 4 2) (fun (G : Generation 4 2) => second (decode_4 2 (encode_4 4 2 swap G))) (fun (G : Generation 4 2) => G) := refl
+law unit_other_1 : Path (Generation 4 1 -> Coefficients 4 4) (fun (G : Generation 4 1) => coefficients 4 1 (form_4 1 (encode_4 4 1 other G))) (fun (G : Generation 4 1) => unit_4) := refl
+law gives_other_1 : Path (Generation 4 1 -> Generation 4 1) (fun (G : Generation 4 1) => second (decode_4 1 (encode_4 4 1 other G))) (fun (G : Generation 4 1) => G) := refl
+law unit_other_2 : Path (Generation 4 2 -> Coefficients 4 4) (fun (G : Generation 4 2) => coefficients 4 2 (form_4 2 (encode_4 4 2 other G))) (fun (G : Generation 4 2) => unit_4) := refl
+law gives_other_2 : Path (Generation 4 2 -> Generation 4 2) (fun (G : Generation 4 2) => second (decode_4 2 (encode_4 4 2 other G))) (fun (G : Generation 4 2) => G) := refl
+law unit_other_4 : Path (Generation 4 4 -> Coefficients 4 4) (fun (G : Generation 4 4) => coefficients 4 4 (form_4 4 (encode_4 4 4 other G))) (fun (G : Generation 4 4) => unit_4) := refl
+law gives_other_4 : Path (Generation 4 4 -> Generation 4 4) (fun (G : Generation 4 4) => second (decode_4 4 (encode_4 4 4 other G))) (fun (G : Generation 4 4) => G) := refl
+
+-- D4 for k = 4: the source makes 5 rows, two nodes recode them, and the receiver decodes.
+law network : Path (Generation 4 1 -> Decoded 4 1) (fun (G : Generation 4 1) => decode_rows 5 4 1 (form_of_5 1) (arrive 5 1 all_rows G)) (fun (G : Generation 4 1) => pair unit_4 G) := refl
+-- With 3 rows, (-1, -5, 1, 0), (-1, -5, -17, -21) and (-1, -5, -8, -12), column 1 is 5 times column 0. So place 1 is empty.
+law short : Path (Generation 4 2 -> Coefficients 4 4) (fun (G : Generation 4 2) => first (decode_rows 3 4 2 (form_of_3 2) (arrive 3 2 three_rows G)))
+  (fun (G : Generation 4 2) => table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {1, 5, 0, 0}, 0, select j {0, 0, 1, 0}, select j {0, 0, 0, 1}}))) := refl

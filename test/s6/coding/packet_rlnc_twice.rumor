@@ -1,0 +1,52 @@
+import "../../../std/packet.rumor" (Gen, Node, Packet, add, const, scale)
+import "../../../std/packet_mode.rumor" (DPacket, dpacket, drow_at)
+import "../../../std/packet_residue.rumor" (packet_residue)
+import "rlnc_fp.rumor" (Factors, Outcome, Packets, packets_2, remix_2, solve_2)
+import "packet_rlnc.rumor"
+-- Constant packets after two recodings, and the independent RLNC. k = 2, generation 5 and hop cap 3, as in packet_rlnc.rumor.
+
+-- The second recoding: packet i of D is the sum over j of D[i][j] times packet j. The exponent goes from 1 to 2.
+def Firsts (s : Size) (n : Size) : Type := Fin 2 -> Packet 5 3 2 s n 1 2040
+def again_2 (s : Size) (n : Size) (r : Size) : Halves r 2 -> Firsts s n -> Fin r -> Packet 5 3 2 s n 2 8160 :=
+  fun (D : Halves r 2) => fun (y : Firsts s n) => fun (i : Fin r) =>
+  add 5 3 2 s n 2 4080 4080 (scale 5 3 2 s n 1 1 2 2040 (const n 1 2 (nth (nth D i) 0)) (y 0)) (scale 5 3 2 s n 1 1 2 2040 (const n 1 2 (nth (nth D i) 1)) (y 1))
+
+-- The table of the two rows at node t.
+def rows_at (s : Size) (n : Size) : Listed 2 s n 2 -> Node n -> Packets 2 2 s := fun (f : Listed 2 s n 2) => fun (t : Node n) =>
+  table (fun (i : Fin 2) => select i {drow_at 5 2 s n (f 0) t, drow_at 5 2 s n (f 1) t})
+-- The recoding of rlnc_fp at each node, from the residues of the packets after the first recoding.
+def firsts_residue (s : Size) (n : Size) : Firsts s n -> Listed 2 s n 2 := fun (y : Firsts s n) => all_2 2 s n (fun (j : Fin 2) => packet_residue 5 3 2 s n 1 2040 (y j))
+def nodewise (s : Size) (n : Size) (r : Size) : Factors r 2 -> Listed 2 s n 2 -> Fin r -> DPacket 5 2 s n := fun (M : Factors r 2) => fun (f : Listed 2 s n 2) => fun (i : Fin r) =>
+  dpacket 5 2 s n (table (fun (t : Node n) => nth (remix_2 r 2 s M (rows_at s n f t)) i))
+
+-- The second recoding from the packets after the first. The two packets are variables and can have a different row at each node. D is a variable.
+law again_agrees : Path (Halves 2 2 -> Firsts 2 1 -> Listed 2 2 1 2) (fun (D : Halves 2 2) => fun (y : Firsts 2 1) => all_2 2 2 1 (fun (i : Fin 2) => packet_residue 5 3 2 2 1 2 8160 (again_2 2 1 2 D y i)))
+  (fun (D : Halves 2 2) => fun (y : Firsts 2 1) => all_2 2 2 1 (nodewise 2 1 2 (half_residue 2 2 D) (firsts_residue 2 1 y))) := refl
+
+-- Encode and two recodings.
+def Twices (s : Size) (n : Size) (r : Size) : Type := Halves r 2 -> Halves 2 2 -> Signs 2 2 -> Gen 2 s -> Fin r -> DPacket 5 2 s n
+def twice_2 (s : Size) (n : Size) (r : Size) : Twices s n r := fun (D : Halves r 2) => fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 s) => fun (i : Fin r) =>
+  packet_residue 5 3 2 s n 2 8160 (again_2 s n r D (mixed_2 s n 2 C (coded_2 s n 2 A G)) i)
+def rlnc_twice_2 (s : Size) (n : Size) (r : Size) : Twices s n r := fun (D : Halves r 2) => fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 s) =>
+  constant 2 s n r (remix_2 r 2 s (half_residue r 2 D) (remix_2 2 2 s (half_residue 2 2 C) (packets_2 2 s (sign_residue 2 2 A) (gen_residue 2 s G))))
+
+-- Closed matrices, s = 2 and two rows. later_2 is ((1/2, 1), (1, 0)) and early_2 is ((1, 1/2), (-1/2, 1/2)). rlnc_fp gets numerals of F.
+def later_2 : Halves 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 2}, select j {2, 0}}))
+def early_2 : Halves 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {2, 1}, select j {minus 1, 1}}))
+def later_f : Factors 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {129, 1}, select j {1, 0}}))
+def early_f : Factors 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 129}, select j {128, 129}}))
+def signs_f : Factors 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 256}, select j {0, 256}}))
+law twice_closed : Path (Gen 2 2 -> Listed 2 2 1 2) (fun (G : Gen 2 2) => all_2 2 2 1 (twice_2 2 1 2 later_2 early_2 signs_2 G))
+  (fun (G : Gen 2 2) => all_2 2 2 1 (constant 2 2 1 2 (remix_2 2 2 2 later_f (remix_2 2 2 2 early_f (packets_2 2 2 signs_f (gen_residue 2 2 G)))))) := refl
+
+-- All matrices and the messages are variables: one row D and s = 1.
+law twice_row : Path (Halves 1 2 -> Halves 2 2 -> Signs 2 2 -> Gen 2 1 -> DPacket 5 2 1 1) (fun (D : Halves 1 2) => fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 1) => twice_2 1 1 1 D C A G 0)
+  (fun (D : Halves 1 2) => fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 1) => rlnc_twice_2 1 1 1 D C A G 0) := refl
+
+-- solve_2 of rlnc_fp gets the rows of the constant packets, at each of the two nodes. It gives flag 1 and the residues of the messages.
+def Nodes : Type := Fin 2 -> Outcome 2 2
+def decoded_at : Listed 2 2 1 2 -> Nodes := fun (f : Listed 2 2 1 2) => fun (t : Fin 2) => select t {solve_2 2 (rows_at 2 1 f 0), solve_2 2 (rows_at 2 1 f 1)}
+def messages_at : Gen 2 2 -> Nodes := fun (G : Gen 2 2) => fun (t : Fin 2) => select t {pair 1 (gen_residue 2 2 G), pair 1 (gen_residue 2 2 G)}
+law decode_coded : Path (Gen 2 2 -> Nodes) (fun (G : Gen 2 2) => decoded_at (encoded_2 2 1 2 signs_2 G)) messages_at := refl
+law decode_recoded : Path (Gen 2 2 -> Nodes) (fun (G : Gen 2 2) => decoded_at (recoded_2 2 1 2 early_2 signs_2 G)) messages_at := refl
+law decode_twice : Path (Gen 2 2 -> Nodes) (fun (G : Gen 2 2) => decoded_at (twice_2 2 1 2 later_2 early_2 signs_2 G)) messages_at := refl

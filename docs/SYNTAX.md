@@ -1,4 +1,4 @@
-# Rumor syntax (S3 to S5)
+# Rumor syntax (S3 to S6)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -193,6 +193,7 @@ has these parts:
 - The monoids of checked tables, their elements and their products.
 - Grids, powers and boxes, with numerals in scalar boxes.
 - Vectors, their parts and their arithmetic.
+- [Numbers modulo p](#numbers-modulo-p) and vectors of them.
 - The case split of a path on a variable of a type `Fin n`.
 - The quotients of cells and of cocells, and the
   [cut quotients](#cut-quotients).
@@ -227,20 +228,23 @@ These names are built in, and each one takes all its arguments:
 
 | Term | Meaning |
 | --- | --- |
-| `Monoid` | The type of tables, their twists, grids and powers. Its type is `Type 1`. |
+| `Monoid` | The type of tables, their twists, grids, `mod p` and powers. Its type is `Type 1`. |
 | `grid e` | The monoid of numbers `n / 2^e` for integer `n`, with addition as the product. |
-| `power k M` | The monoid of vectors of length `k` over a grid or another power. |
-| `box M m` | The type of elements of a grid or power with each numerator between `-m` and `m`, inclusive. |
-| `carrier M` | The finite type of the elements of a table or twist. Its type is `Type`. |
-| `one M` | The unit of a table or twist, or the zero of a grid or power. On a grid or power its type is `box M 0`. |
-| `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid or power. |
+| `mod p` | The monoid of the numbers from 0 to `p - 1`, with addition modulo `p` as the product. See [Numbers modulo p](#numbers-modulo-p). |
+| `power k M` | The monoid of vectors of length `k` over a grid, `mod p` or another power. |
+| `box M m` | The type of elements of a grid, or of a power of a grid, with each numerator between `-m` and `m`, inclusive. |
+| `carrier M` | The finite type of the elements of a table or twist, or the type of the elements of `mod p` or of a power of it. Its type is `Type`. |
+| `one M` | The unit of a table or twist, or the zero of a grid, `mod p` or power. On a grid or a power of a grid its type is `box M 0`. |
+| `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid, `mod p` or power. |
 | `minus x` | The number or vector `-x`, with the type of `x`. |
 | `widen x` | The number or vector `x` at the expected box type, which must hold each element of the type of `x`. A history `x` of a cut quotient gets the expected bound, which must not be smaller. |
-| `repeat g x` | The product of the number `g` and the number or vector `x`. Its grid exponent is the sum of the two exponents. For a history `x` of a cut quotient, the total is multiplied by `g`. |
+| `repeat g x` | The product of the number `g` and the number or vector `x`. Both are on a grid or both are modulo `p`. A grid exponent is the sum of the two exponents. For a history `x` of a cut quotient, the total is multiplied by `g`. |
 | `table f` | The vector with the element `f i` at each position `i`. |
 | `nth x i` | The element of the vector `x` at the position `i`. |
 | `concat x y` | The elements of the vector `x`, then the elements of the vector `y`. |
 | `pick x s d n` | The vector of `n` elements of `x`, from the position `s` with the step `d`. |
+| `residue p x` | The number or vector `x` of a box, modulo `p`. |
+| `index x` | The number `x` modulo `p`, as an element of `Fin p`. |
 | `Tw M` | The twist of a table or twist. Its elements are pairs of elements of `M`. |
 | `act M c x` | The action of the pair `c` on `x`: `first c`, then `x`, then `second c`, multiplied in `M`. |
 | `pair x y` | The pair of `x` and `y`. |
@@ -285,8 +289,8 @@ as one for this limit.
 
 In `box (grid 2) 6`, the numeral `6` means `6 / 4`. The checker tests
 the numerator against the bound before reducing the fraction. Outside a
-grid sum or a `repeat`, a grid numeral needs an expected scalar box type.
-It cannot stand for a vector.
+grid sum, a `repeat` or a `residue`, a grid numeral needs an expected
+scalar box type. It cannot stand for a vector.
 
 ```rumor
 def Half : Type := box (grid 1) 2
@@ -319,8 +323,9 @@ law finer : Path (Step -> box (grid 1) 6) (fun (x : Step) => widen (minus (minus
 `repeat g x` multiplies a number or a vector `x` by the number `g`.
 If `g` has type `box (grid e) p` and `x` has type `box (grid f) q`, the
 result has type `box (grid (e + f)) (p * q)`. A numeral `c` or `minus c`
-as an operand is on `grid 0` and its bound is `c`. The checker must be
-able to infer the type of each other operand. If `e + f` is above 61, the
+as an operand is on `grid 0` and its bound is `c`, unless the other operand
+is a number or a vector modulo `p`. The checker must be able to infer the
+type of each operand that is not a numeral. If `e + f` is above 61, the
 code is `GRID_LIMIT`. If `p * q` is above `2^62 - 1`, the code is `SIZE_LIMIT`.
 The first operand must be a scalar. A vector there gives `TYPE_MISMATCH`.
 The second operand can be a vector. Then `repeat` multiplies each element
@@ -329,8 +334,9 @@ the bound are the same.
 
 The checker expands a product of sums before it compares numbers. The order
 of the factors in a product has no meaning, but each factor counts as many
-times as it occurs: `x * x * y` is not `x * y * y`. A product can have at
-most 8 open factors. Above this limit, the code is `POLY_LIMIT`.
+times as it occurs: `x * x * y` is not `x * y * y`. In a comparison, a
+product can have at most 8 open factors. Above this limit, the code is
+`POLY_LIMIT`.
 
 ```rumor
 def Side : Type := box (grid 0) 3
@@ -338,12 +344,14 @@ def Side : Type := box (grid 0) 3
 law area : Path (Side -> Side -> box (grid 0) 18) (fun (x : Side) => fun (y : Side) => repeat x (times (grid 0) x y)) (fun (x : Side) => fun (y : Side) => times (grid 0) (repeat y x) (repeat x x)) := refl
 ```
 
-**Vectors.** A vector is an element of a `box` on a power. Its positions
-start at 0. `table f` needs a function from `Fin n` to `box M m`, and it
-gives an element of `box (power n M) m`. `nth x i` needs a vector of
-length `n` and an index in `Fin n`. The index can be a variable.
-`concat x y` needs two vectors with the same `M` and the same `m`. Its
-length is the sum of the two lengths.
+**Vectors.** A vector is an element of a `box` on a power, or of
+`carrier (power n (mod p))`. Its positions start at 0. `table f` needs a
+function from `Fin n` to `box M m`, and it gives an element of
+`box (power n M) m`. If `M` is `mod p` or a power of it, a function to
+`carrier M` gives an element of `carrier (power n M)`. `nth x i` needs a
+vector of length `n` and an index in `Fin n`. The index can be a variable.
+`concat x y` needs two vectors with the same `M` and, in a `box`, the
+same `m`. Its length is the sum of the two lengths.
 
 The checker compares vectors one entry at a time. If any dimension has
 length zero, there are no numbers to compare. All values of that box
@@ -389,7 +397,10 @@ law scaled : Path (Scalar -> Pair -> box (power 2 (grid 0)) 18) (fun (g : Scalar
 position is the known number 1. If the position is a variable `i`, `refl`
 gives `PATH_BOUNDARY`, although the law is true. Thus a refusal of `refl`
 does not show that a law about vectors is false. For a variable position,
-use a case split.
+use a case split. `minus`, `times`, `repeat`, `residue` and `index` have the
+same limit for a `select` on a variable `i`. For example, `refl` does not
+prove that `minus (select i {x, y})` is `select i {minus x, minus y}`, but a
+case split does.
 
 **Case split.** Where a `Path` type is expected, a `select` on a variable
 `i` of type `Fin n` needs one proof for each of the `n` cases. In branch
@@ -416,10 +427,11 @@ The checker does these tests in this order, before it checks a branch:
    type `Fin 0` is refused.
 4. There is one branch for each element. If not, the code is
    `SELECT_SIZE`.
-5. The path is between elements of a finite type, of a box, or of a data
-   type that contains a box or a cut quotient, and this type does not
-   change along the path. If not, the code is `TYPE_MISMATCH`. The checker
-   does this test before it gives a value to the index. Thus the type
+5. The path is between elements of a finite type, of a box, of a type of
+   numbers or vectors modulo `p`, or of a data type that contains a box,
+   such numbers or a cut quotient, and this type does not change along the
+   path. If not, the code is `TYPE_MISMATCH`. The checker does this test
+   before it gives a value to the index. Thus the type
    `select i {Fin 2, Fin 3}` is refused.
 6. No name bound after the index uses the index in its type or in its
    definition. If one does, the code is `SELECT_SCOPE`.
@@ -437,14 +449,16 @@ boxes and cut quotients in `Product`, `Option`, `Sum` and `List`. A
 be a cut quotient itself. The code is `NOT_YET`. The checker does not
 assign ranks or compute class counts for a box, for a cut quotient or for
 a type that contains one of them. This rule also applies to a product with
-an empty factor or a list of capacity zero.
+an empty factor or a list of capacity zero. In these rules and in the next
+paragraph, a type of numbers modulo `p` counts as a box.
 
 The index of `select`, its branches when selecting a type, the parts of
 `Sigma`, `Set` and `Map`, the arguments of `classes`, `trunc -1` and
 `squash`, and the types in a cell or cocell table must be free of boxes
 and of cut quotients. The type of a cell with an image function can
-contain them. Grids and powers cannot serve as tables for `carrier`, `Tw`,
-`act` or `by`. After `by`, a grid or a power needs a `cut`.
+contain them. A grid or a power of a grid cannot serve as a table for
+`carrier`, `Tw`, `act` or `by`. After `by`, it needs a `cut`. `mod p` and
+its powers can serve for `carrier`, but not for `Tw`, `act`, `by` or `cut`.
 
 `Fin`, `Unit`, `Bool`, `Option`, `Sum`, `Product`, `Sigma`, `List`,
 `Bytes`, `Word`, `Set` and `Map` are a stated exception to the rule that
@@ -473,15 +487,15 @@ give `NOT_YET`.
 
 A local name or an earlier declaration with the same name hides a
 built-in name. `M` must be a table, or a term that evaluates to one. In
-`one` and `times`, it can also be a grid or a power. A variable of the
-type `Monoid` is not sufficient.
+`one` and `times`, it can also be a grid, `mod p` or a power. A variable
+of the type `Monoid` is not sufficient.
 
 On a grid, the checker combines equal terms, drops terms with coefficient
 zero and compares the parts of a sum in any order. For a variable `x`,
 `times (grid 0) x x` has one part with coefficient 2. A nonzero constant
 counts as one part, and a product of open terms is also one part. Each
 intermediate sum can have at most 64 parts, even when some parts cancel
-later in a `repeat`. The checker stores each coefficient and the constant
+later. The checker stores each coefficient and the constant
 as a fraction `n / 2^e`, with `abs(n)` at most `2^62 - 1` and `e` at most 61.
 When multiplying coefficients it cancels powers of two against the
 denominator before checking the numerator limit. This does not change
@@ -714,6 +728,113 @@ checker. They are not type errors, and they do not mean that a law is
 false. There is no proof that the kernel is sound and no proof of
 canonicity. Both are open. They are risk K1 of the [design](DESIGN.md).
 
+### Numbers modulo p
+
+`mod p` is the monoid of the numbers from 0 to `p - 1`. Its product is
+addition modulo `p`, so `times (mod p) x y` is a sum. `p` is a size and
+can be a formula. It must be an odd prime of at most 65535. A larger `p`
+gives `MOD_LIMIT`, or `SIZE_LIMIT` if it is above `2^62 - 1`. Each other `p`
+that is not an odd prime gives `MOD_PRIME`.
+
+The type of the numbers is `carrier (mod p)`. The type of the vectors of
+length `n` is `carrier (power n (mod p))`. Types with different primes are
+different. `box` and `cut` refuse `mod p` and its powers with `GRID_EXPECT`,
+and `Tw` refuses them with `GRID_CARRIER`. `widen` refuses a number modulo
+`p` with `TYPE_MISMATCH`. `Sigma`, `Set`, `Map`, `classes`, `trunc -1` and
+the index of a `select` refuse `carrier (mod p)` with `BOX_PART`. In a case
+split, this index gives `TYPE_MISMATCH`.
+
+A numeral gets this type from the expected type, from `times (mod p)`, or
+from the other operand of a `repeat`. It must be less than `p`. If not, the
+code is `FINITE_INDEX`. `minus c` is `p - c`, and `minus 0` is 0. Two bare
+numerals in a `repeat` are numbers on `grid 0`, also where a number modulo
+`p` is expected. Then the code is `TYPE_MISMATCH`. Give one of them its
+type with a `def`. A numeral cannot stand for a vector.
+
+`one (mod p)` is 0 and `minus x` is the negative of `x`. `repeat a x` is
+the product. A number on a grid with a number modulo `p` gives
+`TYPE_MISMATCH`. On vectors, `one`, `times` and `minus` operate on each
+element. The first operand of `repeat` must be a scalar. If the second
+operand is a vector, `repeat` multiplies each element. The checker does not
+infer a type for `table (fun (i : Fin 3) => 1)`, so this vector as an
+operand of `repeat` or `residue` gives `TYPE_MISMATCH`. Give it its type
+with a `def`. `table`, `nth`, `concat` and `pick` accept vectors modulo `p`.
+
+The checker expands sums and products and reduces each coefficient modulo
+`p`. When it compares two numbers, a product can have at most 8 open
+factors, and a sum at most 64 parts, counted as on a grid (see
+[Checks](#checks)). Above these limits the code is `POLY_LIMIT`. The checker
+does not use the rule that `x` to the power `p` is `x`. Thus `refl` does not
+prove that `x * x * x` is `x` modulo 3 for an open `x`.
+
+```rumor
+def Field : Type := carrier (mod 257)
+
+def two : Field := 2
+
+law wraps : Path Field (times (mod 257) 200 100) 43 := refl
+
+law half : Path Field (repeat two 129) 1 := refl
+
+law last : Path Field (minus two) 255 := refl
+
+law squares : Path (Field -> Field -> Field) (fun (x : Field) => fun (y : Field) => repeat (times (mod 257) x y) (times (mod 257) x (minus y))) (fun (x : Field) => fun (y : Field) => times (mod 257) (repeat x x) (minus (repeat y y))) := refl
+```
+
+**Residues.** `residue p x` maps a number or a vector `x` of a `box` to the
+numbers modulo `p`. The rules for `p` are those of `mod p`. The number
+`n / 2^e` becomes `n` multiplied by the inverse of `2^e` modulo `p`. The
+residue of a sum is the sum of the residues, and the residue of a product
+is the product of the residues. The residue of `minus x` is the negative of
+the residue of `x`. A vector gets the residue of each element. These rules
+also apply to open numbers.
+
+A bare numeral is a number on `grid 0`, so `residue 257 300` is 43. The
+checker must be able to infer the type of each other `x`. Thus
+`residue p (widen x)` gives `TYPE_MISMATCH`. An `x` that is already a
+number modulo `p` gives the same code. For an open `x`, `residue p x` stays
+open, and `refl` does not prove that the residues of two different
+variables are equal. But `residue 257 (repeat 257 x)` is 0.
+
+```rumor
+def Field : Type := carrier (mod 257)
+
+def Halves : Type := box (grid 1) 6
+
+def oneHalf : Halves := 1
+
+law half : Path Field (residue 257 oneHalf) 129 := refl
+
+law sum : Path (Halves -> Halves -> Field) (fun (x : Halves) => fun (y : Halves) => residue 257 (times (grid 1) x y)) (fun (x : Halves) => fun (y : Halves) => times (mod 257) (residue 257 x) (residue 257 y)) := refl
+
+law product : Path (Halves -> Halves -> Field) (fun (x : Halves) => fun (y : Halves) => residue 257 (repeat x y)) (fun (x : Halves) => fun (y : Halves) => repeat (residue 257 x) (residue 257 y)) := refl
+```
+
+**Index.** `index x` gives a number `x` modulo `p` as an element of
+`Fin p`. For a closed `x` it calculates the number from 0 to `p - 1`. For
+an open `x` it stays open. Two such terms are equal if the checker finds
+that their numbers modulo `p` are equal. `nth t (index x)` reads a vector
+of length `p`, `member (index x) s` looks in a set, and `select (index x)`
+has one term for each number. The largest prime for this `select` is 61. A
+larger one gives `SELECT_INDEX`.
+
+The checker must be able to infer the type of `x`. The numerals 0 and 1 are
+interval ends there and give `TYPE_MISMATCH`. Each other bare numeral gives
+`NUMBER_EXPECT`. A vector, a number of a `box` and an element of a `Fin`
+give `TYPE_MISMATCH`.
+
+```rumor
+def Three : Type := carrier (mod 3)
+
+def zero : Set 1 (Fin 3) := only 0
+
+def isZero : Three -> Option Bool := fun (x : Three) => member (index x) zero
+
+law no : Path (Option Bool) (isZero 2) (some false) := refl
+
+law yes : Path (Three -> Option Bool) (fun (x : Three) => isZero (times (mod 3) x (repeat 2 x))) (fun (x : Three) => some true) := refl
+```
+
 ### Cut quotients
 
 `quot (cell {f : A := t}) by (cut M m)` is a type of histories with sums
@@ -769,8 +890,8 @@ These rules apply to the type:
 - `cut M m` has a meaning only after `by`, for a signature of cells. In
   another place, or after a `cocell`, `cut` is an unknown name and the
   code is `NAME_UNKNOWN`.
-- `M` must be a grid or a power. If not, the code is `GRID_EXPECT`. `m` is
-  a size.
+- `M` must be a grid or a power of a grid. If not, the code is
+  `GRID_EXPECT`. `m` is a size.
 - Each cell must have an image function. If a cell has none, or has a
   table, the code is `FIELD_MAP`.
 - The checker must be able to infer the type of the image function. Thus
@@ -959,7 +1080,8 @@ A file and its canonical text each have at most 1048576 bytes. A file
 has at most 65536 syntax parts and a term nests at most 128 levels. Each
 arrow, `fun` or `line` body, part of a `let`, tube, field type, size
 parameter and pair of parentheses adds a level. A string in a term has at
-most 256 bytes, and an escape is one byte.
+most 256 bytes, and an escape is one byte. The `p` of `mod p` and of
+`residue p x` is at most 65535.
 
 The checker gives each declaration 262144 units of fuel and at most 384
 nested steps. One check, with its imported files and stored items, uses at
@@ -1001,23 +1123,25 @@ for the total and `kernel limit reached` for each other limit.
 | `INTERVAL_END` | A number other than 0 or 1 where an interval end is necessary. |
 | `NUMBER_EXPECT` | A number other than 0 or 1 where no type is expected. |
 | `FINITE_INDEX` | A number that is not less than `n` where `Fin n` is expected, or not less than the size of `M` where `carrier M` is expected. |
-| `FINITE_DIGITS` | A size or an element of a finite type with more than 128 digits. |
+| `FINITE_DIGITS` | A size or an element of a finite type with more than 128 digits. A `p` of `mod p` with so many digits gives `SIZE_LIMIT`, and a numeral at `carrier (mod p)` gives `FINITE_INDEX`. |
 | `FINITE_ARGS` | A built-in name with too few or too many arguments. |
 | `FINITE_BOUND` | A capacity that is not a size from 0 to 65535. |
-| `SIZE_EXPECT` | A size was necessary: a grid exponent, a vector length, the bound of a box or a `cut`, a name or a formula after `Fin`, or a size of a size family. |
+| `SIZE_EXPECT` | A size was necessary: a grid exponent, a vector length, the `p` of `mod p` or `residue p x`, the bound of a box or a `cut`, a name or a formula after `Fin`, or a size of a size family. |
 | `SIZE_LIMIT` | A size above `2^62 - 1`, also as the bound of a sum, a `repeat` or a history. |
 | `FAMILY_ARGS` | A use of a size family that does not give a size for each size parameter. |
 | `FAMILY_LIMIT` | One check needs the checks of size families at more than 1024 different lists of sizes. |
 | `GRID_LIMIT` | A grid exponent above 61, also as the exponent of a `repeat`. |
-| `GRID_EXPECT` | A box, a power or a `cut` needs a known grid or power, or the last operand of `repeat` does not have a box type. |
-| `GRID_CARRIER` | A grid or power used where a table or twist is required. |
+| `GRID_EXPECT` | A box or a `cut` needs a known grid or a power of a grid, a power needs a known grid, `mod p` or power, or the last operand of `repeat` does not have a box type or a type of numbers modulo `p`. |
+| `MOD_LIMIT` | A `p` from 65536 to `2^62 - 1` in `mod p` or `residue p x`. |
+| `MOD_PRIME` | A `p` of at most 65535 that is not an odd prime, in `mod p` or `residue p x`. |
+| `GRID_CARRIER` | A grid, `mod p` or power used where a table or twist is required. After `by`, a cell with an image function gives `CUT_EXPECT`. |
 | `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
 | `PICK_RANGE` | A `pick` that reads a position outside the vector. |
 | `PICK_STEP` | A `pick` with a step that is not `1` or `minus 1`. |
 | `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
 | `WIDEN_SMALL` | A `widen` to a coarser grid, to a bound that does not hold all the numbers, or to a smaller bound of a history. |
-| `POLY_LIMIT` | A grid sum has more than 64 parts, a product has more than 8 open factors, or a coefficient or constant exceeds the comparison limits. |
-| `BOX_PART` | A box or a cut quotient in a type that needs ranks, a count or a table of types. |
+| `POLY_LIMIT` | In a comparison of numbers on a grid or modulo `p`, a sum has more than 64 parts, a product has more than 8 open factors, or a coefficient or constant exceeds the comparison limits. |
+| `BOX_PART` | A box, a cut quotient or a type of numbers modulo `p` in a type that needs ranks, a count or a table of types. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
 | `LIST_FULL` | A `cons` where a list of capacity 0 is expected, or a string with more bytes than the capacity of its type. |
@@ -1027,7 +1151,7 @@ for the total and `kernel limit reached` for each other limit.
 | `FIELD_DUPLICATE` | Two fields with the same name in one signature. |
 | `CELL_FIELD` | A `push` of a cell that the signature does not have. |
 | `CELL_EXPECT` | A history was necessary, or `empty` is in a place where no cell quotient is expected. |
-| `CUT_EXPECT` | A cell with an image function, and a grid or a power without a `cut` after `by`. |
+| `CUT_EXPECT` | A cell with an image function, and a grid, `mod p` or a power without a `cut` after `by`. |
 | `CUT_REPEAT` | A `repeat` of a history by a number that is not on `grid 0`. |
 | `IMAGE_OPEN` | An image function that uses a variable of a `fun` that contains it. |
 | `COCELL_EXPECT` | A behaviour was necessary, or `unfold` has a presentation that is not a known signature of cocells. |
@@ -1078,8 +1202,23 @@ the item with `import` and use its name. See
 Some uses of a cut quotient also give `NOT_YET`, and the hint names no
 slice. The section [Cut quotients](#cut-quotients) lists them.
 
+The names of the coding library also need an import. S6 has these modules
+in `std`:
+
+- `coding.rumor`: `encode_2`, `recode_2`, `decode_2` and the same for 4 and
+  8 rows, over the numbers modulo 257.
+- `received.rumor`: the decoded part and the rest of each received row.
+- `settle.rumor`: `not_yet`, `polluted` or `decoded` for 2 messages of 2
+  bytes and 1 to 3 rows. `settle_4.rumor` does this for 4 messages of 1
+  byte and 3 or 5 rows, with `not_yet_4`, `polluted_4` and `decoded_4`.
+  `settle_bytes.rumor` has lemmas for them.
+- `packet_mode.rumor`: `DPacket`, a packet of the mode `decode`.
+  `packet_residue.rumor` maps an exact packet to it.
+- `span_type.rumor`: `Span m` for the mode `decode`, with `learn_2`,
+  `inside_2`, `sum_2` and the same for 4 and 8 columns.
+
 A name that a later slice adds is not in scope yet, so it gives
-`NAME_UNKNOWN`. An example is `encode` (S6). The names of the packet
+`NAME_UNKNOWN`. An example is `Topology` (S7). The names of the packet
 model, such as `Dyadic`, are in scope only after an import of
 `std/packet.rumor`.
 

@@ -1,0 +1,80 @@
+import "../../../std/coding.rumor"
+-- The laws L7 and L8 over F with variable rows and variable coefficients.
+-- A row v is in the span of the n rows X when a witness c : Witness n gives it: combine_n k s c X = v.
+-- So each law says: a row with a witness for one list of rows has the written witness for the other list.
+
+-- The sum of products for a + b places.
+def dot_join (a : Size) (b : Size) : Dot a -> Dot b -> Dot (plus a b) := fun (f : Dot a) => fun (g : Dot b) => fun (x : Vec (plus a b)) => fun (y : Vec (plus a b)) =>
+  times Field (f (pick x 0 1 a) (pick y 0 1 a)) (g (pick x a 1 b) (pick y a 1 b))
+def dot_3 : Dot 3 := dot_join 2 1 dot_2 dot_1
+def dot_5 : Dot 5 := dot_join 4 1 dot_4 dot_1
+
+-- A witness has one coefficient for each of the n rows.
+def Witness (n : Size) : Type := Vec n
+def combine_with (n : Size) (k : Size) (s : Size) : Dot n -> Witness n -> Rows n k s -> Row k s :=
+  fun (dot : Dot n) => fun (c : Witness n) => fun (X : Rows n k s) => table (fun (j : Fin (plus k s)) => dot c (column n (plus k s) X j))
+def combine_2 (k : Size) (s : Size) : Witness 2 -> Rows 2 k s -> Row k s := combine_with 2 k s dot_2
+def combine_3 (k : Size) (s : Size) : Witness 3 -> Rows 3 k s -> Row k s := combine_with 3 k s dot_3
+def combine_4 (k : Size) (s : Size) : Witness 4 -> Rows 4 k s -> Row k s := combine_with 4 k s dot_4
+def combine_5 (k : Size) (s : Size) : Witness 5 -> Rows 5 k s -> Row k s := combine_with 5 k s dot_5
+def combine_8 (k : Size) (s : Size) : Witness 8 -> Rows 8 k s -> Row k s := combine_with 8 k s dot_8
+
+-- through c C = c * C: from a witness for the p recoded rows to a witness for the n rows before.
+def through_with (p : Size) (n : Size) : Dot p -> Witness p -> Coefficients p n -> Witness n :=
+  fun (dot : Dot p) => fun (c : Witness p) => fun (C : Coefficients p n) => table (fun (i : Fin n) => dot c (column p n C i))
+def through_2 (n : Size) : Witness 2 -> Coefficients 2 n -> Witness n := through_with 2 n dot_2
+def through_4 (n : Size) : Witness 4 -> Coefficients 4 n -> Witness n := through_with 4 n dot_4
+def through_8 (n : Size) : Witness 8 -> Coefficients 8 n -> Witness n := through_with 8 n dot_8
+
+-- more X Y is the list X and then Y. extended c gives each row of Y the coefficient 0.
+def more (n : Size) (a : Size) (k : Size) (s : Size) : Rows n k s -> Rows a k s -> Rows (plus n a) k s := fun (X : Rows n k s) => fun (Y : Rows a k s) => concat X Y
+def only (k : Size) (s : Size) : Row k s -> Rows 1 k s := fun (v : Row k s) => table (fun (i : Fin 1) => v)
+def extended (n : Size) (a : Size) : Witness n -> Witness (plus n a) := fun (c : Witness n) => concat c (zeros a)
+-- absorbed d c adds the last coefficient to the place where the unit row d is 1.
+def absorbed (n : Size) : Vec n -> Witness (plus n 1) -> Witness n := fun (d : Vec n) => fun (c : Witness (plus n 1)) =>
+  let b : Witness n := pick c 0 1 n in table (fun (i : Fin n) => times Field (nth b i) (repeat (nth d i) (nth c n)))
+
+-- The sum of two vectors, and column j of a table as rows with one symbol and no coefficient.
+def added (w : Size) : Vec w -> Vec w -> Vec w := fun (a : Vec w) => fun (b : Vec w) => table (fun (j : Fin w) => times Field (nth a j) (nth b j))
+def one_column (n : Size) (w : Size) : Table n w -> Fin w -> Rows n 0 1 := fun (X : Table n w) => fun (j : Fin w) => table (fun (i : Fin n) => table (fun (o : Fin 1) => nth (nth X i) j))
+
+-- L8: a row of the span of the recoded rows C * X is in the span of X, with the witness c * C.
+law recode_2_2 : Path (Witness 2 -> Coefficients 2 2 -> Rows 2 2 1 -> Row 2 1)
+  (fun (c : Witness 2) => fun (C : Coefficients 2 2) => fun (X : Rows 2 2 1) => combine_2 2 1 c (recode_2 2 2 1 C X))
+  (fun (c : Witness 2) => fun (C : Coefficients 2 2) => fun (X : Rows 2 2 1) => combine_2 2 1 (through_2 2 c C) X) := refl
+law recode_4_4 : Path (Witness 4 -> Coefficients 4 4 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (C : Coefficients 4 4) => fun (X : Rows 4 4 1) => combine_4 4 1 c (recode_4 4 4 1 C X))
+  (fun (c : Witness 4) => fun (C : Coefficients 4 4) => fun (X : Rows 4 4 1) => combine_4 4 1 (through_4 4 c C) X) := refl
+
+-- L7, the same row two times: row i of the table is for the list X with its row i again at the end.
+law twice_2 : Path (Witness 3 -> Rows 2 2 1 -> Rows 2 2 1)
+  (fun (c : Witness 3) => fun (X : Rows 2 2 1) => table (fun (i : Fin 2) => combine_3 2 1 c (more 2 1 2 1 X (only 2 1 (nth X i)))))
+  (fun (c : Witness 3) => fun (X : Rows 2 2 1) => table (fun (i : Fin 2) => combine_2 2 1 (absorbed 2 (nth unit_2 i) c) X)) := refl
+law twice_4 : Path (Witness 5 -> Rows 4 4 1 -> Rows 4 4 1)
+  (fun (c : Witness 5) => fun (X : Rows 4 4 1) => table (fun (i : Fin 4) => combine_5 4 1 c (more 4 1 4 1 X (only 4 1 (nth X i)))))
+  (fun (c : Witness 5) => fun (X : Rows 4 4 1) => table (fun (i : Fin 4) => combine_4 4 1 (absorbed 4 (nth unit_4 i) c) X)) := refl
+
+-- L7, another order. An exchange of two rows and a turn of all rows give each order of 4 rows.
+law order_2 : Path (Witness 2 -> Rows 2 2 1 -> Row 2 1)
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => combine_2 2 1 c (table (fun (i : Fin 2) => nth X (select i {1, 0}))))
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => combine_2 2 1 (table (fun (i : Fin 2) => nth c (select i {1, 0}))) X) := refl
+law order_4_exchange : Path (Witness 4 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 c (table (fun (i : Fin 4) => nth X (select i {1, 0, 2, 3}))))
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 (table (fun (i : Fin 4) => nth c (select i {1, 0, 2, 3}))) X) := refl
+law order_4_turn : Path (Witness 4 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 c (table (fun (i : Fin 4) => nth X (select i {1, 2, 3, 0}))))
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => combine_4 4 1 (table (fun (i : Fin 4) => nth c (select i {3, 0, 1, 2}))) X) := refl
+
+-- L7, more rows: the new rows Y get the coefficient 0. With Y = a row of X this is the way back of twice_2 and twice_4.
+law more_2_1 : Path (Witness 2 -> Rows 2 2 1 -> Rows 1 2 1 -> Row 2 1)
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => fun (Y : Rows 1 2 1) => combine_3 2 1 (extended 2 1 c) (more 2 1 2 1 X Y))
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => fun (Y : Rows 1 2 1) => combine_2 2 1 c X) := refl
+law more_2_2 : Path (Witness 2 -> Rows 2 2 1 -> Rows 2 2 1 -> Row 2 1)
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => fun (Y : Rows 2 2 1) => combine_4 2 1 (extended 2 2 c) (more 2 2 2 1 X Y))
+  (fun (c : Witness 2) => fun (X : Rows 2 2 1) => fun (Y : Rows 2 2 1) => combine_2 2 1 c X) := refl
+law more_4_1 : Path (Witness 4 -> Rows 4 4 1 -> Rows 1 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 1 4 1) => combine_5 4 1 (extended 4 1 c) (more 4 1 4 1 X Y))
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 1 4 1) => combine_4 4 1 c X) := refl
+law more_4_4 : Path (Witness 4 -> Rows 4 4 1 -> Rows 4 4 1 -> Row 4 1)
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_8 4 1 (extended 4 4 c) (more 4 4 4 1 X Y))
+  (fun (c : Witness 4) => fun (X : Rows 4 4 1) => fun (Y : Rows 4 4 1) => combine_4 4 1 c X) := refl

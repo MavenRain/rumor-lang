@@ -1,0 +1,60 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "settle_digest.rumor" (three)
+import "settle_laws.rumor" (flags, ones)
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+-- D5: one false row gives Polluted. The error is a variable, and not only the error 5. The hypothesis of each law is that the rest c * e is not 0, for the error e of the row.
+-- For any_2, any_4_0 and any_4_4 c is 1, so the hypothesis is on e. For any_0, any_1 and any_4_1 to any_4_3 it is on c * e.
+-- No law gives the step from e to c * e for a variable e: same_flags_2 and same_flags_4 are tables of closed values.
+-- A row with the coefficients a is (a | a * G + v). It is false if and only if the error v is not 0. The error v is a variable.
+def Error : Type := Vec 2
+-- none v: the error has no element that is not 0.
+def none : Error -> Bool := fun (v : Error) => both (is_zero (nth v 0)) (is_zero (nth v 1))
+-- falsify i v X: v is added to the 2 symbols of row i.
+def falsify : Fin 3 -> Error -> Rows 3 2 2 -> Rows 3 2 2 := fun (i : Fin 3) => fun (v : Error) => fun (X : Rows 3 2 2) =>
+  let w : Fin 4 -> F := fun (j : Fin 4) => select j {0, 0, nth v 0, nth v 1} in
+  table (fun (r : Fin 3) => table (fun (j : Fin 4) => times Field (nth (nth X r) j) (select i {select r {w j, 0, 0}, select r {0, w j, 0}, select r {0, 0, w j}})))
+def arrived : Fin 3 -> Generation 2 2 -> Error -> Rows 3 2 2 := fun (i : Fin 3) => fun (G : Generation 2 2) => fun (v : Error) => falsify i v (encode_2 3 2 three G)
+-- scale i v: the rest of the last row, when row i has the error v. Row 2 is row 0 + 2 * row 1, so it is -v, -2 * v and v.
+def scale : Fin 3 -> Error -> Error := fun (i : Fin 3) => fun (v : Error) => let c : F := select i {256, 255, 1} in table (fun (j : Fin 2) => repeat c (nth v j))
+def rests_of : Fin 3 -> Generation 2 2 -> Error -> Rows 3 2 2 := fun (i : Fin 3) => fun (G : Generation 2 2) => fun (v : Error) => second (received_3_2 2 (arrived i G v))
+def last_only : Error -> Rows 3 2 2 := fun (w : Error) => table (fun (r : Fin 3) => table (fun (j : Fin 4) => select r {0, 0, select j {0, 0, nth w 0, nth w 1}}))
+def Three_rests : Type := Product (Rows 3 2 2) (Product (Rows 3 2 2) (Rows 3 2 2))
+law rest_is : Path (Generation 2 2 -> Error -> Three_rests)
+  (fun (G : Generation 2 2) => fun (v : Error) => pair (rests_of 0 G v) (pair (rests_of 1 G v) (rests_of 2 G v)))
+  (fun (G : Generation 2 2) => fun (v : Error) => pair (last_only (scale 0 v)) (pair (last_only (scale 1 v)) (last_only (scale 2 v)))) := refl
+-- The outcome with the flag a of the rests as an argument. The decoded part has the error too, but Polluted does not show it.
+def with_flag : Fin 3 -> Hash -> Signed -> Generation 2 2 -> Error -> Bool -> Outcome := fun (i : Fin 3) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (a : Bool) =>
+  let D : Generation 2 2 := second (first (received_3_2 2 (arrived i G v))) in let m : Messages := bytes_of D in judge (evidence 2 a 2 (fits D m) (matches h m d)) m
+def False_row : Fin 3 -> Type := fun (i : Fin 3) => (h : Hash) -> (d : Signed) -> (G : Generation 2 2) -> (v : Error) -> Path Bool (none (scale i v)) false -> Outcome
+def outcome_2 : (i : Fin 3) -> False_row i := fun (i : Fin 3) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (p : Path Bool (none (scale i v)) false) => settle_3 h d (arrived i G v)
+def always_2 : Outcome -> (i : Fin 3) -> False_row i := fun (o : Outcome) => fun (i : Fin 3) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (p : Path Bool (none (scale i v)) false) => o
+law any_0 : Path (False_row 0) (outcome_2 0) (always_2 polluted 0) := line (t : I) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (p : Path Bool (none (scale 0 v)) false) => with_flag 0 h d G v (at p t)
+law any_1 : Path (False_row 1) (outcome_2 1) (always_2 polluted 1) := line (t : I) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (p : Path Bool (none (scale 1 v)) false) => with_flag 1 h d G v (at p t)
+-- For the last row the hypothesis is on the error v and not on a rest.
+law any_2 : Path ((h : Hash) -> (d : Signed) -> (G : Generation 2 2) -> (v : Error) -> Path Bool (none v) false -> Outcome) (outcome_2 2) (always_2 polluted 2) := line (t : I) => fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => fun (v : Error) => fun (p : Path Bool (none v) false) => with_flag 2 h d G v (at p t)
+-- A table about one symbol, for c = 256 and c = 255: for each of the 257 closed elements x of F, the flag of c * x is the flag of x. So the flag is false for the 256 elements x that are not 0.
+-- The table checks all 257 closed values of one symbol. It does not cover errors of two symbols.
+def Flags : Type := Product (Vec 257) (Vec 257)
+def flags_of : F -> Vec 257 := fun (c : F) => flags (fun (x : F) => is_zero (repeat c x))
+law same_flags_2 : Path Flags (pair (flags_of 256) (flags_of 255)) (pair (concat (ones 1) (zeros 256)) (concat (ones 1) (zeros 256))) := refl
+
+-- k = 4, s = 1, 5 rows: the error e is added to the symbol of row i. Row 4 is -1, 4, -6, 4 times the rows 0 to 3, so the last rest is factor i * e.
+def factor : Fin 5 -> F := fun (i : Fin 5) => select i {1, 253, 6, 253, 1}
+def error_at : Fin 5 -> F -> Vec 5 := fun (i : Fin 5) => fun (e : F) => table (fun (c : Fin 5) => select i {select c {e, 0, 0, 0, 0}, select c {0, e, 0, 0, 0}, select c {0, 0, e, 0, 0}, select c {0, 0, 0, e, 0}, select c {0, 0, 0, 0, e}})
+def False_4 : Fin 5 -> Type := fun (i : Fin 5) => (h : Hash_4) -> (d : Signed_4) -> (G : Generation 4 1) -> (e : F) -> Path Bool (is_zero (repeat (factor i) e)) false -> Outcome_4
+def outcome_4 : (i : Fin 5) -> False_4 i := fun (i : Fin 5) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor i) e)) false) => broken (error_at i e) h d G
+def always_4 : Outcome_4 -> (i : Fin 5) -> False_4 i := fun (o : Outcome_4) => fun (i : Fin 5) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor i) e)) false) => o
+def with_flag_4 : Fin 5 -> Hash_4 -> Signed_4 -> Generation 4 1 -> F -> Bool -> Outcome_4 := fun (i : Fin 5) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (a : Bool) =>
+  let X : Rows 5 4 1 := encode_4 5 1 rows_5 G in let w : Vec 5 := error_at i e in let Y : Rows 5 4 1 := table (fun (r : Fin 5) => table (fun (j : Fin 5) => times Field (nth (nth X r) j) (select j {0, 0, 0, 0, nth w r}))) in
+  let D : Generation 4 1 := second (first (received_5_4 1 Y)) in let m : Messages_4 := bytes_4 D in judge_4 (evidence 4 a 4 (fits_4 D m) (matches_4 h m d)) m
+-- The false partners settle_false_any_40 to _44 have a copy of the definitions from factor to with_flag_4. They do not import this file, because its laws use the fuel. Change the copies too.
+law any_4_0 : Path (False_4 0) (outcome_4 0) (always_4 polluted_4 0) := line (t : I) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor 0) e)) false) => with_flag_4 0 h d G e (at p t)
+law any_4_1 : Path (False_4 1) (outcome_4 1) (always_4 polluted_4 1) := line (t : I) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor 1) e)) false) => with_flag_4 1 h d G e (at p t)
+law any_4_2 : Path (False_4 2) (outcome_4 2) (always_4 polluted_4 2) := line (t : I) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor 2) e)) false) => with_flag_4 2 h d G e (at p t)
+law any_4_3 : Path (False_4 3) (outcome_4 3) (always_4 polluted_4 3) := line (t : I) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor 3) e)) false) => with_flag_4 3 h d G e (at p t)
+law any_4_4 : Path (False_4 4) (outcome_4 4) (always_4 polluted_4 4) := line (t : I) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => fun (e : F) => fun (p : Path Bool (is_zero (repeat (factor 4) e)) false) => with_flag_4 4 h d G e (at p t)
+-- The same table as same_flags_2, for c = 253 and c = 6.
+law same_flags_4 : Path Flags (pair (flags_of 253) (flags_of 6)) (pair (concat (ones 1) (zeros 256)) (concat (ones 1) (zeros 256))) := refl

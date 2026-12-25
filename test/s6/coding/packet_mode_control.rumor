@@ -1,0 +1,18 @@
+import "../../../std/packet.rumor"
+import "../../../std/packet_mode.rumor"
+-- Control functions: each one has the correct packet type and is accepted. The same function with a wrong packet type is a type error.
+def Q : Type := Packet 5 3 2 2 2 0 255
+def D : Type := DPacket 5 2 2 2
+def q_src : Q -> Row 2 2 0 255 := fun (q : Q) => src 5 3 2 2 2 0 255 q
+def q_tgt : Q -> Row 2 2 0 255 := fun (q : Q) => tgt 5 3 2 2 2 0 255 q
+def q_row_at : Q -> Node 2 -> Row 2 2 0 255 := fun (q : Q) => row_at 5 3 2 2 2 0 255 q
+def q_combine : Q -> Q -> Packet 5 3 2 2 2 0 510 := fun (p : Q) => fun (q : Q) => combine 5 3 2 2 2 0 0 1 255 255 (ones 2) p q
+def q_cls : Q -> Ends 5 3 2 2 0 255 := fun (q : Q) => cls 5 3 2 2 2 0 255 q
+def q_mean : Q -> Gen 2 2 -> Node 2 -> Mean 2 0 255 := fun (q : Q) => mean 5 3 2 2 0 255 q
+def grid_symbol : box (power 4 (grid 3)) 256 -> box (grid 3) 256 := fun (v : box (power 4 (grid 3)) 256) => nth v 2
+def grid_row : Packet 5 3 2 2 2 0 256 -> box (power 4 (grid 0)) 256 := fun (q : Packet 5 3 2 2 2 0 256) => src 5 3 2 2 2 0 256 q
+def grid_path : (p : Q) -> (q : Q) -> Path (Row 2 2 0 255) (src 5 3 2 2 2 0 255 q) (src 5 3 2 2 2 0 255 p) -> Row 2 2 0 255 := fun (p : Q) => fun (q : Q) => fun (r : Path (Row 2 2 0 255) (src 5 3 2 2 2 0 255 q) (src 5 3 2 2 2 0 255 p)) => q_src p
+def field_path : (p : D) -> (q : D) -> Path (DRow 2 2) (dsrc 5 2 2 2 p) (dsrc 5 2 2 2 q) -> DRow 2 2 := fun (p : D) => fun (q : D) => fun (r : Path (DRow 2 2) (dsrc 5 2 2 2 p) (dsrc 5 2 2 2 q)) => dsrc 5 2 2 2 p
+def field_symbol : D -> carrier (mod 257) := fun (p : D) => nth (dsrc 5 2 2 2 p) 2
+def same_tag : D -> DPacket 5 2 2 2 := fun (p : D) => p
+def same_g : Weights 2 -> D -> D -> D := fun (u : Weights 2) => fun (p : D) => fun (q : D) => dcombine 5 2 2 2 u p q

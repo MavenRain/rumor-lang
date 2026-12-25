@@ -1,0 +1,20 @@
+import "../../../std/coding.rumor"
+import "span_laws.rumor"
+-- The links of the chain for L8 with 8 recoded rows that span_recode_8.rumor does not have.
+
+-- recode_8 with the 8 rows (A; B) gives the rows of recode_8 A X and then the rows of recode_8 B X.
+law recode_parts : Path (Coefficients 4 8 -> Coefficients 4 8 -> Rows 8 0 1 -> Rows 8 0 1)
+  (fun (A : Coefficients 4 8) => fun (B : Coefficients 4 8) => fun (X : Rows 8 0 1) => recode_8 8 0 1 (concat A B) X)
+  (fun (A : Coefficients 4 8) => fun (B : Coefficients 4 8) => fun (X : Rows 8 0 1) => more 4 4 0 1 (recode_8 4 0 1 A X) (recode_8 4 0 1 B X)) := refl
+
+-- Each witness c is (a, b) and each table C is (A; B), so the chain is for each c and each C.
+law halves_witness : Path (Witness 8 -> Witness 8) (fun (c : Witness 8) => concat (pick c 0 1 4) (pick c 4 1 4)) (fun (c : Witness 8) => c) := refl
+law halves_rows : Path (Coefficients 8 8 -> Coefficients 8 8) (fun (C : Coefficients 8 8) => concat (pick C 0 1 4) (pick C 4 1 4)) (fun (C : Coefficients 8 8) => C) := refl
+
+-- Column j of the recoded rows uses only column j of X, for 9 columns. recode_8 is mix_with with dot_8.
+-- With dot_8 in the law the checker refuses it (CHECK_FUEL). So the law is for each function dot : Dot 8, and dot_8 is one of them.
+def Columns (n : Size) (w : Size) : Type := carrier (power w (power n (power 1 Field)))
+def columns_of (n : Size) (w : Size) : Table n w -> Columns n w := fun (X : Table n w) => table (fun (j : Fin w) => one_column n w X j)
+law recode_columns : Path (Dot 8 -> Coefficients 8 8 -> Rows 8 8 1 -> Columns 8 9)
+  (fun (dot : Dot 8) => fun (C : Coefficients 8 8) => fun (X : Rows 8 8 1) => columns_of 8 9 (mix_with 8 8 9 dot C X))
+  (fun (dot : Dot 8) => fun (C : Coefficients 8 8) => fun (X : Rows 8 8 1) => table (fun (j : Fin 9) => mix_with 8 8 1 dot C (one_column 8 9 X j))) := refl

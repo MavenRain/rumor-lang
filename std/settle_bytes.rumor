@@ -1,0 +1,40 @@
+import "coding.rumor"
+import "received.rumor"
+import "settle.rumor"
+
+-- (b) byte (symbol (byte_at a b)) = byte_at a b, for each a and b. byte_at a b is the byte with the two digits a and b with base 16, because a case split takes at most 64 values. No law says that each byte is some byte_at a b.
+def Nibble : Type := Fin 16
+def digit : Nibble -> Fin 17 := fun (a : Nibble) => select a {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+def byte_at : Nibble -> Nibble -> Byte := fun (a : Nibble) => fun (b : Nibble) => hex (digit a) (digit b)
+-- settle_numbers.rumor shows that these 256 bytes are all different.
+
+-- The two digits that byte reads from the symbol of a byte. One definition for each first digit, because of the fuel.
+def Pair_of_digits : Type := Product (Fin 17) (Fin 17)
+def digits_read : F -> Pair_of_digits := fun (x : F) => pair (index (nth high (index x))) (index (nth low (index x)))
+def Reads : Nibble -> Type := fun (a : Nibble) => (b : Nibble) -> Path Pair_of_digits (digits_read (symbol (byte_at a b))) (pair (digit a) (digit b))
+def read_0 : Reads 0 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_1 : Reads 1 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_2 : Reads 2 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_3 : Reads 3 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_4 : Reads 4 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_5 : Reads 5 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_6 : Reads 6 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_7 : Reads 7 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_8 : Reads 8 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_9 : Reads 9 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_10 : Reads 10 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_11 : Reads 11 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_12 : Reads 12 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_13 : Reads 13 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_14 : Reads 14 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_15 : Reads 15 := fun (b : Nibble) => select b {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+def read_each : (a : Nibble) -> (b : Nibble) -> Path Pair_of_digits (digits_read (symbol (byte_at a b))) (pair (digit a) (digit b)) := fun (a : Nibble) => fun (b : Nibble) =>
+  select a {read_0 b, read_1 b, read_2 b, read_3 b, read_4 b, read_5 b, read_6 b, read_7 b, read_8 b, read_9 b, read_10 b, read_11 b, read_12 b, read_13 b, read_14 b, read_15 b}
+-- from_digits: a path of digits gives a path of bytes, for each element x. With x as a variable the two sides stay small.
+def from_digits : (x : F) -> (p : Pair_of_digits) -> Path Pair_of_digits (digits_read x) p -> Path Byte (byte x) (hex (first p) (second p)) := fun (x : F) => fun (p : Pair_of_digits) => fun (q : Path Pair_of_digits (digits_read x) p) =>
+  line (t : I) => hex (first (at q t)) (second (at q t))
+def byte_each : (a : Nibble) -> (b : Nibble) -> Path Byte (byte (symbol (byte_at a b))) (byte_at a b) := fun (a : Nibble) => fun (b : Nibble) =>
+  from_digits (symbol (byte_at a b)) (pair (digit a) (digit b)) (read_each a b)
+
+-- Back b: the way back from the symbol of b. byte_each gives it for each byte_at a b. No law says that each byte is some byte_at a b, so no law gives Back b for each byte b.
+def Back : Byte -> Type := fun (b : Byte) => Path Byte (byte (symbol b)) b

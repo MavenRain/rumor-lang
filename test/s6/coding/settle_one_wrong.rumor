@@ -1,0 +1,19 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "settle_false.rumor" (toy, sent, words)
+-- The digest test of settle_2, with closed values. The rows are true and one or two signed digests are wrong. The right sides use the names polluted and decoded of settle.rumor and not its digest test.
+-- So a digest test that does not look at one of the two messages makes a law here false. The laws in settle_any.rumor stay true for such a test, because their hypothesis uses it.
+-- toy gives different digests for different messages (settle_false.rumor). The sent messages are (100, 101) and (102, 103).
+def true_rows : Rows 2 2 2 := encode_2 2 2 sent (symbols_of words)
+-- signs a b: the digests of the messages a and b.
+def signs : Message -> Message -> Signed := fun (a : Message) => fun (b : Message) => pair (toy a) (toy b)
+-- The control: both digests are right.
+law right_2 : Path Outcome (settle_2 toy (signs (pair 100 101) (pair 102 103)) true_rows) (decoded (pair (pair 100 101) (pair 102 103))) := refl
+-- Only the digest of message 0 is wrong (byte 0 of the digest), then only the digest of message 1 (byte 1 of the digest).
+law wrong_2_0 : Path Outcome (settle_2 toy (signs (pair 104 101) (pair 102 103)) true_rows) polluted := refl
+law wrong_2_1 : Path Outcome (settle_2 toy (signs (pair 100 101) (pair 102 104)) true_rows) polluted := refl
+-- Both digests are wrong. A test of the parity (an even number of wrong digests is good) makes these two laws false.
+-- wrong_2_swap: each message has the digest of the other message. wrong_2_both: no digest is the digest of a sent message.
+law wrong_2_swap : Path Outcome (settle_2 toy (signs (pair 102 103) (pair 100 101)) true_rows) polluted := refl
+law wrong_2_both : Path Outcome (settle_2 toy (signs (pair 104 105) (pair 106 107)) true_rows) polluted := refl

@@ -13,6 +13,7 @@ static const Fault bad_order = {"MONOID_ASSOC", "product is not associative", "c
 static const Fault monoid_expect = {"MONOID_EXPECT", "expected a concrete monoid", "use a checked table or twist"};
 static const Fault twist_limit = {"TW_LIMIT", "twist exceeds the carrier limit", "use a base of at most 16 elements"};
 static const Fault grid_carrier = {"GRID_CARRIER", "a grid has no finite carrier", "use box M m"};
+static const Fault mod_table = {"GRID_CARRIER", "mod p has no product table", "use a checked table or twist"};
 
 /* Tables with different depths are different: a query can tell more
    states apart when the depth is larger. Count each descent through a
@@ -40,6 +41,9 @@ int same_monoid(Kernel *k, Monoid *m, Monoid *n)
         break;
     case M_POWER:
         same = m->length == n->length && same_monoid(k, m->base, n->base);
+        break;
+    case M_MOD:
+        same = m->size == n->size;
         break;
     }
     leave(k);
@@ -126,7 +130,7 @@ Judgement read_monoid(Kernel *k, Term *t)
 
 int by_rule(Monoid *m)
 {
-    return m->form == M_GRID || m->form == M_POWER;
+    return m->form == M_GRID || m->form == M_POWER || m->form == M_MOD;
 }
 
 /* An open monoid is refused here. A monoid by rule is not. */
@@ -138,13 +142,17 @@ static Monoid *evaluated_monoid(Kernel *k, Scope *s, Term *t)
     return v->literal.monoid;
 }
 
+static Monoid *need_table(Kernel *k, Position at, Monoid *m)
+{
+    if (by_rule(m))
+        fault(k, at, on_modulus(m) ? &mod_table : &grid_carrier);
+    return m;
+}
+
 /* A carrier and its operations need the table. */
 Monoid *concrete_monoid(Kernel *k, Scope *s, Term *t)
 {
-    Monoid *m = evaluated_monoid(k, s, t);
-    if (by_rule(m))
-        fault(k, t->at, &grid_carrier);
-    return m;
+    return need_table(k, t->at, evaluated_monoid(k, s, t));
 }
 
 /* The rank of an open element is the size. */
@@ -294,7 +302,7 @@ static Judgement times_call(Kernel *k, Scope *s, Position at, Term **args)
     Judgement j = {NULL, NULL};
     Code *x, *y;
     if (by_rule(m))
-        return sum_term(k, s, at, m, args + 1);
+        return sum_term(k, s, at, on_modulus(m) ? m : need_grid(k, args[0]->at, m), args + 1);
     j.type = carrier(k, m);
     x = check(k, s, args[1], j.type);
     y = check(k, s, args[2], j.type);
@@ -326,11 +334,17 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         j = known(k, monoid_type(k), universe_value(k, 1));
         break;
     case B_CARRIER:
-        j = known(k, carrier(k, concrete_monoid(k, s, args[0])), universe_value(k, 0));
+        m = evaluated_monoid(k, s, args[0]);
+        j = known(k, on_modulus(m) ? modular_carrier(k, m) : carrier(k, need_table(k, args[0]->at, m)), universe_value(k, 0));
         break;
     case B_ONE:
         m = evaluated_monoid(k, s, args[0]);
+        if (on_modulus(m)) {
+            j = known(k, zero_value(k, m), modular_carrier(k, m));
+            break;
+        }
         if (by_rule(m)) {
+            m = need_grid(k, args[0]->at, m);
             j = known(k, zero_value(k, m), box_of(k, m, 0));
             break;
         }
@@ -420,6 +434,15 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         break;
     case B_GRID:
         j = grid_term(k, s, args[0]);
+        break;
+    case B_MOD:
+        j = mod_term(k, s, args[0]);
+        break;
+    case B_RESIDUE:
+        j = residue_term(k, s, args);
+        break;
+    case B_INDEX:
+        j = index_term(k, s, args[0]);
         break;
     case B_POWER:
         j = power_term(k, s, args);

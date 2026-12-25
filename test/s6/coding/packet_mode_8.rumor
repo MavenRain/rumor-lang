@@ -1,0 +1,7 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+-- The recoding of 8 rows (k = 8, s = 2) to one row. The law for 8 rows of the result is above the fuel limit (CHECK_FUEL).
+law recode_rows_8 : Path (Coefficients 1 8 -> DPacket 5 8 2 7 -> DPacket 5 8 2 0) (drecode_8 5 8 2 0)
+  (fun (C : Coefficients 1 8) => fun (p : DPacket 5 8 2 7) => dpacket 5 8 2 0 (table (fun (i : Fin 1) => table (fun (j : Fin 10) =>
+    let t : Fin 8 -> F := fun (c : Fin 8) => repeat (nth (nth C i) c) (nth (drow_at 5 8 2 7 p c) j) in
+    times Field (t 0) (times Field (t 1) (times Field (t 2) (times Field (t 3) (times Field (t 4) (times Field (t 5) (times Field (t 6) (t 7))))))))))) := refl

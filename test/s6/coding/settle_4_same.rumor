@@ -1,0 +1,21 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+-- judge_4 as it was before the digest test became the first one. same_judge_4: the new judge_4 gives the same outcome.
+def pass_before_4 : Bool -> Outcome_4 -> Outcome_4 := fun (good : Bool) => fun (x : Outcome_4) => select good {polluted_4, x}
+def wait_before_4 : Count 4 -> Outcome_4 -> Outcome_4 := fun (r : Count 4) => fun (x : Outcome_4) => select r {not_yet_4 0, not_yet_4 1, not_yet_4 2, not_yet_4 3, x}
+def judge_before_4 : Evidence 4 -> Messages_4 -> Outcome_4 := fun (e : Evidence 4) => fun (m : Messages_4) =>
+  pass_before_4 (first e) (wait_before_4 (first (second e)) (pass_before_4 (first (second (second e))) (pass_before_4 (second (second (second e))) (decoded_4 m))))
+
+-- The 20 closed cases: the rows agree or not, the rank 0 to 4, each symbol is a byte or not. The digest test c and the messages m are variables.
+def Case_4 : Type := Fin 20
+def case_of_4 : Case_4 -> Bool -> Evidence 4 := fun (i : Case_4) => fun (c : Bool) => select i {
+  evidence 4 false 0 false c, evidence 4 false 0 true c, evidence 4 false 1 false c, evidence 4 false 1 true c, evidence 4 false 2 false c,
+  evidence 4 false 2 true c, evidence 4 false 3 false c, evidence 4 false 3 true c, evidence 4 false 4 false c, evidence 4 false 4 true c,
+  evidence 4 true 0 false c, evidence 4 true 0 true c, evidence 4 true 1 false c, evidence 4 true 1 true c, evidence 4 true 2 false c,
+  evidence 4 true 2 true c, evidence 4 true 3 false c, evidence 4 true 3 true c, evidence 4 true 4 false c, evidence 4 true 4 true c}
+def Judged_4 : Type := Case_4 -> Bool -> Messages_4 -> Outcome_4
+def judged_before_4 : Judged_4 := fun (i : Case_4) => fun (c : Bool) => fun (m : Messages_4) => judge_before_4 (case_of_4 i c) m
+def judged_4 : Judged_4 := fun (i : Case_4) => fun (c : Bool) => fun (m : Messages_4) => judge_4 (case_of_4 i c) m
+def same_at_4 : (i : Case_4) -> (c : Bool) -> (m : Messages_4) -> Path Outcome_4 (judged_before_4 i c m) (judged_4 i c m) := fun (i : Case_4) => fun (c : Bool) => fun (m : Messages_4) =>
+  select i {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+law same_judge_4 : Path Judged_4 judged_before_4 judged_4 := line (t : I) => fun (i : Case_4) => fun (c : Bool) => fun (m : Messages_4) => at (same_at_4 i c m) t

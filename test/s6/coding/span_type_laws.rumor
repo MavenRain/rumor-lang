@@ -1,0 +1,41 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor"
+import "span_type_rows.rumor"
+
+-- The forms of the closed lists of rows.
+law span_X : Path (Span 4) (span_4_4 X) S := refl
+law span_Y : Path (Span 4) (span_4_4 Y) T := refl
+law span_Z : Path (Span 4) (span_4_4 Z) R := refl
+
+-- L7 for the sum, calculated for the closed forms S and T only. Only sum_nothing has a variable span.
+law sum_exact : Path (Span 4) (sum_4 S T) U := refl
+law sum_same : Path (Span 4) (sum_4 S S) S := refl
+law sum_swap : Path (Span 4) (sum_4 S T) (sum_4 T S) := refl
+law sum_again : Path (Span 4) (sum_4 (sum_4 S T) S) (sum_4 S T) := refl
+law sum_nothing : Path (Span 4 -> Span 4) (fun (A : Span 4) => sum_4 A (nothing 4)) (fun (A : Span 4) => A) := refl
+law nothing_sum : Path (Span 4) (sum_4 (nothing 4) S) S := refl
+-- The same laws from the rows, not from the forms.
+law sum_rows : Path (Span 4) (sum_4 (span_4_4 X) (span_4_4 Y)) U := refl
+law sum_rows_swap : Path (Span 4) (sum_4 (span_4_4 Y) (span_4_4 X)) U := refl
+law all_rows : Path (Span 4) (span_8_4 (concat X Y)) U := refl
+law three_rows : Path (Span 4) (span_3_4 (pick X 0 1 3)) S := refl
+
+-- The rows inside, calculated for the closed lists X, Y and Z only: each row of the list is inside its span.
+law row_inside : inside_4 S (nth X 3) := refl
+law rows_inside_X : covers_4 4 (span_4_4 X) X := refl
+law rows_inside_Y : covers_4 4 (span_4_4 Y) Y := refl
+law rows_inside_Z : covers_4 4 (span_4_4 Z) Z := refl
+-- Two closed rows outside the closed form S, and each gives another form. The row (0, 0, 0, 5) takes the empty place 3, and the row (0, 1, 0, 2) takes place 1.
+law outside_3 : Path (Span 4) (learn_4 S (word 0 0 0 5)) (words 1 2 0 0  0 0 0 0  0 0 1 0  0 0 0 1) := refl
+law outside_1 : Path (Span 4) (learn_4 S (word 0 1 0 2)) U := refl
+
+-- L8: a recoded row of X is inside span X, for each 4 coefficients C. Each row of a longer recoding is such a row, because row i uses only row i of C.
+law recoded_X : Path (Coefficients 1 4 -> Spans 1 4)
+  (fun (C : Coefficients 1 4) => learned_4 1 (span_4_4 X) (recode_4 1 4 0 C X)) (fun (C : Coefficients 1 4) => same_4 1 (span_4_4 X)) := refl
+-- 4 recoded rows at once, from the forms S and R (from the rows the fuel is not enough). S is span X and R is span Z by span_X and span_Z.
+law recoded_rows_X : Path (Coefficients 4 4 -> Spans 4 4)
+  (fun (C : Coefficients 4 4) => learned_4 4 S (recode_4 4 4 0 C X)) (fun (C : Coefficients 4 4) => same_4 4 S) := refl
+law recoded_rows_Z : Path (Coefficients 4 4 -> Spans 4 4)
+  (fun (C : Coefficients 4 4) => learned_4 4 R (recode_4 4 4 0 C Z)) (fun (C : Coefficients 4 4) => same_4 4 R) := refl
+law recoded_Z : Path (Coefficients 1 4 -> Spans 1 4)
+  (fun (C : Coefficients 1 4) => learned_4 1 (span_4_4 Z) (recode_4 1 4 0 C Z)) (fun (C : Coefficients 1 4) => same_4 1 (span_4_4 Z)) := refl

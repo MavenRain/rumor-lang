@@ -1,0 +1,4 @@
+-- A sum of two vectors modulo 3 at a place, by the cases of that place.
+def V : Type := carrier (power 3 (mod 3))
+def byCases : (v : V) -> (w : V) -> (i : Fin 3) -> Path (Fin 3) (index (nth (times (power 3 (mod 3)) v w) i)) (index (times (mod 3) (nth w i) (nth v i))) := fun (v : V) => fun (w : V) => fun (i : Fin 3) => select i {refl, refl, refl}
+law row : Path (V -> V -> Fin 3 -> Fin 3) (fun (v : V) => fun (w : V) => fun (i : Fin 3) => index (nth (times (power 3 (mod 3)) v w) i)) (fun (v : V) => fun (w : V) => fun (i : Fin 3) => index (times (mod 3) (nth w i) (nth v i))) := line (t : I) => fun (v : V) => fun (w : V) => fun (i : Fin 3) => at (byCases v w i) t

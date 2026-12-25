@@ -1,0 +1,29 @@
+import "../../../std/packet.rumor" (Dyadic, Gen)
+import "../../../std/packet_mode.rumor" (DPacket)
+import "rlnc_fp.rumor" (Factors, packets_2, packets_4, remix_2, remix_4)
+import "packet_rlnc.rumor"
+-- The residues of the constant packets are the rows that rlnc_fp encodes and recodes. s = 2 and two nodes. The messages are variables.
+-- 1/2 is 129 in F, because 2 * 129 = 258 = 1. half is the numeral 1 with exponent 1.
+def half : Dyadic 1 1 := 1
+law half_is_129 : Path (Product (carrier (mod 257)) (carrier (mod 257))) (pair (residue 257 half) (repeat 2 (residue 257 half))) (pair 129 1) := refl
+
+-- The matrices are variables too: A has entries -1, 0 and 1, and C has entries -1, -1/2, 0, 1/2 and 1.
+law encode_2 : Path (Encodes 2 2 1 3) (fun (A : Signs 3 2) => fun (G : Gen 2 2) => all_3 2 2 1 (encoded_2 2 1 3 A G)) (fun (A : Signs 3 2) => fun (G : Gen 2 2) => all_3 2 2 1 (rlnc_encoded_2 2 1 3 A G)) := refl
+law encode_4 : Path (Encodes 4 2 1 4) (fun (A : Signs 4 4) => fun (G : Gen 4 2) => all_4 4 2 1 (encoded_4 2 1 4 A G)) (fun (A : Signs 4 4) => fun (G : Gen 4 2) => all_4 4 2 1 (rlnc_encoded_4 2 1 4 A G)) := refl
+law recode_2 : Path (Recodes 2 2 1 2) (fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 2) => all_2 2 2 1 (recoded_2 2 1 2 C A G))
+  (fun (C : Halves 2 2) => fun (A : Signs 2 2) => fun (G : Gen 2 2) => all_2 2 2 1 (rlnc_recoded_2 2 1 2 C A G)) := refl
+-- For k = 4 the law is for one row C and s = 1. With two rows and s = 2 it is above the fuel limit.
+law recode_4 : Path (Halves 1 4 -> Signs 4 4 -> Gen 4 1 -> DPacket 5 4 1 1) (fun (C : Halves 1 4) => fun (A : Signs 4 4) => fun (G : Gen 4 1) => recoded_4 1 1 1 C A G 0)
+  (fun (C : Halves 1 4) => fun (A : Signs 4 4) => fun (G : Gen 4 1) => rlnc_recoded_4 1 1 1 C A G 0) := refl
+
+-- The same for closed matrices, and rlnc_fp gets its factors as numerals of F: -1 is 256, 1/2 is 129 and -1/2 is 128.
+def factors_2 : Factors 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 256}, select j {0, 256}}))
+def factors_4 : Factors 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {1, 0, 256, 1}, select j {256, 1, 0, 0}, select j {0, 256, 256, 1}, select j {1, 1, 1, 256}}))
+def mixers_2 : Factors 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {129, 256}, select j {128, 1}}))
+def mixers_4 : Factors 2 4 := table (fun (i : Fin 2) => table (fun (j : Fin 4) => select i {select j {129, 256, 0, 1}, select j {128, 129, 1, 256}}))
+law encode_closed_2 : Path (Gen 2 2 -> Listed 2 2 1 2) (fun (G : Gen 2 2) => all_2 2 2 1 (encoded_2 2 1 2 signs_2 G)) (fun (G : Gen 2 2) => all_2 2 2 1 (constant 2 2 1 2 (packets_2 2 2 factors_2 (gen_residue 2 2 G)))) := refl
+law encode_closed_4 : Path (Gen 4 2 -> Listed 4 2 1 4) (fun (G : Gen 4 2) => all_4 4 2 1 (encoded_4 2 1 4 signs_4 G)) (fun (G : Gen 4 2) => all_4 4 2 1 (constant 4 2 1 4 (packets_4 4 2 factors_4 (gen_residue 4 2 G)))) := refl
+law recode_closed_2 : Path (Gen 2 2 -> Listed 2 2 1 2) (fun (G : Gen 2 2) => all_2 2 2 1 (recoded_2 2 1 2 halves_2 signs_2 G))
+  (fun (G : Gen 2 2) => all_2 2 2 1 (constant 2 2 1 2 (remix_2 2 2 2 mixers_2 (packets_2 2 2 factors_2 (gen_residue 2 2 G))))) := refl
+law recode_closed_4 : Path (Gen 4 2 -> Listed 4 2 1 2) (fun (G : Gen 4 2) => all_2 4 2 1 (recoded_4 2 1 2 halves_4 signs_4 G))
+  (fun (G : Gen 4 2) => all_2 4 2 1 (constant 4 2 1 2 (remix_4 2 4 2 mixers_4 (packets_4 4 2 factors_4 (gen_residue 4 2 G))))) := refl

@@ -1,0 +1,31 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "settle_4_laws.rumor"
+import "settle_order_4.rumor" (twice)
+-- The row test of settle_4_3 and settle_4_5: the error 5 in the symbol of one row, at each row place. h, d and G are variables.
+-- with_error run C e: the rows of C with e added to the symbol of each row. run is an argument, because the rows in the body of a definition are open (see settle_with in settle.rumor).
+def with_error (n : Size) : Settle_4 n -> Coefficients n 4 -> Vec n -> Run_4 := fun (run : Settle_4 n) => fun (C : Coefficients n 4) => fun (e : Vec n) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) =>
+  let X : Rows n 4 1 := encode_4 n 1 C G in run h d (table (fun (i : Fin n) => table (fun (j : Fin 5) => times Field (nth (nth X i) j) (select j {0, 0, 0, 0, nth e i}))))
+def five_3 : Fin 3 -> Vec 3 := fun (i : Fin 3) => table (fun (a : Fin 3) => select i {select a {5, 0, 0}, select a {0, 5, 0}, select a {0, 0, 5}})
+def five_5 : Fin 5 -> Vec 5 := fun (i : Fin 5) => table (fun (a : Fin 5) => select i {select a {5, 0, 0, 0, 0}, select a {0, 5, 0, 0, 0}, select a {0, 0, 5, 0, 0}, select a {0, 0, 0, 5, 0}, select a {0, 0, 0, 0, 5}})
+
+-- 1. The rows of conflict_3 (rows 0 and 1 are the same, row 2 is not) do not show an error in row 2: the 3 rows still agree with some generation. The outcome is NotYet 2 and that is right.
+law agree_twice : Path Run_4 (with_error 3 settle_4_3 twice (five_3 2)) (fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => not_yet_4 2) := refl
+-- So the 3 rows here have the same coefficients, and an error at each place gives Polluted. The rank is 1.
+def equal : Coefficients 3 4 := table (fun (i : Fin 3) => table (fun (j : Fin 4) => powers 0 j))
+law conflict_3_0 : Path Run_4 (with_error 3 settle_4_3 equal (five_3 0)) refused_4 := refl
+law conflict_3_1 : Path Run_4 (with_error 3 settle_4_3 equal (five_3 1)) refused_4 := refl
+law conflict_3_2 : Path Run_4 (with_error 3 settle_4_3 equal (five_3 2)) refused_4 := refl
+-- 2. The laws false_4_0 to false_4_4 of settle_4.rumor have an error in each row of rows_5. They do not test each row alone: the first 4 rows make the form, so only the rest of row 4 is not 0, also for an error in an earlier row.
+-- 3. The blank laws test each row alone. Row i has the coefficients 0 and the symbol 5, and the other rows are independent: only the rest of row i is not 0. A row test that does not look at row i makes blank_3_i or blank_5_i false.
+def blank (n : Size) : Coefficients n 4 -> Vec n -> Coefficients n 4 := fun (C : Coefficients n 4) => fun (e : Vec n) => table (fun (i : Fin n) => table (fun (j : Fin 4) => select (is_zero (nth e i)) {0, nth (nth C i) j}))
+law blank_3_0 : Path Run_4 (with_error 3 settle_4_3 (blank 3 rows_3 (five_3 0)) (five_3 0)) refused_4 := refl
+law blank_3_1 : Path Run_4 (with_error 3 settle_4_3 (blank 3 rows_3 (five_3 1)) (five_3 1)) refused_4 := refl
+law blank_3_2 : Path Run_4 (with_error 3 settle_4_3 (blank 3 rows_3 (five_3 2)) (five_3 2)) refused_4 := refl
+law blank_5_0 : Path Run_4 (with_error 5 settle_4_5 (blank 5 rows_5 (five_5 0)) (five_5 0)) refused_4 := refl
+law blank_5_1 : Path Run_4 (with_error 5 settle_4_5 (blank 5 rows_5 (five_5 1)) (five_5 1)) refused_4 := refl
+law blank_5_2 : Path Run_4 (with_error 5 settle_4_5 (blank 5 rows_5 (five_5 2)) (five_5 2)) refused_4 := refl
+law blank_5_3 : Path Run_4 (with_error 5 settle_4_5 (blank 5 rows_5 (five_5 3)) (five_5 3)) refused_4 := refl
+law blank_5_4 : Path Run_4 (with_error 5 settle_4_5 (blank 5 rows_5 (five_5 4)) (five_5 4)) refused_4 := refl

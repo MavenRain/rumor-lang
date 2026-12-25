@@ -1,0 +1,20 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor"
+-- Closed examples with 4 columns. The numbers are in the field with 257 elements: 254 is -3, 255 is -2, 256 is -1.
+def words (a : Size) (b : Size) (c : Size) (d : Size) (e : Size) (f : Size) (g : Size) (h : Size) (p : Size) (q : Size) (r : Size) (s : Size) (u : Size) (v : Size) (x : Size) (y : Size) : Words 4 4 :=
+  table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {a, b, c, d}, select j {e, f, g, h}, select j {p, q, r, s}, select j {u, v, x, y}}))
+-- X has rank 2: row 2 is row 0 + row 1, and row 3 is 3 * row 0 - row 1. The pivots of its form S are the columns 0 and 2.
+def X : Words 4 4 := words 1 2 3 4  2 4 7 9  3 6 10 13  1 2 2 3
+def S : Span 4 := words 1 2 0 1  0 0 0 0  0 0 1 1  0 0 0 0
+-- Y has rank 2 and one line in common with X. The pivots of its form T are the columns 1 and 2.
+def Y : Words 4 4 := words 0 0 1 1  0 3 0 6  0 3 1 7  0 254 2 253
+def T : Span 4 := words 0 0 0 0  0 1 0 2  0 0 1 1  0 0 0 0
+-- U is the sum of S and T. It has rank 3.
+def U : Span 4 := words 1 0 0 254  0 1 0 2  0 0 1 1  0 0 0 0
+-- Z has rank 3: row 3 is row 1 - row 2. The pivots of its form R are the columns 0, 1 and 3.
+def Z : Words 4 4 := words 0 1 2 3  2 3 4 6  1 1 1 5  1 2 3 1
+def R : Span 4 := words 1 0 256 0  0 1 2 0  0 0 0 0  0 0 0 1
+-- X2 is another list of 4 rows with the form S.
+def X2 : Words 4 4 := words 1 2 1 2  0 0 2 2  5 10 0 5  1 2 256 0
+-- One row.
+def word (a : Size) (b : Size) (c : Size) (d : Size) : Word 4 := table (fun (j : Fin 4) => select j {a, b, c, d})

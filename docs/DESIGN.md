@@ -1,10 +1,14 @@
-# rumor-lang design (draft, updated in S5, 2026-12-24)
+# rumor-lang design (draft, updated in S6, 2026-12-25)
 
 The name is `rumor-lang` (NAME in section 14). A rumor spreads by gossip and
 each teller retells it. Source files use `.rumor`. This draft states the
-intended language. S0 to S4 exist: the parser, the canonical printer, the
-kernel, the finite types, the quotients, the hashes, the imports and the
-store with its commands. The rest is intended. Statements about
+intended language. S0 to S5 exist: the parser, the canonical printer, the
+kernel, the finite types, the quotients, the hashes, the imports, the store
+with its commands, the string literals, the numbers, the vectors, the size
+families and the packet module. S6 is partial: the numbers modulo p,
+`residue`, `index`, encode, recode, decode and `Span` for the mode `decode`
+exist. `Span` for the mode `exact` and the check against the integer coding
+paper of section 16 do not exist. The rest is intended. Statements about
 outside systems come from memory unless section 16 names a source. The slice that uses each one
 starts with a check of the source.
 
@@ -103,7 +107,8 @@ exists by itself, so in effect it is a second built-in data type
 (DECIDE-18). `Packet` and `Ends` are `quot` types in the module
 `std/packet.rumor`. The checker has no rule for them. The numbers, the
 vectors, the size families, the cut quotient and the dotted names are new
-parts of the trusted checker. A fault in one of them can make a false law
+parts of the trusted checker. S6 adds the numbers modulo p, with sum,
+product, `residue` and `index` (DECIDE-21). A fault in one of them can make a false law
 pass. The rules also refuse each number above the bound of its type (law
 L11).
 
@@ -118,6 +123,12 @@ h-proposition is `trunc -1 A`.
 - `Span`: cell `learn : Row` over the monoid of subspaces under sum. The
   order and repetition of received packets do not matter. This is the
   answer to the question: which histories can no later decode tell apart?
+  In S6, for the mode `decode`, `Span m` of `std/span_type.rumor` is a named
+  type and not this quotient. Its value is the reduced form over F_p, with
+  `learn_2`, `sum_2`, `inside_2` and the same for 4 and 8 columns. The type
+  also has tables that are not reduced, and the checker does not refuse
+  them. On those tables L7 is false and a row can be lost, so make each
+  span from `nothing`. The mode `exact` is open (DECIDE-23).
 - `Mesh`: cells `graft` and `prune` over a monoid in which the last cell
   for each edge wins.
 
@@ -246,6 +257,8 @@ keeps `combine`, `join` and the ends.
 Decode uses it. For p larger than 255, solve the system in F_p. Each
 recovered symbol is exact, because a symbol is between 0 and 255. If the
 rank in F_p is too small, exact elimination over the rationals decides.
+The library of S6 does not have this last step. If the rows agree, the
+outcome there is `NotYet`. Rows that disagree give `Polluted`.
 
 A topic names its observation, and this sets the cost of the wire:
 
@@ -257,6 +270,10 @@ A topic names its observation, and this sets the cost of the wire:
   rational rank of the same rows can be larger than their rank in F_p.
   The width is fixed and there is no recoding cap. This is classical RLNC
   over F_p (DECIDE-6).
+  In S6 the type of a packet has this mode (DECIDE-25). It has g and k and
+  no h, and `packet_residue` maps an exact packet to its residue. The type
+  refuses the rational rows, but it does not hide the coded rows: `drow_at`
+  gives a row over F_p, and `index` gives its remainders from 0 to p - 1.
 
 ### 5.7 What this coding costs
 
@@ -527,7 +544,8 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
 
 The name, the targets, the WASM hosts, the wire order, the rational
 coefficients and DECIDE-1 are decided. The other items below use the default until the
-owner rules. DECIDE-16 to DECIDE-20 give the choices that S5 uses.
+owner rules. DECIDE-16 to DECIDE-20 give the choices that S5 uses, and
+DECIDE-21 to DECIDE-25 give those of S6.
 
 | Item | Question | Default |
 | --- | --- | --- |
@@ -552,6 +570,11 @@ owner rules. DECIDE-16 to DECIDE-20 give the choices that S5 uses.
 | DECIDE-18 | `box` as a type of its own | A stated part of the trusted checker (section 3.4). |
 | DECIDE-19 | Number limit 2^62 - 1 | A larger bound gives `SIZE_LIMIT`. This refuses c = 127 with h = 5. |
 | DECIDE-20 | L11 | A property of the typing rules, with counted closed laws at the bound and refusals at the bound + 1. |
+| DECIDE-21 | Numbers modulo p | Decided. Owner answers of 2026-12-25: a built-in type with sum, product, `residue` and `index`, as a stated exception. p is an odd prime, and the first p is 257. Default of S6, not an owner answer: p is at most 65535. |
+| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. |
+| DECIDE-23 | What `Span` observes | Decided for `decode`: the reduced echelon form over F_p. Open for `exact`. |
+| DECIDE-24 | Digests in decode | Decided. Owner answer of 2026-12-25: the digest function and the signed digests are inputs. The real hash comes with S8. |
+| DECIDE-25 | Mode of a packet | The mode is in the type. An `exact` packet is the `Packet` of S5. |
 
 ## 15. Risks
 

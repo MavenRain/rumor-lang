@@ -1,1 +1,1 @@
-langc: BOX_PART: 1:44: a type with a box is not permitted here (use Product, Option, Sum or List)
+langc: BOX_PART: 1:44: a type with a box, a cut or numbers modulo p is not permitted here (use Fin n, or use Product, Option, Sum or List in place of Set, Map or Sigma)

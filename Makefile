@@ -138,7 +138,7 @@ S5_FAMILY_NAMES := $(patsubst $(S5_FAMILY)/%.expected,%,$(wildcard $(S5_FAMILY)/
 S5_FAMILY_VALID := $(patsubst %,$(S5)/family-%.valid,$(filter-out $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 S5_FAMILY_REFUSED := $(patsubst %,$(S5)/family-%.refused,$(filter $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store clean
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding clean
 
 build: $(LANGC)
 
@@ -150,7 +150,7 @@ $(ITEM_LANGC): $(SOURCES) $(HEADERS) Makefile
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
 
-check: s0 s1 s2 s3 s4 s5
+check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -1826,6 +1826,240 @@ $(S4)/export-left.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/e
 
 s5: $(S5_FORMS) $(S5_VALID) $(S5_REFUSED) strings-store s5-quot s5-packet s5-family
 	@echo "s5 gate: ok"
+
+# The monoid mod p. Each line of refused.cases has a program and the exact error
+# with its code, position and hint. Each line of accepted.cases has the number
+# of laws and a program. In a program, \n is a new line.
+S6 := $(BUILD)/s6
+S6_MOD := test/s6/mod
+
+# A program with a .stderr file is refused, and each other program is accepted.
+S6_ERRORS := $(patsubst $(S6_MOD)/%.stderr,%,$(wildcard $(S6_MOD)/*.stderr))
+S6_NAMES := $(patsubst $(S6_MOD)/%.rumor,%,$(wildcard $(S6_MOD)/*.rumor))
+S6_VALID := $(patsubst %,$(S6)/mod-%.valid,$(filter-out $(S6_ERRORS),$(S6_NAMES)))
+S6_REFUSED := $(patsubst %,$(S6)/mod-%.refused,$(S6_ERRORS))
+
+$(S6):
+	mkdir -p $@
+
+s6-mod: $(S6)/mod-cases.ok $(S6_VALID) $(S6_REFUSED)
+	@echo "s6 mod: ok"
+
+# cases.expected has one line for each group: the group and its number of cases.
+# Thus a removed case and an extra case are found.
+$(S6)/mod-cases.ok: $(S6_MOD)/cases.expected $(S6)/mod-accepted.ok $(S6)/mod-refused.ok Makefile
+	@for g in accepted refused; do echo "$$g $$(cat $(S6)/mod-$$g.ok)"; done > $@.groups
+	@diff $< $@.groups || { echo "wrong: the number of cases is not the number in cases.expected"; exit 1; }
+	@touch $@
+
+$(S6_VALID): $(S6)/mod-%.valid: $(S6_MOD)/%.rumor $(S6_MOD)/%.expected $(LANGC) Makefile | $(S6)
+	$(LANGC) check --json $< > $@.json 2> $@.err
+	cmp $@.json $(basename $<).expected
+	test ! -s $@.err
+	$(LANGC) fmt $< > $@.once
+	$(LANGC) fmt $@.once > $@.twice
+	cmp $@.once $@.twice
+	$(LANGC) check --json $@.once > $@.again
+	cmp $@.again $(basename $<).expected
+	touch $@
+
+$(S6_REFUSED): $(S6)/mod-%.refused: $(S6_MOD)/%.rumor $(S6_MOD)/%.expected $(S6_MOD)/%.stderr $(LANGC) Makefile | $(S6)
+	$(CHECKER) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.json $(basename $<).expected
+	cmp $@.err $(basename $<).stderr
+	$(s2_same)
+
+$(S6)/mod-refused.ok: $(S6_MOD)/refused.cases $(LANGC) Makefile | $(S6)
+	@all=0; bad=0; while IFS='|' read -r program want || test -n "$$program$$want"; do \
+		all=$$((all + 1)); \
+		printf '%b\n' "$$program" > $@.rumor; \
+		printf '%s\n' "$$want" > $@.want; \
+		$(LANGC) check --json $@.rumor > $@.json 2> $@.err; \
+		if test $$? -ne 1 || ! cmp -s $@.err $@.want; then \
+			bad=$$((bad + 1)); echo "wrong: $$program"; cut -c 1-60 $@.err; \
+		fi; \
+	done < $<; \
+	echo "s6 mod refused: $$all cases, $$bad wrong"; \
+	test $$all -gt 0 && test $$bad -eq 0 && echo $$all > $@
+
+$(S6)/mod-accepted.ok: $(S6_MOD)/accepted.cases $(LANGC) Makefile | $(S6)
+	@all=0; bad=0; while IFS='|' read -r laws program || test -n "$$laws$$program"; do \
+		all=$$((all + 1)); \
+		case "$$laws" in ''|*[!0-9]*) echo "wrong: $< line $$all needs a decimal law count"; exit 1;; esac; \
+		printf '%b\n' "$$program" > $@.rumor; \
+		$(LANGC) check --json $@.rumor > $@.json 2> $@.err; \
+		if test $$? -ne 0 || test -s $@.err || ! grep -Fq "\"laws_discharged\":$$laws," $@.json; then \
+			bad=$$((bad + 1)); echo "wrong: $$program"; cut -c 1-60 $@.err; \
+		fi; \
+	done < $<; \
+	echo "s6 mod accepted: $$all cases, $$bad wrong"; \
+	test $$all -gt 0 && test $$bad -eq 0 && echo $$all > $@
+
+# Numbers modulo p in the store. The rules use s4_add_all, s4_want, s4_state and
+# s4_update. The .sql files have the hashed bytes, so the expected rows do not
+# come from langc.
+S6_STORE := $(S6)/store
+S6_STORE_IN := test/s6/store
+S6_STORE_SAME := $(S6_STORE_IN)/same/base.rumor $(S6_STORE_IN)/same/user.rumor
+S6_STORE_RENAMED := $(S6_STORE_IN)/renamed/base.rumor $(S6_STORE_IN)/renamed/user.rumor
+S6_STORE_OLD := $(S6_STORE_IN)/update/old/base.rumor $(S6_STORE_IN)/update/old/caller.rumor
+S6_STORE_STATE := test/s4/update/tables.sql test/s4/update/state.sql
+S6_STORE_UPDATE := $(S6_STORE_OLD) $(S6_STORE_STATE) test/s4/update/judge.sql
+
+s6-store: $(patsubst %,$(S6_STORE)/%.ok,same query rename update update-false)
+	@echo "s6 store: ok"
+
+$(S6_STORE):
+	mkdir -p $@
+
+# The files that the store exports to $@.dir. The argument is the folder with the
+# files that were written by hand. A new check accepts the three laws again.
+define s6_exported
+diff -r $@.dir $(1)
+for i in $@.dir/*.rumor; do $(LANGC) fmt --check $$i || exit 1; done
+$(LANGC) check --json $@.dir/user.rumor > $@.json 2> $@.err
+test ! -s $@.err
+grep -q '"laws_discharged":3,' $@.json
+endef
+
+# The five tables after the adds, and after an export to a new store.
+$(S6_STORE)/same.ok: $(S6_STORE_IN)/same.sql $(S6_STORE_IN)/same.expected $(S6_STORE_SAME) $(S6_STORE_IN)/same $(S6_STORE_STATE) $(LANGC) Makefile | $(S6_STORE)
+	rm -rf $@.db $@.dir $@.again $@.want
+	cat test/s4/update/tables.sql $(S6_STORE_IN)/same.sql | sqlite3 -bail $@.want
+	$(call s4_add_all,$@.db,$(S6_STORE_SAME))
+	$(call s4_state,0)
+	$(LANGC) --db $@.db export $@.dir > $@.json 2> $@.err
+	cmp $@.json $(S6_STORE_IN)/same.expected
+	test ! -s $@.err
+	$(call s6_exported,$(S6_STORE_IN)/same)
+	$(call s4_add_all,$@.again,$(patsubst %,$@.dir/%.rumor,base user))
+	sqlite3 -bail $@.again < test/s4/update/state.sql | cmp - $@.rows
+	$(s4_passed)
+	touch $@
+
+# The type and the value of an item, and the uses of it.
+$(S6_STORE)/query.ok: $(S6_STORE_IN)/same.sql $(S6_STORE_IN)/query.sql $(S6_STORE_SAME) test/s4/update/tables.sql $(LANGC) Makefile | $(S6_STORE)
+	rm -f $@.db $@.want $@.got
+	cat test/s4/update/tables.sql $(S6_STORE_IN)/same.sql $(S6_STORE_IN)/query.sql | sqlite3 -bail $@.want
+	$(call s4_add_all,$@.db,$(S6_STORE_SAME))
+	sqlite3 -bail $@.want 'SELECT line FROM question' > $@.asked
+	sqlite3 -bail $@.want 'SELECT line FROM reply' > $@.rows
+	test -s $@.asked
+	bad=0; while read -r form item; do $(LANGC) --db $@.db query $$form $$item >> $@.got || bad=1; done < $@.asked; test $$bad -eq 0
+	cmp $@.got $@.rows
+	$(s4_passed)
+	touch $@
+
+# The item with residue gets a new name. Each use of it has the new name.
+$(S6_STORE)/rename.ok: $(S6_STORE_SAME) $(S6_STORE_RENAMED) $(S6_STORE_IN)/renamed $(LANGC) Makefile | $(S6_STORE)
+	rm -rf $@.db $@.dir
+	$(call s4_add_all,$@.db,$(S6_STORE_SAME))
+	$(LANGC) --db $@.db rename base.low lower > $@.json 2> $@.err
+	test ! -s $@.err
+	$(LANGC) --db $@.db export $@.dir > $@.json
+	$(call s6_exported,$(S6_STORE_IN)/renamed)
+	$(s4_passed)
+	touch $@
+
+# The update changes the modulus of a stored law that stays true. The second run
+# changes nothing.
+$(S6_STORE)/update.ok: $(S6_STORE_UPDATE) $(S6_STORE_IN)/update/want.sql $(S6_STORE_IN)/update/new/base.rumor $(LANGC) Makefile | $(S6_STORE)
+	$(call s4_want,$(S6_STORE_IN)/update)
+	$(call s4_add_all,$@.db,$(S6_STORE_OLD))
+	$(call s4_state,0)
+	$(call s4_update,$(S6_STORE_IN)/update,1,0)
+	$(call s4_state,1)
+	$(call s4_update,$(S6_STORE_IN)/update,2,0)
+	$(call s4_state,1)
+	$(s4_passed)
+	touch $@
+
+# With another modulus the same law is false. The refused update leaves each row
+# of the store.
+$(S6_STORE)/update-false.ok: $(S6_STORE_UPDATE) $(S6_STORE_IN)/update-false/want.sql $(S6_STORE_IN)/update-false/new/base.rumor $(LANGC) Makefile | $(S6_STORE)
+	$(call s4_want,$(S6_STORE_IN)/update-false)
+	$(call s4_add_all,$@.db,$(S6_STORE_OLD))
+	$(call s4_state,0)
+	$(call s4_update,$(S6_STORE_IN)/update-false,1,1)
+	$(call s4_state,0)
+	$(s4_passed)
+	touch $@
+
+# The laws of the coding modules in std/. laws.expected has one line for each
+# program: the name and the exact number of laws. Each program is one target.
+S6_CODING := $(S6)/coding
+S6_CODING_IN := test/s6/coding
+S6_CODING_FILES := $(wildcard $(S6_CODING_IN)/*.rumor)
+S6_CODING_LAWS := $(patsubst $(S6_CODING_IN)/%.rumor,$(S6_CODING)/%.laws,$(S6_CODING_FILES))
+
+s6-coding: $(S6_CODING)/laws.ok $(S6_CODING)/refused.ok
+	@echo "s6 coding: ok"
+
+$(S6_CODING):
+	mkdir -p $@
+
+# The folders are prerequisites, so a removed import starts this rule again.
+$(S6_CODING_LAWS): $(S6_CODING)/%.laws: $(S6_CODING_IN)/%.rumor $(S6_CODING_IN) $(S6_CODING_FILES) $(wildcard std/*.rumor) std $(LANGC) Makefile | $(S6_CODING)
+	@$(LANGC) check --json $< > $@.json 2> $@.err || { echo "wrong: $<"; cut -c 1-200 $@.err; exit 1; }
+	test ! -s $@.err
+	grep -q '"ok":true,' $@.json
+	sed -n 's/.*"laws_discharged":\([0-9][0-9]*\),.*/\1/p' $@.json > $@.count
+	test -s $@.count
+	mv $@.count $@
+
+# The folder is a prerequisite, so a removed program starts this rule again.
+$(S6_CODING)/laws.ok: $(S6_CODING_IN)/laws.expected $(S6_CODING_IN) $(S6_CODING_LAWS) Makefile | $(S6_CODING)
+	@printf '%s\n' $(notdir $(S6_CODING_FILES)) | LC_ALL=C sort > $@.files
+	@cut -d ' ' -f 1 $< | LC_ALL=C sort > $@.names
+	@diff $@.files $@.names || { echo "wrong: laws.expected needs one line for each program"; exit 1; }
+	@all=0; laws=0; bad=0; while read -r file want || test -n "$$file"; do \
+		all=$$((all + 1)); \
+		got=$$(cat $(S6_CODING)/$${file%.rumor}.laws); \
+		laws=$$((laws + got)); \
+		if test "$$got" != "$$want"; then \
+			bad=$$((bad + 1)); echo "wrong: $$file has $$got laws and not $$want"; \
+		fi; \
+	done < $<; \
+	echo "s6 coding laws: $$all files, $$laws laws, $$bad wrong"; \
+	test $$all -gt 0 && test $$bad -eq 0
+	touch $@
+
+# Programs with a false law. Each line of refused-GROUP.cases has a name, the
+# exact error and a program. In a program, \n is a new line and \\ is a backslash.
+# The program is written in build/s6/coding, and its imports start there. No name
+# and no program is there two times in one file.
+S6_CODING_GROUPS := $(sort $(patsubst $(S6_CODING_IN)/refused-%.cases,%,$(wildcard $(S6_CODING_IN)/refused-*.cases)))
+S6_CODING_REFUSED := $(patsubst %,$(S6_CODING)/refused-%.ok,$(S6_CODING_GROUPS))
+
+$(S6_CODING_REFUSED): $(S6_CODING)/refused-%.ok: $(S6_CODING_IN)/refused-%.cases $(S6_CODING_IN) $(S6_CODING_FILES) $(wildcard std/*.rumor) std $(LANGC) Makefile | $(S6_CODING)
+	@for f in 1 3-; do cut -d '|' -f $$f $< | LC_ALL=C sort | uniq -d; done > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a name or a program two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		name=$${row%%|*}; row=$${row#*|}; want=$${row%%|*}; program=$${row#*|}; \
+		all=$$((all + 1)); \
+		case "$$name" in *[![:space:]]*) ;; *) echo "wrong: $< line $$all needs a name"; exit 1;; esac; \
+		if test -z "$$want" || test -z "$$program" || test "$$row" = "$$program"; then \
+			echo "wrong: $< line $$all needs an error and a program"; exit 1; \
+		fi; \
+		printf '%b\n' "$$program" > $@.rumor; \
+		printf '%s\n' "$$want" > $@.want; \
+		$(LANGC) check --json $@.rumor > $@.json 2> $@.err; \
+		if test $$? -ne 1 || ! cmp -s $@.err $@.want; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$name"; cut -c 1-200 $@.err; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s6 coding refused $*: $$all cases, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+# refused.expected has one line for each group: the group and its number of cases.
+# The groups come from the folder, in the order of their names.
+$(S6_CODING)/refused.ok: $(S6_CODING_IN)/refused.expected $(S6_CODING_IN) $(S6_CODING_REFUSED) Makefile
+	@for g in $(S6_CODING_GROUPS); do echo "$$g $$(cat $(S6_CODING)/refused-$$g.ok)"; done > $@.groups
+	@diff $< $@.groups || { echo "wrong: the number of refused cases is not the number in refused.expected"; exit 1; }
+	@all=0; for n in $$(cat $(S6_CODING_REFUSED)); do all=$$((all + n)); done; \
+	echo "s6 coding refused: $$all cases, 0 wrong"; echo $$all > $@
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
 # use s4_add_all, s4_want, s4_state and s4_update.

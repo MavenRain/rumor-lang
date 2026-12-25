@@ -508,6 +508,16 @@ These rules apply:
 - The items are in name order, but an item comes after the items that it
   uses. An item with the name of a built-in comes after all other items
   that use that built-in name.
+- The imports come first. There is one `import` line for each module that
+  gives a name. These lines are in the name order of the modules, and the
+  names in each list are in name order. The order of the uses has no effect.
+  Name order compares bytes, so `Gamma` comes before `beta`. For example:
+
+  ```text
+  import "m1.rumor" (Abc, zed)
+  import "m2.rumor" (Gamma, beta)
+  ```
+
 - The bound names are `_v0`, `_v1` and so on. If the module uses or
   declares such a name, the prefix is `_v1_` or the next free one.
 - If a used definition has names in the same module, the file uses the one

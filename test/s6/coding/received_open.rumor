@@ -1,0 +1,20 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "received_samples.rumor"
+-- The rests with variable symbols, for k = 2 and s = 1.
+-- (1, 0 | x), (0, 1 | y), (1, 1 | z): the result is (x, y), and the last rest is z - x - y. So it is 0 only for z = x + y.
+law open_3 : Path (Symbols 3 -> Received 3 2 1)
+  (fun (v : Symbols 3) => received_3_2 1 (in_order_3 (open_row 1 0 (nth v 0)) (open_row 0 1 (nth v 1)) (open_row 1 1 (nth v 2))))
+  (fun (v : Symbols 3) => pair (pair unit_2 (open_messages (nth v 0) (nth v 1))) (in_order_3 (coded 0 0 0) (coded 0 0 0) (open_row 0 0 (less (nth v 2) (times Field (nth v 0) (nth v 1)))))) := refl
+-- (3, 6 | x), (3, 6 | y): the rank is 1, and the last rest is y - x.
+law open_2 : Path (Symbols 2 -> Received 2 2 1)
+  (fun (v : Symbols 2) => received_2_2 1 (in_order_2 (open_row 3 6 (nth v 0)) (open_row 3 6 (nth v 1))))
+  (fun (v : Symbols 2) => pair (pair (two_by_two 1 2 0 0) (open_messages (repeat 86 (nth v 0)) 0)) (in_order_2 (coded 0 0 0) (open_row 0 0 (less (nth v 1) (nth v 0))))) := refl
+-- A limit of the check: (1, 0 | x), (1, 1 | y) have rank 2, and the rests are 0 for all x and y.
+law no_more_rows : Path (Symbols 2 -> Received 2 2 1)
+  (fun (v : Symbols 2) => received_2_2 1 (in_order_2 (open_row 1 0 (nth v 0)) (open_row 1 1 (nth v 1))))
+  (fun (v : Symbols 2) => pair (pair unit_2 (open_messages (nth v 0) (less (nth v 1) (nth v 0)))) (agreed 2 2 1)) := refl
+-- For the form (1 | G) the rests are X - encode A G, with A the coefficients of X. All numbers of X and G are variables.
+law encode_again : Path (Generation 2 1 -> Rows 3 2 1 -> Rows 3 2 1)
+  (fun (G : Generation 2 1) => rests_2 3 1 (with_unit G))
+  (fun (G : Generation 2 1) => fun (X : Rows 3 2 1) => difference X (encode_2 3 1 (coefficients_of X) G)) := refl

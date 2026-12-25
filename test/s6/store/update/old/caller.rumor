@@ -1,0 +1,3 @@
+import "base.rumor" (F, low)
+
+law wrap : Path F (low 1288) 3 := refl

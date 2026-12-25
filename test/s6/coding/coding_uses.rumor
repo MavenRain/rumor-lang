@@ -1,0 +1,9 @@
+import "../../../std/coding.rumor"
+-- The rest of a recoded row is 0 in the form of its generation, checked for one matrix (unit_2) and one recoding (2, 3) only, k = 2, s = 1.
+law rest_zero : Path (Generation 2 1 -> Row 2 1)
+  (fun (G : Generation 2 1) => rest_2 1 (form_2 1 (encode_2 2 1 unit_2 G)) (nth (recode_2 1 2 1 (table (fun (i : Fin 1) => table (fun (j : Fin 2) => select j {2, 3}))) (encode_2 2 1 unit_2 G)) 0))
+  (fun (G : Generation 2 1) => zeros 3) := refl
+-- decode after encode for k = 4, with two exchanges of rows.
+law decode_4_swap : Path (Generation 4 1 -> Decoded 4 1)
+  (fun (G : Generation 4 1) => decode_4 1 (encode_4 4 1 (table (fun (i : Fin 4) => nth unit_4 (select i {1, 0, 3, 2}))) G))
+  (fun (G : Generation 4 1) => pair unit_4 G) := refl

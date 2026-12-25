@@ -1,0 +1,25 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+def two (a : Size) (b : Size) (c : Size) (d : Size) : Coefficients 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def three : Coefficients 3 2 := table (fun (i : Fin 3) => table (fun (j : Fin 2) => select i {select j {1, 1}, select j {1, 2}, select j {3, 5}}))
+def one_row : Coefficients 1 2 := table (fun (i : Fin 1) => table (fun (j : Fin 2) => select j {1, 2}))
+-- spoil i X: the first symbol of row i is changed by 5.
+def spoil (n : Size) : Vec n -> Rows n 2 2 -> Rows n 2 2 := fun (e : Vec n) => fun (X : Rows n 2 2) => table (fun (i : Fin n) => table (fun (j : Fin 4) => times Field (nth (nth X i) j) (select j {0, 0, nth e i, 0})))
+def at_3 : Fin 3 -> Vec 3 := fun (i : Fin 3) => table (fun (c : Fin 3) => select i {select c {5, 0, 0}, select c {0, 5, 0}, select c {0, 0, 5}})
+def Run : Type := Hash -> Signed -> Generation 2 2 -> Outcome
+-- (d) D4: k - 1 rows.
+law short : Path Run (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => settle_1 h d (encode_2 1 2 one_row G)) (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => not_yet 1) := refl
+-- (e) D5: k + 1 rows with one false row, at each position.
+def Three : Type := Product Outcome (Product Outcome Outcome)
+law false_row : Path (Hash -> Signed -> Generation 2 2 -> Three)
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => let t : Fin 3 -> Outcome := fun (i : Fin 3) => settle_3 h d (spoil 3 (at_3 i) (encode_2 3 2 three G)) in pair (t 0) (pair (t 1) (t 2)))
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => pair polluted (pair polluted polluted)) := refl
+def spoil_second (n : Size) : Vec n -> Rows n 2 2 -> Rows n 2 2 := fun (e : Vec n) => fun (X : Rows n 2 2) => table (fun (i : Fin n) => table (fun (j : Fin 4) => times Field (nth (nth X i) j) (select j {0, 0, 0, nth e i})))
+law false_symbol : Path (Hash -> Signed -> Generation 2 2 -> Three)
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => let t : Fin 3 -> Outcome := fun (i : Fin 3) => settle_3 h d (spoil_second 3 (at_3 i) (encode_2 3 2 three G)) in pair (t 0) (pair (t 1) (t 2)))
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => pair polluted (pair polluted polluted)) := refl
+-- (g) Two rows with equal coefficients: NotYet 1 when they agree, Polluted when they do not.
+law conflict : Path (Hash -> Signed -> Generation 2 2 -> Product Outcome Outcome)
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => let X : Rows 2 2 2 := encode_2 2 2 (two 3 6 3 6) G in pair (settle_2 h d X) (settle_2 h d (spoil 2 (table (fun (i : Fin 2) => select i {0, 5})) X)))
+  (fun (h : Hash) => fun (d : Signed) => fun (G : Generation 2 2) => pair (not_yet 1) polluted) := refl

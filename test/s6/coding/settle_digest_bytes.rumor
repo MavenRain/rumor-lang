@@ -1,0 +1,78 @@
+import "../../../std/settle.rumor"
+-- The test `same` of two digests looks at all 32 bytes.
+-- digest_self has a variable digest. digest_bytes has closed digests, because `member` does not give false for two digests with 31 equal variable bytes and the bytes 0 and 1 at place 0.
+def Place : Type := Fin 32
+def Bytes_32 : Type := Place -> Byte
+def digest_of : Bytes_32 -> Digest := fun (f : Bytes_32) =>
+  pair (f 0) (pair (f 1) (pair (f 2) (pair (f 3) (pair (f 4) (pair (f 5) (pair (f 6) (pair (f 7)
+  (pair (f 8) (pair (f 9) (pair (f 10) (pair (f 11) (pair (f 12) (pair (f 13) (pair (f 14) (pair (f 15)
+  (pair (f 16) (pair (f 17) (pair (f 18) (pair (f 19) (pair (f 20) (pair (f 21) (pair (f 22) (pair (f 23)
+  (pair (f 24) (pair (f 25) (pair (f 26) (pair (f 27) (pair (f 28) (pair (f 29) (pair (f 30) (f 31)
+  ))))))))))))))))))))))))))))))
+-- put i b f: byte i is b and each other byte is the byte of f.
+def is_place : Place -> Place -> Bool := fun (i : Place) => fun (j : Place) => let s : Set 1 Place := only i in yes (member j s)
+def put : Place -> Byte -> Bytes_32 -> Bytes_32 := fun (i : Place) => fun (b : Byte) => fun (f : Bytes_32) => fun (j : Place) => select (is_place i j) {f j, b}
+-- The bytes 1 to 32. No byte is 0, so a 0 at place i changes exactly byte i.
+def ascending : Bytes_32 := fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}
+def changed : Place -> Digest := fun (i : Place) => digest_of (put i 0 ascending)
+def seen : Place -> Bool := fun (i : Place) => same (digest_of ascending) (changed i)
+-- The control: each digest is the same as itself.
+law digest_self : Path (Digest -> Bool) (fun (x : Digest) => same x x) (fun (x : Digest) => true) := refl
+-- One changed byte, at each of the 32 places: not the same. The case split is on i.
+def each_place : (i : Place) -> Path Bool (seen i) false := fun (i : Place) => select i {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+law digest_bytes : Path (Place -> Bool) seen (fun (i : Place) => false) := line (t : I) => fun (i : Place) => at (each_place i) t
+-- digest_of puts byte j at place j: the 32 bytes of ascending are all different, and here they are in their order.
+law digest_order : Path Digest (digest_of ascending)
+  (pair 1 (pair 2 (pair 3 (pair 4 (pair 5 (pair 6 (pair 7 (pair 8 (pair 9 (pair 10 (pair 11 (pair 12 (pair 13 (pair 14 (pair 15 (pair 16
+  (pair 17 (pair 18 (pair 19 (pair 20 (pair 21 (pair 22 (pair 23 (pair 24 (pair 25 (pair 26 (pair 27 (pair 28 (pair 29 (pair 30 (pair 31 32))))))))))))))))))))))))))))))) := refl
+-- put i 0 changes only byte i. The tables zero_0 to zero_3 have literals: the row of place i is the bytes 1 to 32 with a 0 at place i. So byte j of `changed i` is byte j of ascending for each other j.
+-- There are 4 laws for 8 places each, because one case split on 32 places gives CHECK_FUEL.
+def Eight : Type := Fin 8 -> Digest
+def zero_0 : Eight := fun (k : Fin 8) => select k {
+  digest_of (fun (j : Place) => select j {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 0, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 0, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 0, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 0, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 0, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32})}
+def zero_1 : Eight := fun (k : Fin 8) => select k {
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 0, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 0, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 0, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32})}
+def zero_2 : Eight := fun (k : Fin 8) => select k {
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 0, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 0, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 0, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 0, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 0, 24, 25, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 0, 25, 26, 27, 28, 29, 30, 31, 32})}
+def zero_3 : Eight := fun (k : Fin 8) => select k {
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 0, 26, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 0, 27, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 0, 28, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 0, 29, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 0, 30, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 0, 31, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 0, 32}),
+  digest_of (fun (j : Place) => select j {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 0})}
+def changed_0 : Eight := fun (k : Fin 8) => changed (select k {0, 1, 2, 3, 4, 5, 6, 7})
+def changed_1 : Eight := fun (k : Fin 8) => changed (select k {8, 9, 10, 11, 12, 13, 14, 15})
+def changed_2 : Eight := fun (k : Fin 8) => changed (select k {16, 17, 18, 19, 20, 21, 22, 23})
+def changed_3 : Eight := fun (k : Fin 8) => changed (select k {24, 25, 26, 27, 28, 29, 30, 31})
+def each_0 : (k : Fin 8) -> Path Digest (changed_0 k) (zero_0 k) := fun (k : Fin 8) => select k {refl, refl, refl, refl, refl, refl, refl, refl}
+def each_1 : (k : Fin 8) -> Path Digest (changed_1 k) (zero_1 k) := fun (k : Fin 8) => select k {refl, refl, refl, refl, refl, refl, refl, refl}
+def each_2 : (k : Fin 8) -> Path Digest (changed_2 k) (zero_2 k) := fun (k : Fin 8) => select k {refl, refl, refl, refl, refl, refl, refl, refl}
+def each_3 : (k : Fin 8) -> Path Digest (changed_3 k) (zero_3 k) := fun (k : Fin 8) => select k {refl, refl, refl, refl, refl, refl, refl, refl}
+law changed_only_0 : Path Eight changed_0 zero_0 := line (t : I) => fun (k : Fin 8) => at (each_0 k) t
+law changed_only_1 : Path Eight changed_1 zero_1 := line (t : I) => fun (k : Fin 8) => at (each_1 k) t
+law changed_only_2 : Path Eight changed_2 zero_2 := line (t : I) => fun (k : Fin 8) => at (each_2 k) t
+law changed_only_3 : Path Eight changed_3 zero_3 := line (t : I) => fun (k : Fin 8) => at (each_3 k) t

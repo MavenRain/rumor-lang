@@ -1,0 +1,118 @@
+import "coding.rumor"
+import "received.rumor"
+-- The last step of decode: the outcome of the received rows, for k = 2 messages of 2 bytes. settle_4.rumor has k = 4.
+
+-- Tests. `select` on a Bool has the branch for false first.
+def both : Bool -> Bool -> Bool := fun (x : Bool) => fun (y : Bool) => select x {false, y}
+def yes : Option Bool -> Bool := fun (x : Option Bool) => select x {false, false, true}
+def All (n : Size) : Type := (Fin n -> Bool) -> Bool
+def all_1 : All 1 := fun (p : Fin 1 -> Bool) => p 0
+def all_2 : All 2 := fun (p : Fin 2 -> Bool) => both (p 0) (p 1)
+def all_3 : All 3 := fun (p : Fin 3 -> Bool) => both (p 0) (both (p 1) (p 2))
+def all_4 : All 4 := fun (p : Fin 4 -> Bool) => both (both (p 0) (p 1)) (both (p 2) (p 3))
+def all_5 : All 5 := fun (p : Fin 5 -> Bool) => both (both (p 0) (p 1)) (both (p 2) (both (p 3) (p 4)))
+def zero_only : Set 1 (Fin 257) := only 0
+def is_zero : F -> Bool := fun (x : F) => yes (member (index x) zero_only)
+-- agree: each rest is 0, so no two received rows disagree.
+def agree (n : Size) (k : Size) (s : Size) : All n -> All (plus k s) -> Rows n k s -> Bool := fun (rows : All n) => fun (places : All (plus k s)) => fun (X : Rows n k s) =>
+  rows (fun (i : Fin n) => places (fun (j : Fin (plus k s)) => is_zero (nth (nth X i) j)))
+
+-- The rank is the number of the places that are not empty. Place c is empty if and only if its element in column c is 0.
+def Rank (k : Size) : Type := Fin k
+def Count (k : Size) : Type := Fin (plus k 1)
+def empty (k : Size) : Coefficients k k -> Fin k -> Bool := fun (C : Coefficients k k) => fun (c : Fin k) => is_zero (nth (nth C c) c)
+def count_2 : (Fin 2 -> Bool) -> Count 2 := fun (e : Fin 2 -> Bool) => select (e 0) {select (e 1) {2, 1}, select (e 1) {1, 0}}
+
+-- A byte and its symbol. The table numbers has the elements 0 to 255 of F in order.
+def Byte : Type := Fin 256
+def grow (n : Size) : F -> Vec n -> Vec (plus n n) := fun (c : F) => fun (v : Vec n) => concat v (table (fun (i : Fin n) => times Field c (nth v i)))
+def sixteen : Vec 16 := table (fun (i : Fin 16) => select i {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})
+def numbers : Vec 256 := grow 128 128 (grow 64 64 (grow 32 32 (grow 16 16 sixteen)))
+def symbol : Byte -> F := fun (b : Byte) => nth numbers b
+-- `index` gives Fin p only for an odd prime p, so a byte is read by its two digits with base 16. The digit 16 is for the symbol 256.
+def Digits (n : Size) : Type := carrier (power n (mod 17))
+def spread (n : Size) : carrier (mod 17) -> Digits n -> Digits (plus n n) := fun (c : carrier (mod 17)) => fun (v : Digits n) => concat v (table (fun (i : Fin n) => times (mod 17) c (nth v i)))
+def no_digit : Digits 1 := table (fun (i : Fin 1) => 16)
+def low : Digits 257 := concat (spread 128 0 (spread 64 0 (spread 32 0 (spread 16 0 (table (fun (i : Fin 16) => select i {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})))))) no_digit
+def high : Digits 257 := concat (spread 128 8 (spread 64 4 (spread 32 2 (spread 16 1 (one (power 16 (mod 17))))))) no_digit
+def hex : Fin 17 -> Fin 17 -> Byte := fun (a : Fin 17) => fun (b : Fin 17) => select a {
+  select b {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 0},
+  select b {16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 0},
+  select b {32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 0},
+  select b {48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 0},
+  select b {64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 0},
+  select b {80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 0},
+  select b {96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 0},
+  select b {112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 0},
+  select b {128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 0},
+  select b {144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 0},
+  select b {160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 0},
+  select b {176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 0},
+  select b {192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 0},
+  select b {208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 0},
+  select b {224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 0},
+  select b {240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 0}, 0}
+def byte : F -> Byte := fun (x : F) => hex (index (nth high (index x))) (index (nth low (index x)))
+-- is_byte: x is the symbol of its byte. Only 256 is not.
+def is_symbol_of : F -> Byte -> Bool := fun (x : F) => fun (b : Byte) => is_zero (less x (symbol b))
+def is_byte : F -> Bool := fun (x : F) => is_symbol_of x (byte x)
+
+-- `Product` takes no function and no variable type, so the messages are nested pairs of bytes, one type for each size.
+def Message : Type := Product Byte Byte
+def Messages : Type := Product Message Message
+def item : Messages -> Fin 2 -> Fin 2 -> Byte := fun (m : Messages) => fun (i : Fin 2) => fun (j : Fin 2) =>
+  select i {select j {first (first m), second (first m)}, select j {first (second m), second (second m)}}
+def symbols_of : Messages -> Generation 2 2 := fun (m : Messages) => table (fun (i : Fin 2) => table (fun (j : Fin 2) => symbol (item m i j)))
+def bytes_of : Generation 2 2 -> Messages := fun (G : Generation 2 2) =>
+  pair (pair (byte (nth (nth G 0) 0)) (byte (nth (nth G 0) 1))) (pair (byte (nth (nth G 1) 0)) (byte (nth (nth G 1) 1)))
+def fits : Generation 2 2 -> Messages -> Bool := fun (G : Generation 2 2) => fun (m : Messages) =>
+  all_2 (fun (i : Fin 2) => all_2 (fun (j : Fin 2) => is_symbol_of (nth (nth G i) j) (item m i j)))
+
+-- A digest has exactly 32 bytes (`Word`), and `member` tests two of them for equality.
+def Digest : Type := Word
+def Hash : Type := Message -> Digest
+def Signed : Type := Product Digest Digest
+def same : Digest -> Digest -> Bool := fun (x : Digest) => fun (y : Digest) => let s : Set 1 Digest := only y in yes (member x s)
+def matches : Hash -> Messages -> Signed -> Bool := fun (h : Hash) => fun (m : Messages) => fun (d : Signed) => both (same (h (first m)) (first d)) (same (h (second m)) (second d))
+
+-- The outcome: NotYet r with r < k, or Polluted, or Decoded. After a refusal the messages are zero rows.
+def Refusal (k : Size) : Type := Sum (Rank k) Unit
+def Status (k : Size) : Type := Sum (Refusal k) Unit
+def Outcome : Type := Product (Status 2) Messages
+def zero_rows : Messages := pair (pair 0 0) (pair 0 0)
+def not_yet : Rank 2 -> Outcome := fun (r : Rank 2) => pair (inl (inl r)) zero_rows
+def polluted : Outcome := pair (inl (inr unit)) zero_rows
+def decoded : Messages -> Outcome := fun (m : Messages) => pair (inr unit) m
+
+-- The evidence: the rows agree, the rank, each symbol is a byte, each digest is the signed one. The reason of a refusal is the first bad part in this order.
+def Evidence (k : Size) : Type := Product Bool (Product (Count k) (Product Bool Bool))
+def evidence (k : Size) : Bool -> Count k -> Bool -> Bool -> Evidence k := fun (a : Bool) => fun (r : Count k) => fun (b : Bool) => fun (c : Bool) => pair a (pair r (pair b c))
+-- why: the refusal without the messages. A count r < 2 is NotYet r. The count 2 is Polluted, also for rows that do not agree.
+def refuse : Refusal 2 -> Outcome := fun (s : Refusal 2) => pair (inl s) zero_rows
+def refusal : Count 2 -> Refusal 2 := fun (r : Count 2) => select r {inl 0, inl 1, inr unit}
+def why : Bool -> Count 2 -> Refusal 2 := fun (a : Bool) => fun (r : Count 2) => refusal (select a {2, r})
+def full : Count 2 -> Bool := fun (r : Count 2) => select r {false, false, true}
+-- others: the outcome of the first three tests. judge tests the digests first, so a wrong digest gives a refusal for any other evidence (settle_any.rumor).
+def others : Evidence 2 -> Messages -> Outcome := fun (e : Evidence 2) => fun (m : Messages) =>
+  select (both (first e) (both (full (first (second e))) (first (second (second e))))) {refuse (why (first e) (first (second e))), decoded m}
+def judge : Evidence 2 -> Messages -> Outcome := fun (e : Evidence 2) => fun (m : Messages) =>
+  select (second (second (second e))) {refuse (why (first e) (first (second e))), others e m}
+
+-- review: the evidence of n received rows and the bytes of the decoded part. settle: the outcome.
+def Reviewed : Type := Product (Evidence 2) Messages
+def Review (n : Size) : Type := Hash -> Signed -> Rows n 2 2 -> Reviewed
+def review_with (n : Size) : All n -> (Rows n 2 2 -> Received n 2 2) -> Review n := fun (rows : All n) => fun (receive : Rows n 2 2 -> Received n 2 2) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) =>
+  let R : Received n 2 2 := receive X in let G : Generation 2 2 := second (first R) in let m : Messages := bytes_of G in
+  pair (evidence 2 (agree n 2 2 rows all_4 (second R)) (count_2 (empty 2 (first (first R)))) (fits G m) (matches h m d)) m
+def review_1 : Review 1 := review_with 1 all_1 (received_with 1 2 2 dot_2 (fold_1 2 2 (insert_2 2)))
+def review_2 : Review 2 := review_with 2 all_2 (received_2_2 2)
+def review_3 : Review 3 := review_with 3 all_3 (received_3_2 2)
+def close : Reviewed -> Outcome := fun (v : Reviewed) => judge (first v) (second v)
+def Settle (n : Size) : Type := Hash -> Signed -> Rows n 2 2 -> Outcome
+-- The review is an argument, because the checker calculates x^255 for open rows in the body of a definition (POLY_LIMIT).
+def settle_with (n : Size) : Review n -> Settle n := fun (review : Review n) => fun (h : Hash) => fun (d : Signed) => fun (X : Rows n 2 2) => close (review h d X)
+def settle_1 : Settle 1 := settle_with 1 review_1
+def settle_2 : Settle 2 := settle_with 2 review_2
+def settle_3 : Settle 3 := settle_with 3 review_3
+-- verdict: the last test alone, for rows that agree, with the full rank and with bytes.
+def verdict : Hash -> Signed -> Messages -> Outcome := fun (h : Hash) => fun (d : Signed) => fun (m : Messages) => judge (evidence 2 true 2 true (matches h m d)) m

@@ -1,0 +1,23 @@
+import "../../../std/coding.rumor"
+import "span_laws.rumor"
+-- L8 for 8 input rows. One law for 8 recoded rows is over the fuel (CHECK_FUEL), so it is in parts.
+
+-- 4 recoded rows, one column of X: 32 products.
+law recode_4_8 : Path (Witness 4 -> Coefficients 4 8 -> Rows 8 0 1 -> Row 0 1)
+  (fun (c : Witness 4) => fun (C : Coefficients 4 8) => fun (X : Rows 8 0 1) => combine_4 0 1 c (recode_8 4 0 1 C X))
+  (fun (c : Witness 4) => fun (C : Coefficients 4 8) => fun (X : Rows 8 0 1) => combine_8 0 1 (through_4 8 c C) X) := refl
+-- Place j of a combination uses only column j of X. columns_8 is for 9 columns only, and recode_4_8 is checked for 1 column only.
+law columns_8 : Path (Witness 8 -> Rows 8 8 1 -> Row 8 1) (combine_8 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => table (fun (j : Fin 9) => nth (combine_8 0 1 c (one_column 8 9 X j)) 0)) := refl
+-- 8 recoded rows are 4 rows and 4 rows. With c = (a, b) and C = (A; B):
+-- c * (C * X) = a * (A * X) + b * (B * X) = (a * A) * X + (b * B) * X = (a * A + b * B) * X = (c * C) * X.
+-- The first equation is recode_parts (span_recode_split.rumor) and then rows_4_4, the second is recode_4_8 two times, the third is sums_8, the last is through_4_4.
+law rows_4_4 : Path (Witness 4 -> Witness 4 -> Rows 4 0 1 -> Rows 4 0 1 -> Row 0 1)
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (Y : Rows 4 0 1) => fun (Z : Rows 4 0 1) => combine_8 0 1 (concat a b) (more 4 4 0 1 Y Z))
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (Y : Rows 4 0 1) => fun (Z : Rows 4 0 1) => added 1 (combine_4 0 1 a Y) (combine_4 0 1 b Z)) := refl
+law sums_8 : Path (Witness 8 -> Witness 8 -> Rows 8 0 1 -> Row 0 1)
+  (fun (a : Witness 8) => fun (b : Witness 8) => fun (X : Rows 8 0 1) => added 1 (combine_8 0 1 a X) (combine_8 0 1 b X))
+  (fun (a : Witness 8) => fun (b : Witness 8) => fun (X : Rows 8 0 1) => combine_8 0 1 (added 8 a b) X) := refl
+law through_4_4 : Path (Witness 4 -> Witness 4 -> Coefficients 4 8 -> Coefficients 4 8 -> Witness 8)
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (A : Coefficients 4 8) => fun (B : Coefficients 4 8) => added 8 (through_4 8 a A) (through_4 8 b B))
+  (fun (a : Witness 4) => fun (b : Witness 4) => fun (A : Coefficients 4 8) => fun (B : Coefficients 4 8) => through_8 8 (concat a b) (concat A B)) := refl

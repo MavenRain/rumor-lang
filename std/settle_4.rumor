@@ -1,0 +1,38 @@
+import "coding.rumor"
+import "received.rumor"
+import "settle.rumor"
+-- The outcome for k = 4 messages of 1 byte. The tests and their order are the same as in settle.rumor.
+def Messages_4 : Type := Product (Product Byte Byte) (Product Byte Byte)
+def Hash_4 : Type := Byte -> Digest
+def Signed_4 : Type := Product (Product Digest Digest) (Product Digest Digest)
+def item_4 : Messages_4 -> Fin 4 -> Byte := fun (m : Messages_4) => fun (i : Fin 4) => select i {first (first m), second (first m), first (second m), second (second m)}
+def symbols_4 : Messages_4 -> Generation 4 1 := fun (m : Messages_4) => table (fun (i : Fin 4) => table (fun (j : Fin 1) => symbol (item_4 m i)))
+def four_of : (Fin 4 -> Byte) -> Messages_4 := fun (f : Fin 4 -> Byte) => pair (pair (f 0) (f 1)) (pair (f 2) (f 3))
+def bytes_4 : Generation 4 1 -> Messages_4 := fun (G : Generation 4 1) => four_of (fun (i : Fin 4) => byte (nth (nth G i) 0))
+def fits_4 : Generation 4 1 -> Messages_4 -> Bool := fun (G : Generation 4 1) => fun (m : Messages_4) => all_4 (fun (i : Fin 4) => is_symbol_of (nth (nth G i) 0) (item_4 m i))
+def signed_at : Signed_4 -> Fin 4 -> Digest := fun (d : Signed_4) => fun (i : Fin 4) => select i {first (first d), second (first d), first (second d), second (second d)}
+def matches_4 : Hash_4 -> Messages_4 -> Signed_4 -> Bool := fun (h : Hash_4) => fun (m : Messages_4) => fun (d : Signed_4) => all_4 (fun (i : Fin 4) => same (h (item_4 m i)) (signed_at d i))
+def count_4 : (Fin 4 -> Bool) -> Count 4 := fun (e : Fin 4 -> Bool) => let b : Count 2 := count_2 (fun (i : Fin 2) => select i {e 2, e 3}) in
+  select (count_2 (fun (i : Fin 2) => select i {e 0, e 1})) {select b {0, 1, 2}, select b {1, 2, 3}, select b {2, 3, 4}}
+
+def Outcome_4 : Type := Product (Status 4) Messages_4
+def zero_rows_4 : Messages_4 := four_of (fun (i : Fin 4) => 0)
+def not_yet_4 : Rank 4 -> Outcome_4 := fun (r : Rank 4) => pair (inl (inl r)) zero_rows_4
+def polluted_4 : Outcome_4 := pair (inl (inr unit)) zero_rows_4
+def decoded_4 : Messages_4 -> Outcome_4 := fun (m : Messages_4) => pair (inr unit) m
+def refuse_4 : Refusal 4 -> Outcome_4 := fun (s : Refusal 4) => pair (inl s) zero_rows_4
+def refusal_4 : Count 4 -> Refusal 4 := fun (r : Count 4) => select r {inl 0, inl 1, inl 2, inl 3, inr unit}
+def why_4 : Bool -> Count 4 -> Refusal 4 := fun (a : Bool) => fun (r : Count 4) => refusal_4 (select a {4, r})
+def is_full_4 : Count 4 -> Bool := fun (r : Count 4) => select r {false, false, false, false, true}
+def others_4 : Evidence 4 -> Messages_4 -> Outcome_4 := fun (e : Evidence 4) => fun (m : Messages_4) =>
+  select (both (first e) (both (is_full_4 (first (second e))) (first (second (second e))))) {refuse_4 (why_4 (first e) (first (second e))), decoded_4 m}
+def judge_4 : Evidence 4 -> Messages_4 -> Outcome_4 := fun (e : Evidence 4) => fun (m : Messages_4) =>
+  select (second (second (second e))) {refuse_4 (why_4 (first e) (first (second e))), others_4 e m}
+def Settle_4 (n : Size) : Type := Hash_4 -> Signed_4 -> Rows n 4 1 -> Outcome_4
+def settle_4_with (n : Size) : All n -> (Rows n 4 1 -> Received n 4 1) -> Settle_4 n := fun (rows : All n) => fun (receive : Rows n 4 1 -> Received n 4 1) => fun (h : Hash_4) => fun (d : Signed_4) => fun (X : Rows n 4 1) =>
+  let R : Received n 4 1 := receive X in let G : Generation 4 1 := second (first R) in let m : Messages_4 := bytes_4 G in
+  judge_4 (evidence 4 (agree n 4 1 rows all_5 (second R)) (count_4 (empty 4 (first (first R)))) (fits_4 G m) (matches_4 h m d)) m
+def receive_3_4 : Rows 3 4 1 -> Received 3 4 1 := received_with 3 4 1 dot_4 (fold_join 2 1 4 1 (fold_2 4 1 (insert_4 1)) (fold_1 4 1 (insert_4 1)))
+-- The closed names, for 3 and 5 rows. A program uses these names and not settle_4_with: settle_4_with takes the list of row tests from the caller, and a constant true function has the same type.
+def settle_4_3 : Settle_4 3 := settle_4_with 3 all_3 receive_3_4
+def settle_4_5 : Settle_4 5 := settle_4_with 5 all_5 (received_5_4 1)

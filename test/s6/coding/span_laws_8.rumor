@@ -1,0 +1,35 @@
+import "../../../std/coding.rumor"
+import "span_laws.rumor"
+-- The laws of span_laws.rumor for 8 rows with 8 coefficients and 1 symbol.
+
+def dot_9 : Dot 9 := dot_join 8 1 dot_8 dot_1
+def dot_16 : Dot 16 := dot_twice 8 dot_8
+def combine_9 (k : Size) (s : Size) : Witness 9 -> Rows 9 k s -> Row k s := combine_with 9 k s dot_9
+def combine_16 (k : Size) (s : Size) : Witness 16 -> Rows 16 k s -> Row k s := combine_with 16 k s dot_16
+
+-- L7, another order: an exchange and a turn.
+law order_8_exchange : Path (Witness 8 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_8 8 1 c (table (fun (i : Fin 8) => nth X (select i {1, 0, 2, 3, 4, 5, 6, 7}))))
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_8 8 1 (table (fun (i : Fin 8) => nth c (select i {1, 0, 2, 3, 4, 5, 6, 7}))) X) := refl
+law order_8_turn : Path (Witness 8 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_8 8 1 c (table (fun (i : Fin 8) => nth X (select i {1, 2, 3, 4, 5, 6, 7, 0}))))
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => combine_8 8 1 (table (fun (i : Fin 8) => nth c (select i {7, 0, 1, 2, 3, 4, 5, 6}))) X) := refl
+
+-- L7, more rows.
+law more_8_1 : Path (Witness 8 -> Rows 8 8 1 -> Rows 1 8 1 -> Row 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => fun (Y : Rows 1 8 1) => combine_9 8 1 (extended 8 1 c) (more 8 1 8 1 X Y))
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => fun (Y : Rows 1 8 1) => combine_8 8 1 c X) := refl
+law more_8_8 : Path (Witness 8 -> Rows 8 8 1 -> Rows 8 8 1 -> Row 8 1)
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_16 8 1 (extended 8 8 c) (more 8 8 8 1 X Y))
+  (fun (c : Witness 8) => fun (X : Rows 8 8 1) => fun (Y : Rows 8 8 1) => combine_8 8 1 c X) := refl
+
+-- L7, the same row two times. Row i of the table is for the list X with its row (place i) again at the end.
+-- With 9 columns 4 places are over the fuel, so X has one column. columns_9 (and columns_8) are for 9 columns only, so there is no law here for another width.
+law columns_9 : Path (Witness 9 -> Rows 9 8 1 -> Row 8 1) (combine_9 8 1)
+  (fun (c : Witness 9) => fun (X : Rows 9 8 1) => table (fun (j : Fin 9) => nth (combine_9 0 1 c (one_column 9 9 X j)) 0)) := refl
+def again_8 (n : Size) : (Fin n -> Fin 8) -> Witness 9 -> Rows 8 0 1 -> Rows n 0 1 := fun (place : Fin n -> Fin 8) => fun (c : Witness 9) => fun (X : Rows 8 0 1) =>
+  table (fun (i : Fin n) => combine_9 0 1 c (more 8 1 0 1 X (only 0 1 (nth X (place i)))))
+def once_8 (n : Size) : (Fin n -> Fin 8) -> Witness 9 -> Rows 8 0 1 -> Rows n 0 1 := fun (place : Fin n -> Fin 8) => fun (c : Witness 9) => fun (X : Rows 8 0 1) =>
+  table (fun (i : Fin n) => combine_8 0 1 (absorbed 8 (nth unit_8 (place i)) c) X)
+law twice_8_first : Path (Witness 9 -> Rows 8 0 1 -> Rows 4 0 1) (again_8 4 (fun (i : Fin 4) => select i {0, 1, 2, 3})) (once_8 4 (fun (i : Fin 4) => select i {0, 1, 2, 3})) := refl
+law twice_8_last : Path (Witness 9 -> Rows 8 0 1 -> Rows 4 0 1) (again_8 4 (fun (i : Fin 4) => select i {4, 5, 6, 7})) (once_8 4 (fun (i : Fin 4) => select i {4, 5, 6, 7})) := refl

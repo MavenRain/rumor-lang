@@ -1,0 +1,19 @@
+import "../../../std/coding.rumor"
+law inverse_3 : Path F (repeat (inv 3) 3) 1 := refl
+
+-- decode after encode, for k = 2 and s = 2, a closed coefficient matrix and a variable generation.
+def pair_of (a : Size) (b : Size) (c : Size) (d : Size) : Coefficients 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {a, b}, select j {c, d}}))
+def whole : Generation 2 2 -> Decoded 2 2 := fun (G : Generation 2 2) => pair unit_2 G
+-- The first entry is 0. The first row has its pivot in column 1, so the rows change places.
+law decode_swap : Path (Generation 2 2 -> Decoded 2 2) (fun (G : Generation 2 2) => decode_2 2 (encode_2 2 2 (pair_of 0 1 1 1) G)) whole := refl
+law decode_3142 : Path (Generation 2 2 -> Decoded 2 2) (fun (G : Generation 2 2) => decode_2 2 (encode_2 2 2 (pair_of 3 1 4 2) G)) whole := refl
+law decode_2357 : Path (Generation 2 2 -> Decoded 2 2) (fun (G : Generation 2 2) => decode_2 2 (encode_2 2 2 (pair_of 2 3 5 7) G)) whole := refl
+
+-- Two equal rows (3, 6 | x): place 0 gets (1, 2 | x / 3) and place 1 stays empty. 86 is the inverse of 3.
+def Tail : Type := Vec 2
+law equal_rows : Path (Tail -> Form 2 2)
+  (fun (x : Tail) => form_2 2 (table (fun (i : Fin 2) => concat (table (fun (j : Fin 2) => select j {3, 6})) x)))
+  (fun (x : Tail) => table (fun (i : Fin 2) => table (fun (j : Fin 4) => select i {select j {1, 2, repeat 86 (nth x 0), repeat 86 (nth x 1)}, 0}))) := refl
+
+-- A zero row changes no form.
+law zero_row : Path (Form 2 2 -> Form 2 2) (fun (S : Form 2 2) => insert_2 2 S (zeros 4)) (fun (S : Form 2 2) => S) := refl

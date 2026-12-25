@@ -1,0 +1,21 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+
+-- The laws of std/settle_4.rumor.
+-- Each 4 of these 5 rows (1, x, x^2, x^3) have rank 4.
+def powers : Fin 5 -> Fin 4 -> F := fun (i : Fin 5) => fun (j : Fin 4) => select i {1, select j {1, 2, 4, 8}, select j {1, 3, 9, 27}, select j {1, 4, 16, 64}, select j {1, 5, 25, 125}}
+def rows_5 : Coefficients 5 4 := table (fun (i : Fin 5) => table (fun (j : Fin 4) => powers i j))
+def rows_3 : Coefficients 3 4 := table (fun (i : Fin 3) => table (fun (j : Fin 4) => powers (select i {0, 1, 2}) j))
+def Run_4 : Type := Hash_4 -> Signed_4 -> Generation 4 1 -> Outcome_4
+law short_4 : Path Run_4 (fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => settle_4_with 3 all_3 receive_3_4 h d (encode_4 3 1 rows_3 G)) (fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => not_yet_4 3) := refl
+-- broken e: e is added to the symbol of each row.
+def broken : Vec 5 -> Run_4 := fun (e : Vec 5) => fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) =>
+  let X : Rows 5 4 1 := encode_4 5 1 rows_5 G in settle_4_with 5 all_5 (received_5_4 1) h d (table (fun (i : Fin 5) => table (fun (j : Fin 5) => times Field (nth (nth X i) j) (select j {0, 0, 0, 0, nth e i}))))
+def refused_4 : Run_4 := fun (h : Hash_4) => fun (d : Signed_4) => fun (G : Generation 4 1) => polluted_4
+law false_4_0 : Path Run_4 (broken (table (fun (i : Fin 5) => select i {5, 0, 0, 0, 0}))) refused_4 := refl
+law false_4_1 : Path Run_4 (broken (table (fun (i : Fin 5) => select i {0, 5, 0, 0, 0}))) refused_4 := refl
+law false_4_2 : Path Run_4 (broken (table (fun (i : Fin 5) => select i {0, 0, 5, 0, 0}))) refused_4 := refl
+law false_4_3 : Path Run_4 (broken (table (fun (i : Fin 5) => select i {0, 0, 0, 5, 0}))) refused_4 := refl
+law false_4_4 : Path Run_4 (broken (table (fun (i : Fin 5) => select i {0, 0, 0, 0, 5}))) refused_4 := refl

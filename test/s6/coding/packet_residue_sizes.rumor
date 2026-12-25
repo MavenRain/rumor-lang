@@ -1,0 +1,66 @@
+import "../../../std/packet.rumor" (Coeff, Node, Packet, Row, combine, flip, packet.join, row_at, src, tgt)
+import "../../../std/packet_mode.rumor" (DPacket, DRow, dcombine, dflip, djoin, dpacket, drow_at, dsrc, dtgt)
+import "../../../std/packet_residue.rumor"
+-- Law L6 of packet_residue_laws.rumor for more sizes: a packet of one node (n = 0) with k = 2 and s = 1 (in two joins the other packet has two nodes), and packets of two nodes or more with k = 4 and k = 8.
+-- Each law is checked for the sizes in its name only. The packets, the coefficients and the path are variables, but not in the example after the join laws.
+-- Generation 5, hop cap 3, bound 255. The sizes of a law are k, s, the segments n (n + 1 nodes) and the exponents. The exponent is 1 in all laws.
+def P (k : Size) (s : Size) (n : Size) (e : Size) : Type := Packet 5 3 k s n e 255
+def D (k : Size) (s : Size) (n : Size) : Type := DPacket 5 k s n
+def image (k : Size) (s : Size) (n : Size) (e : Size) : P k s n e -> D k s n := packet_residue 5 3 k s n e 255
+def row_image (k : Size) (s : Size) (e : Size) : Row k s e 255 -> DRow k s := row_residue k s e 255
+
+-- The definition: entry j of row i is the residue of entry j of row_at i.
+def Entry (k : Size) (s : Size) (n : Size) (e : Size) : Type := P k s n e -> Node n -> Fin (plus k s) -> carrier (mod 257)
+def entry_image (k : Size) (s : Size) (n : Size) (e : Size) : Entry k s n e := fun (p : P k s n e) => fun (i : Node n) => fun (j : Fin (plus k s)) => nth (drow_at 5 k s n (image k s n e p) i) j
+def image_entry (k : Size) (s : Size) (n : Size) (e : Size) : Entry k s n e := fun (p : P k s n e) => fun (i : Node n) => fun (j : Fin (plus k s)) => residue 257 (nth (row_at 5 3 k s n e 255 p i) j)
+law entry_2_101 : Path (Entry 2 1 0 1) (entry_image 2 1 0 1) (image_entry 2 1 0 1) := refl
+law entry_4_32_63 : Path (Entry 4 32 63 1) (entry_image 4 32 63 1) (image_entry 4 32 63 1) := refl
+law entry_8_32_63 : Path (Entry 8 32 63 1) (entry_image 8 32 63 1) (image_entry 8 32 63 1) := refl
+
+-- (a) The first row and the last row of the image are the residues of src p and tgt p.
+def EndsOf (k : Size) (s : Size) (n : Size) (e : Size) : Type := P k s n e -> Product (DRow k s) (DRow k s)
+def ends_image (k : Size) (s : Size) (n : Size) (e : Size) : EndsOf k s n e := fun (p : P k s n e) => pair (dsrc 5 k s n (image k s n e p)) (dtgt 5 k s n (image k s n e p))
+def image_ends (k : Size) (s : Size) (n : Size) (e : Size) : EndsOf k s n e := fun (p : P k s n e) => pair (row_image k s e (src 5 3 k s n e 255 p)) (row_image k s e (tgt 5 3 k s n e 255 p))
+law ends_2_101 : Path (EndsOf 2 1 0 1) (ends_image 2 1 0 1) (image_ends 2 1 0 1) := refl
+law ends_4_231 : Path (EndsOf 4 2 3 1) (ends_image 4 2 3 1) (image_ends 4 2 3 1) := refl
+law ends_8_111 : Path (EndsOf 8 1 1 1) (ends_image 8 1 1 1) (image_ends 8 1 1 1) := refl
+
+-- (b) The image of a join is the join of the images. The sizes are k, s, the segments of p, the segments of q, and the exponent. A join with a packet of one node adds no segment.
+def Meets (k : Size) (s : Size) (a : Size) (b : Size) (e : Size) : P k s a e -> P k s b e -> Type := fun (p : P k s a e) => fun (q : P k s b e) => Path (Row k s e 255) (tgt 5 3 k s a e 255 p) (src 5 3 k s b e 255 q)
+def JoinOf (k : Size) (s : Size) (a : Size) (b : Size) (e : Size) : Type := (p : P k s a e) -> (q : P k s b e) -> Path (Row k s e 255) (tgt 5 3 k s a e 255 p) (src 5 3 k s b e 255 q) -> D k s (plus a b)
+def join_image (k : Size) (s : Size) (a : Size) (b : Size) (e : Size) : JoinOf k s a b e :=
+  fun (p : P k s a e) => fun (q : P k s b e) => fun (x : Path (Row k s e 255) (tgt 5 3 k s a e 255 p) (src 5 3 k s b e 255 q)) => image k s (plus a b) e (packet.join 5 3 k s a b e 255 p q x)
+def image_join (k : Size) (s : Size) (a : Size) (b : Size) (e : Size) : JoinOf k s a b e :=
+  fun (p : P k s a e) => fun (q : P k s b e) => fun (x : Path (Row k s e 255) (tgt 5 3 k s a e 255 p) (src 5 3 k s b e 255 q)) =>
+  djoin 5 k s a b (image k s a e p) (image k s b e q) (path_residue k s e 255 (tgt 5 3 k s a e 255 p) (src 5 3 k s b e 255 q) x)
+law join_2_1001 : Path (JoinOf 2 1 0 0 1) (join_image 2 1 0 0 1) (image_join 2 1 0 0 1) := refl
+law join_2_1011 : Path (JoinOf 2 1 0 1 1) (join_image 2 1 0 1 1) (image_join 2 1 0 1 1) := refl
+law join_2_1101 : Path (JoinOf 2 1 1 0 1) (join_image 2 1 1 0 1) (image_join 2 1 1 0 1) := refl
+law join_4_2121 : Path (JoinOf 4 2 1 2 1) (join_image 4 2 1 2 1) (image_join 4 2 1 2 1) := refl
+law join_8_1111 : Path (JoinOf 8 1 1 1 1) (join_image 8 1 1 1 1) (image_join 8 1 1 1 1) := refl
+-- An example for join_2_1011 only: the last row of p_2 is the first row of q_2, so the condition of the law can be true. used_2_1011 is the law on this pair.
+-- The numerals have exponent 1: the first row is 3/2, 5/2, 7/2, and 3/2 is 130 modulo 257.
+def p_2 : P 2 1 0 1 := push row (table (fun (i : Fin 1) => table (fun (j : Fin 3) => select j {3, 5, 7}))) empty
+def q_2 : P 2 1 1 1 := push row (table (fun (i : Fin 2) => table (fun (j : Fin 3) => select i {select j {3, 5, 7}, select j {1, 4, 6}}))) empty
+law meets_2_1011 : Path (Row 2 1 1 255) (tgt 5 3 2 1 0 1 255 p_2) (src 5 3 2 1 1 1 255 q_2) := refl
+law used_2_1011 : Path (D 2 1 1) (join_image 2 1 0 1 1 p_2 q_2 meets_2_1011)
+  (dpacket 5 2 1 1 (table (fun (i : Fin 2) => table (fun (j : Fin 3) => select i {select j {130, 131, 132}, select j {129, 2, 3}})))) := line (i : I) => (at join_2_1011 i) p_2 q_2 meets_2_1011
+
+-- (c) The image of p + u * q is the combination of the images with the residue of u. The sizes are k, s, the segments, the exponent of the packets, and the exponent of u. The bound of u is 3.
+def CombineOf (k : Size) (s : Size) (n : Size) (e : Size) (a : Size) : Type := Coeff n a 3 -> P k s n e -> P k s n e -> D k s n
+def combine_image (k : Size) (s : Size) (n : Size) (e : Size) (a : Size) : CombineOf k s n e a := fun (u : Coeff n a 3) => fun (p : P k s n e) => fun (q : P k s n e) =>
+  packet_residue 5 3 k s n (plus e a) (plus (mul 255 (pow2 a)) (mul 3 255)) (combine 5 3 k s n e a 3 255 255 u p q)
+def image_combine (k : Size) (s : Size) (n : Size) (e : Size) (a : Size) : CombineOf k s n e a := fun (u : Coeff n a 3) => fun (p : P k s n e) => fun (q : P k s n e) =>
+  dcombine 5 k s n (weight_residue n a 3 u) (image k s n e p) (image k s n e q)
+law combine_2_1011 : Path (CombineOf 2 1 0 1 1) (combine_image 2 1 0 1 1) (image_combine 2 1 0 1 1) := refl
+law combine_4_2311 : Path (CombineOf 4 2 3 1 1) (combine_image 4 2 3 1 1) (image_combine 4 2 3 1 1) := refl
+law combine_8_16_23 : Path (CombineOf 8 16 23 1 1) (combine_image 8 16 23 1 1) (image_combine 8 16 23 1 1) := refl
+
+-- (d) The image of the flip is the flip of the image. flip_one_2_101: for a packet of one node (k = 2, s = 1) the image of the flip is the image of the packet.
+def FlipOf (k : Size) (s : Size) (n : Size) (e : Size) : Type := P k s n e -> D k s n
+def flip_image (k : Size) (s : Size) (n : Size) (e : Size) : FlipOf k s n e := fun (p : P k s n e) => image k s n e (flip 5 3 k s n e 255 p)
+def image_flip (k : Size) (s : Size) (n : Size) (e : Size) : FlipOf k s n e := fun (p : P k s n e) => dflip 5 k s n (image k s n e p)
+law flip_2_101 : Path (FlipOf 2 1 0 1) (flip_image 2 1 0 1) (image_flip 2 1 0 1) := refl
+law flip_one_2_101 : Path (FlipOf 2 1 0 1) (flip_image 2 1 0 1) (image 2 1 0 1) := refl
+law flip_4_231 :Path (FlipOf 4 2 3 1) (flip_image 4 2 3 1) (image_flip 4 2 3 1) := refl
+law flip_8_32_63 : Path (FlipOf 8 32 63 1) (flip_image 8 32 63 1) (image_flip 8 32 63 1) := refl

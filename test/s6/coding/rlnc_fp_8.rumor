@@ -1,0 +1,7 @@
+import "rlnc_fp.rumor"
+-- The independent RLNC for k = 8, or for 8 input packets: the sum of 8 products, one after the other. There is no solve for k = 8.
+def dots_8 : Dot 8 := fun (a : Fin 8 -> Field) => fun (b : Fin 8 -> Field) =>
+  times (mod 257) (repeat (a 0) (b 0)) (times (mod 257) (repeat (a 1) (b 1)) (times (mod 257) (repeat (a 2) (b 2)) (times (mod 257) (repeat (a 3) (b 3))
+    (times (mod 257) (repeat (a 4) (b 4)) (times (mod 257) (repeat (a 5) (b 5)) (times (mod 257) (repeat (a 6) (b 6)) (repeat (a 7) (b 7))))))))
+def packets_8 (n : Size) (s : Size) : Factors n 8 -> Messages 8 s -> Packets n 8 s := packed n 8 s dots_8
+def remix_8 (p : Size) (k : Size) (s : Size) : Factors p 8 -> Packets 8 k s -> Packets p k s := multiplied p 8 (plus k s) dots_8

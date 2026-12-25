@@ -94,8 +94,9 @@ build/langc --db build/try.db query name base.two
 build/langc --db build/try.db export build/try
 ```
 
-The gate prints one `gate: ok` line for each stage from s0 through s5. The
-version line is `rumor-lang 0.1.0 (S5 packet)`. The checker accepts the
+The gate prints one `gate: ok` line for each stage from s0 through s5,
+and then `s6 mod: ok`, `s6 store: ok` and `s6 coding: ok`. The
+version line is `rumor-lang 0.1.0 (S6 coding)`. The checker accepts the
 laws in `lattice.rumor` and the 9 laws about sets and maps in
 `set-table.rumor`. The command `hash` prints one line for each item. The
 checker accepts `all.rumor`, which imports a file. The six laws in

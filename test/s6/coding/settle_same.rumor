@@ -1,0 +1,18 @@
+import "../../../std/settle.rumor"
+-- judge as it was before the digest test became the first one. same_judge: the new judge gives the same outcome.
+def pass_before : Bool -> Outcome -> Outcome := fun (good : Bool) => fun (x : Outcome) => select good {polluted, x}
+def wait_before : Count 2 -> Outcome -> Outcome := fun (r : Count 2) => fun (x : Outcome) => select r {not_yet 0, not_yet 1, x}
+def judge_before : Evidence 2 -> Messages -> Outcome := fun (e : Evidence 2) => fun (m : Messages) =>
+  pass_before (first e) (wait_before (first (second e)) (pass_before (first (second (second e))) (pass_before (second (second (second e))) (decoded m))))
+
+-- The 12 closed cases: the rows agree or not, the rank 0, 1 or 2, each symbol is a byte or not. The digest test c and the messages m are variables.
+def Case : Type := Fin 12
+def case_of : Case -> Bool -> Evidence 2 := fun (i : Case) => fun (c : Bool) => select i {
+  evidence 2 false 0 false c, evidence 2 false 0 true c, evidence 2 false 1 false c, evidence 2 false 1 true c, evidence 2 false 2 false c, evidence 2 false 2 true c,
+  evidence 2 true 0 false c, evidence 2 true 0 true c, evidence 2 true 1 false c, evidence 2 true 1 true c, evidence 2 true 2 false c, evidence 2 true 2 true c}
+def Judged : Type := Case -> Bool -> Messages -> Outcome
+def judged_before : Judged := fun (i : Case) => fun (c : Bool) => fun (m : Messages) => judge_before (case_of i c) m
+def judged : Judged := fun (i : Case) => fun (c : Bool) => fun (m : Messages) => judge (case_of i c) m
+def same_at : (i : Case) -> (c : Bool) -> (m : Messages) -> Path Outcome (judged_before i c m) (judged i c m) := fun (i : Case) => fun (c : Bool) => fun (m : Messages) =>
+  select i {refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl, refl}
+law same_judge : Path Judged judged_before judged := line (t : I) => fun (i : Case) => fun (c : Bool) => fun (m : Messages) => at (same_at i c m) t

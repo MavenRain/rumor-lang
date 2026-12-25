@@ -1,0 +1,38 @@
+-- The packet on a topic in decode mode: rows over the field F with 257 elements, on a chain of nodes (DESIGN.md 5.6, D6).
+-- The sizes always have this order: g generation, k messages, s symbols, n segments (n + 1 nodes).
+-- There is no h, no exponent and no bound in the type: the width is fixed, and there is no recoding cap.
+import "coding.rumor"
+
+-- A row has k coefficients and then s symbols. A packet has one row for each node. Weights has one coefficient for each node.
+def DRow (k : Size) (s : Size) : Type := Row k s
+def DRows (k : Size) (s : Size) (n : Size) : Type := Rows (plus n 1) k s
+def Weights (n : Size) : Type := Vec (plus n 1)
+
+-- The tag puts g and k into the type, because a size that is not in the body of a family is not in the type.
+-- It has one element: a vector of length 0 has one value, and only its bound (g or k) is different.
+def Mark (g : Size) (k : Size) : Type := Product (box (power 0 (grid 0)) g) (box (power 0 (grid 0)) k)
+def mark (g : Size) (k : Size) : Mark g k := pair (widen (one (power 0 (grid 0)))) (widen (one (power 0 (grid 0))))
+def DPacket (g : Size) (k : Size) (s : Size) (n : Size) : Type := Product (DRows k s n) (Mark g k)
+def dpacket (g : Size) (k : Size) (s : Size) (n : Size) : DRows k s n -> DPacket g k s n := fun (X : DRows k s n) => pair X (mark g k)
+
+-- The row at a node, the first row and the last row. All are rows over F.
+def drow_at (g : Size) (k : Size) (s : Size) (n : Size) : DPacket g k s n -> Fin (plus n 1) -> DRow k s := fun (p : DPacket g k s n) => fun (i : Fin (plus n 1)) => nth (first p) i
+def dsrc (g : Size) (k : Size) (s : Size) (n : Size) : DPacket g k s n -> DRow k s := fun (p : DPacket g k s n) => nth (first p) 0
+def dtgt (g : Size) (k : Size) (s : Size) (n : Size) : DPacket g k s n -> DRow k s := fun (p : DPacket g k s n) => nth (first p) n
+
+-- The packet from the last node to the first node, and the join. The join does not keep the first row of q, because it is the last row of p.
+def dflip (g : Size) (k : Size) (s : Size) (n : Size) : DPacket g k s n -> DPacket g k s n := fun (p : DPacket g k s n) => dpacket g k s n (pick (first p) n (minus 1) (plus n 1))
+def djoin (g : Size) (k : Size) (s : Size) (a : Size) (b : Size) : (p : DPacket g k s a) -> (q : DPacket g k s b) -> Path (DRow k s) (dtgt g k s a p) (dsrc g k s b q) -> DPacket g k s (plus a b) :=
+  fun (p : DPacket g k s a) => fun (q : DPacket g k s b) => fun (r : Path (DRow k s) (dtgt g k s a p) (dsrc g k s b q)) => dpacket g k s (plus a b) (concat (first p) (pick (first q) 1 1 b))
+
+-- p + u * q at each node.
+def dcombine (g : Size) (k : Size) (s : Size) (n : Size) : Weights n -> DPacket g k s n -> DPacket g k s n -> DPacket g k s n :=
+  fun (u : Weights n) => fun (p : DPacket g k s n) => fun (q : DPacket g k s n) => dpacket g k s n (table (fun (i : Fin (plus n 1)) => table (fun (j : Fin (plus k s)) =>
+    times Field (nth (nth (first p) i) j) (repeat (nth u i) (nth (nth (first q) i) j)))))
+-- A recoding of the 2, 4 or 8 rows of a packet to p + 1 rows. The type of the result has the same g and k, and it can be recoded again.
+def drecode_2 (g : Size) (k : Size) (s : Size) (p : Size) : Coefficients (plus p 1) 2 -> DPacket g k s 1 -> DPacket g k s p :=
+  fun (C : Coefficients (plus p 1) 2) => fun (x : DPacket g k s 1) => dpacket g k s p (recode_2 (plus p 1) k s C (first x))
+def drecode_4 (g : Size) (k : Size) (s : Size) (p : Size) : Coefficients (plus p 1) 4 -> DPacket g k s 3 -> DPacket g k s p :=
+  fun (C : Coefficients (plus p 1) 4) => fun (x : DPacket g k s 3) => dpacket g k s p (recode_4 (plus p 1) k s C (first x))
+def drecode_8 (g : Size) (k : Size) (s : Size) (p : Size) : Coefficients (plus p 1) 8 -> DPacket g k s 7 -> DPacket g k s p :=
+  fun (C : Coefficients (plus p 1) 8) => fun (x : DPacket g k s 7) => dpacket g k s p (recode_8 (plus p 1) k s C (first x))

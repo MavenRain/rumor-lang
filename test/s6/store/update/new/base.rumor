@@ -1,0 +1,5 @@
+def B : Type := box (grid 0) 1300
+
+def F : Type := carrier (mod 5)
+
+def low : B -> F := fun (x : B) => residue 5 x

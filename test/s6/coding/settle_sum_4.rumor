@@ -1,0 +1,14 @@
+import "../../../std/coding.rumor"
+import "../../../std/received.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+-- Received rows as literal numbers: rows 0 and 1 are (1, 1, 1, 1 | 10) and (1, 2, 4, 8 | 20), and row 2 is an argument.
+def Sent_4 : Type := Hash_4 -> Signed_4 -> Outcome_4
+def three : (Fin 5 -> F) -> Rows 3 4 1 := fun (last : Fin 5 -> F) => table (fun (i : Fin 3) => table (fun (j : Fin 5) => select i {select j {1, 1, 1, 1, 10}, select j {1, 2, 4, 8, 20}, last j}))
+def run_three : (Fin 5 -> F) -> Sent_4 := fun (last : Fin 5 -> F) => fun (h : Hash_4) => fun (d : Signed_4) => settle_4_3 h d (three last)
+-- Row 2 is the sum of rows 0 and 1, with the right symbol 30: the rows agree and the rank is 2.
+law sum_true : Path Sent_4 (run_three (fun (j : Fin 5) => select j {2, 3, 5, 9, 30})) (fun (h : Hash_4) => fun (d : Signed_4) => not_yet_4 2) := refl
+-- The same coefficients with the false symbol 35.
+law sum_false : Path Sent_4 (run_three (fun (j : Fin 5) => select j {2, 3, 5, 9, 35})) (fun (h : Hash_4) => fun (d : Signed_4) => polluted_4) := refl
+-- The coefficients (2, 5, 13, 35) are not in the span of rows 0 and 1. The rank is 3, so no symbol of row 2 is false.
+law sum_free : Path Sent_4 (run_three (fun (j : Fin 5) => select j {2, 5, 13, 35, 35})) (fun (h : Hash_4) => fun (d : Signed_4) => not_yet_4 3) := refl

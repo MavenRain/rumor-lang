@@ -1,0 +1,64 @@
+import "../../../std/packet.rumor" (Basis, Dyadic, Gen, Node, Packet, add, basis_2, basis_twice, combine, const, hold, native, scale)
+import "../../../std/packet_mode.rumor" (DPacket, DRow, dpacket)
+import "../../../std/packet_residue.rumor"
+import "rlnc_fp.rumor" (Factors, Messages, Packets, packets_2, packets_4, remix_2, remix_4)
+-- The constant packets, made with the operations of packet.rumor, and the independent RLNC over F. A constant packet has the same row at each node.
+-- Generation 5 and hop cap 3. The sizes of a family are s, then the segments n, then the number of rows.
+
+-- Signs has the numbers -1, 0 and 1. Halves has the numbers -1, -1/2, 0, 1/2 and 1: a numeral x is x / 2.
+def Signs (r : Size) (k : Size) : Type := box (power r (power k (grid 0))) 1
+def Halves (r : Size) (k : Size) : Type := box (power r (power k (grid 1))) 2
+def sign_residue (r : Size) (k : Size) : Signs r k -> Factors r k := fun (A : Signs r k) => residue 257 A
+def half_residue (r : Size) (k : Size) : Halves r k -> Factors r k := fun (C : Halves r k) => residue 257 C
+def gen_residue (k : Size) (s : Size) : Gen k s -> Messages k s := fun (G : Gen k s) => residue 257 G
+def basis_4 : Basis 4 := basis_twice 2 basis_2
+
+-- The packet of message j on n + 1 nodes, and packet i of A: the sum over j of A[i][j] times the packet of message j.
+def Held (k : Size) (s : Size) (n : Size) : Type := Fin k -> Packet 5 3 k s n 0 255
+def held (k : Size) (s : Size) (n : Size) : Basis k -> Gen k s -> Held k s n := fun (b : Basis k) => fun (G : Gen k s) => fun (j : Fin k) => hold 5 3 k s n 0 255 (native 5 3 k s b G j)
+def coded_2 (s : Size) (n : Size) (r : Size) : Signs r 2 -> Gen 2 s -> Fin r -> Packet 5 3 2 s n 0 510 := fun (A : Signs r 2) => fun (G : Gen 2 s) => fun (i : Fin r) =>
+  let M : Held 2 s n := held 2 s n basis_2 G in
+  combine 5 3 2 s n 0 0 1 255 255 (const n 0 1 (nth (nth A i) 1)) (scale 5 3 2 s n 0 0 1 255 (const n 0 1 (nth (nth A i) 0)) (M 0)) (M 1)
+def coded_4 (s : Size) (n : Size) (r : Size) : Signs r 4 -> Gen 4 s -> Fin r -> Packet 5 3 4 s n 0 1020 := fun (A : Signs r 4) => fun (G : Gen 4 s) => fun (i : Fin r) =>
+  let M : Held 4 s n := held 4 s n basis_4 G in
+  combine 5 3 4 s n 0 0 1 765 255 (const n 0 1 (nth (nth A i) 3)) (combine 5 3 4 s n 0 0 1 510 255 (const n 0 1 (nth (nth A i) 2))
+    (combine 5 3 4 s n 0 0 1 255 255 (const n 0 1 (nth (nth A i) 1)) (scale 5 3 4 s n 0 0 1 255 (const n 0 1 (nth (nth A i) 0)) (M 0)) (M 1)) (M 2)) (M 3)
+
+-- A recoding with dyadic coefficients: packet i of C is the sum over j of C[i][j] times packet j. The exponent goes from 0 to 1.
+def mixed_2 (s : Size) (n : Size) (r : Size) : Halves r 2 -> (Fin 2 -> Packet 5 3 2 s n 0 510) -> Fin r -> Packet 5 3 2 s n 1 2040 :=
+  fun (C : Halves r 2) => fun (x : Fin 2 -> Packet 5 3 2 s n 0 510) => fun (i : Fin r) =>
+  add 5 3 2 s n 1 1020 1020 (scale 5 3 2 s n 0 1 2 510 (const n 1 2 (nth (nth C i) 0)) (x 0)) (scale 5 3 2 s n 0 1 2 510 (const n 1 2 (nth (nth C i) 1)) (x 1))
+def mixed_4 (s : Size) (n : Size) (r : Size) : Halves r 4 -> (Fin 4 -> Packet 5 3 4 s n 0 1020) -> Fin r -> Packet 5 3 4 s n 1 8160 :=
+  fun (C : Halves r 4) => fun (x : Fin 4 -> Packet 5 3 4 s n 0 1020) => fun (i : Fin r) =>
+  let y : Fin 4 -> Packet 5 3 4 s n 1 2040 := fun (j : Fin 4) => scale 5 3 4 s n 0 1 2 1020 (const n 1 2 (nth (nth C i) j)) (x j) in
+  add 5 3 4 s n 1 4080 4080 (add 5 3 4 s n 1 2040 2040 (y 0) (y 1)) (add 5 3 4 s n 1 2040 2040 (y 2) (y 3))
+
+-- The packet over F with row i of a table at each node.
+def constant (k : Size) (s : Size) (n : Size) (r : Size) : Packets r k s -> Fin r -> DPacket 5 k s n := fun (X : Packets r k s) => fun (i : Fin r) => dpacket 5 k s n (table (fun (t : Node n) => nth X i))
+-- The packets at the closed places 0, 1, ... of a list. An open place is refused.
+def Listed (k : Size) (s : Size) (n : Size) (r : Size) : Type := Fin r -> DPacket 5 k s n
+def all_2 (k : Size) (s : Size) (n : Size) : Listed k s n 2 -> Listed k s n 2 := fun (f : Listed k s n 2) => fun (i : Fin 2) => select i {f 0, f 1}
+def all_3 (k : Size) (s : Size) (n : Size) : Listed k s n 3 -> Listed k s n 3 := fun (f : Listed k s n 3) => fun (i : Fin 3) => select i {f 0, f 1, f 2}
+def all_4 (k : Size) (s : Size) (n : Size) : Listed k s n 4 -> Listed k s n 4 := fun (f : Listed k s n 4) => fun (i : Fin 4) => select i {f 0, f 1, f 2, f 3}
+
+-- Closed matrices. In a matrix of Halves the numeral 1 is 1/2 and minus 2 is -1.
+def signs_2 : Signs 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, minus 1}, select j {0, minus 1}}))
+def signs_4 : Signs 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => select i {select j {1, 0, minus 1, 1}, select j {minus 1, 1, 0, 0}, select j {0, minus 1, minus 1, 1}, select j {1, 1, 1, minus 1}}))
+def halves_2 : Halves 2 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, minus 2}, select j {minus 1, 2}}))
+def halves_4 : Halves 2 4 := table (fun (i : Fin 2) => table (fun (j : Fin 4) => select i {select j {1, minus 2, 0, 2}, select j {minus 1, 1, 2, minus 2}}))
+
+-- For each matrix with entries -1, 0 and 1: the residue of the coded packet i is row i that rlnc_fp encodes, at each node.
+def Encodes (k : Size) (s : Size) (n : Size) (r : Size) : Type := Signs r k -> Gen k s -> Fin r -> DPacket 5 k s n
+def encoded_2 (s : Size) (n : Size) (r : Size) : Encodes 2 s n r := fun (A : Signs r 2) => fun (G : Gen 2 s) => fun (i : Fin r) => packet_residue 5 3 2 s n 0 510 (coded_2 s n r A G i)
+def rlnc_encoded_2 (s : Size) (n : Size) (r : Size) : Encodes 2 s n r := fun (A : Signs r 2) => fun (G : Gen 2 s) => constant 2 s n r (packets_2 r s (sign_residue r 2 A) (gen_residue 2 s G))
+def encoded_4 (s : Size) (n : Size) (r : Size) : Encodes 4 s n r := fun (A : Signs r 4) => fun (G : Gen 4 s) => fun (i : Fin r) => packet_residue 5 3 4 s n 0 1020 (coded_4 s n r A G i)
+def rlnc_encoded_4 (s : Size) (n : Size) (r : Size) : Encodes 4 s n r := fun (A : Signs r 4) => fun (G : Gen 4 s) => constant 4 s n r (packets_4 r s (sign_residue r 4 A) (gen_residue 4 s G))
+
+-- For each matrix with entries -1, -1/2, 0, 1/2 and 1: the residue of the recoded packet i is row i that rlnc_fp recodes, at each node.
+def Recodes (k : Size) (s : Size) (n : Size) (r : Size) : Type := Halves r k -> Signs k k -> Gen k s -> Fin r -> DPacket 5 k s n
+def recoded_2 (s : Size) (n : Size) (r : Size) : Recodes 2 s n r := fun (C : Halves r 2) => fun (A : Signs 2 2) => fun (G : Gen 2 s) => fun (i : Fin r) => packet_residue 5 3 2 s n 1 2040 (mixed_2 s n r C (coded_2 s n 2 A G) i)
+def rlnc_recoded_2 (s : Size) (n : Size) (r : Size) : Recodes 2 s n r := fun (C : Halves r 2) => fun (A : Signs 2 2) => fun (G : Gen 2 s) =>
+  constant 2 s n r (remix_2 r 2 s (half_residue r 2 C) (packets_2 2 s (sign_residue 2 2 A) (gen_residue 2 s G)))
+def recoded_4 (s : Size) (n : Size) (r : Size) : Recodes 4 s n r := fun (C : Halves r 4) => fun (A : Signs 4 4) => fun (G : Gen 4 s) => fun (i : Fin r) => packet_residue 5 3 4 s n 1 8160 (mixed_4 s n r C (coded_4 s n 4 A G) i)
+def rlnc_recoded_4 (s : Size) (n : Size) (r : Size) : Recodes 4 s n r := fun (C : Halves r 4) => fun (A : Signs 4 4) => fun (G : Gen 4 s) =>
+  constant 4 s n r (remix_4 r 4 s (half_residue r 4 C) (packets_4 4 s (sign_residue 4 4 A) (gen_residue 4 s G)))

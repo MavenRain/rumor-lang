@@ -6,9 +6,9 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3 to S5)
+## Interface (S3 to S6)
 
-- `build/langc --version` prints `rumor-lang 0.1.0 (S5 packet)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S6 coding)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
   empty file or a file with only comments passes with zero counts. The
   checker stops at the first refusal. `counts.typed` is the number of
@@ -31,6 +31,9 @@ Rumor targets gossip networks that send coded packets. See the
   before reduction. A box on a power holds vectors and has no scalar
   numerals. Use `table`, `nth`, `concat` and `pick` for vector operations.
   A `select` at an expected `Path` checks one proof per index.
+- [Numbers modulo p](docs/SYNTAX.md#numbers-modulo-p) have the type
+  `carrier (mod p)` for an odd prime `p`. `residue p x` maps a number of a
+  box to them. `index x` gives one of them as an element of `Fin p`.
 - A [cut quotient](docs/SYNTAX.md#cut-quotients) holds histories. Use
   `empty`, `push`, `append`, `repeat`, `widen` and `fold` for them. The
   name of an item can have dots, such as `packet.join`.
@@ -55,23 +58,39 @@ Rumor targets gossip networks that send coded packets. See the
   new definitions and checks each affected caller again. `rename
   MODULE.OLD NEW`, `query FORM ARG` and `export DIR` also take `--db DB`.
   A typing result is used again only in the same run.
-- There is no coder or network yet.
+- The coding modules are `coding`, `received`, `settle`, `settle_4`,
+  `settle_bytes`, `packet_mode`, `packet_residue` and `span_type` in `std/`.
+  They work with numbers modulo 257. Import each one by its path.
+- There is no network yet.
 
 ## Gate
 
 Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
-`s2 gate: ok`, `s3 gate: ok`, `s4 gate: ok` and `s5 gate: ok`. The gate
-builds C99 with TinyCC and `-Wall -Werror`.
+`s2 gate: ok`, `s3 gate: ok`, `s4 gate: ok`, `s5 gate: ok`, `s6 mod: ok`,
+`s6 store: ok` and `s6 coding: ok`. Start the last run before a change is
+accepted from a clean build, because `make` compares only file times.
+The gate builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
 accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
-`test/s3/`, `test/s5/strings/term/`, `test/s5/quot/` and
-`test/s5/packet/`, a `.stderr` file beside a `.rumor` file means the
+`test/s3/`, `test/s5/strings/term/`, `test/s5/quot/`, `test/s5/packet/`
+and `test/s6/mod/`, a `.stderr` file beside a `.rumor` file means the
 checker must refuse it. In S3 and S5, a case with a `.fmt` file tests
 only formatting.
 `s5` runs `s5-quot`, which checks grids, powers, boxes, scalar and vector
 arithmetic, and proofs by cases. Run `make s5-quot TCC=tcc` to check just
 those fixtures. `s5` also runs `s5-packet`: the packet module, 91 laws in
 `laws.rumor`, 5 laws in `big.rumor` and 26 programs that must be refused.
+Run `make s6-mod TCC=tcc` to check just the cases of numbers modulo `p` in
+`test/s6/mod/`. There, each line of `accepted.cases` has the number of
+laws, `|` and a program. Each line of `refused.cases` has a program, `|`
+and the expected refusal. In a program, `\n` is a new line.
+Run `make s6-store TCC=tcc` to check `add`, `query`, `export`, `rename` and
+`update` with numbers modulo `p`. The files are in `test/s6/store/`.
+Run `make s6-coding TCC=tcc` to check the laws of the coding modules in
+`test/s6/coding/`. There, `laws.expected` has the number of laws of each
+program. Each line of a `refused-GROUP.cases` file has a name, `|`, the
+exact error, `|` and a program with a false law. `refused.expected` has the
+number of cases of each group.
 The import cases of size families are in `test/s5/import/`.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also

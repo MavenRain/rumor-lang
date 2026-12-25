@@ -1,0 +1,28 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor"
+import "span_type_rows.rumor"
+-- Same form, same span. W makes the form from the rows, and V makes the rows from the form.
+def Both : Type := Product (Span 4) (Words 4 4)
+def both : Ways 4 4 -> Coefficients 4 4 -> Span 4 -> Words 4 4 -> Both := fun (W : Ways 4 4) => fun (V : Coefficients 4 4) => fun (A : Span 4) => fun (M : Words 4 4) =>
+  pair (recode_4 4 4 0 W M) (recode_4 4 4 0 V A)
+def W_X : Ways 4 4 := words 7 254 0 0  0 0 0 0  255 1 0 0  0 0 0 0
+def V_X : Coefficients 4 4 := words 1 0 3 0  2 0 7 0  3 0 10 0  1 0 2 0
+def W_Z : Ways 4 4 := words 219 37 184 0  74 184 146 0  0 0 0 0  147 110 37 0
+def V_Z : Coefficients 4 4 := words 0 1 0 3  2 3 0 6  1 1 0 5  1 2 0 1
+def W_X2 : Ways 4 4 := words 1 128 0 0  0 0 0 0  0 129 0 0  0 0 0 0
+def V_X2 : Coefficients 4 4 := words 1 0 1 0  0 0 2 0  5 0 0 0  1 0 256 0
+
+-- The columns after the first 4 of the form of (X | 1) are W.
+law ways_X : Path (Ways 4 4) (ways_4_4 X) W_X := refl
+law ways_Z : Path (Ways 4 4) (ways_4_4 Z) W_Z := refl
+law ways_X2 : Path (Ways 4 4) (ways_4_4 X2) W_X2 := refl
+
+-- Rank 2 (X, X2) and rank 3 (Z).
+law both_X : Path Both (both W_X V_X (span_4_4 X) X) (pair (span_4_4 X) X) := refl
+law both_Z : Path Both (both W_Z V_Z (span_4_4 Z) Z) (pair (span_4_4 Z) Z) := refl
+law both_X2 : Path Both (both W_X2 V_X2 (span_4_4 X2) X2) (pair (span_4_4 X2) X2) := refl
+
+-- X and X2 have the same form, and each list is a recoding of the other one: (V_X2 * W_X) * X = X2 and (V_X * W_X2) * X2 = X.
+law same_form : Path (Span 4) (span_4_4 X) (span_4_4 X2) := refl
+law same_span : Path (Product (Words 4 4) (Words 4 4))
+  (pair (recode_4 4 4 0 (recode_4 4 4 0 V_X2 W_X) X) (recode_4 4 4 0 (recode_4 4 4 0 V_X W_X2) X2)) (pair X2 X) := refl

@@ -1,0 +1,15 @@
+import "../../../std/packet.rumor" (Row)
+import "../../../std/packet_mode.rumor"
+-- The limit of the mode decode: index and a table of the numbers 0 to 256 on grid 0 give the remainders of a coded row as a row of numbers.
+-- These are only the remainders from 0 to 256. The rational row from before the residue does not come back.
+def Lift (n : Size) (m : Size) : Type := box (power n (grid 0)) m
+def lift_1 : Lift 1 0 := table (fun (i : Fin 1) => 0)
+def lift_twice (n : Size) (m : Size) : Lift n m -> Lift (plus n n) (plus m n) := fun (t : Lift n m) => concat (widen t) (table (fun (i : Fin n) => times (grid 0) (nth t i) n))
+def lift_16 : Lift 16 15 := lift_twice 8 7 (lift_twice 4 3 (lift_twice 2 1 (lift_twice 1 0 lift_1)))
+def lift_256 : Lift 256 255 := lift_twice 128 127 (lift_twice 64 63 (lift_twice 32 31 (lift_twice 16 15 lift_16)))
+def last : Lift 1 256 := table (fun (i : Fin 1) => 256)
+def lift_257 : Lift 257 256 := concat (widen lift_256) last
+def grid_row : DPacket 5 2 2 2 -> Row 2 2 0 256 := fun (p : DPacket 5 2 2 2) => table (fun (j : Fin 4) => nth lift_257 (index (nth (dsrc 5 2 2 2 p) j)))
+def closed : DPacket 5 2 2 2 := dpacket 5 2 2 2 (table (fun (i : Fin 3) => table (fun (j : Fin 4) => select j {1, 0, 200, 256})))
+def remainders : Row 2 2 0 256 := table (fun (j : Fin 4) => select j {1, 0, 200, 256})
+law lifted : Path (Row 2 2 0 256) (grid_row closed) remainders := refl

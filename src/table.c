@@ -26,6 +26,7 @@ static const Fault select_scope = {"SELECT_SCOPE", "a name after the index of th
     "move a let into each branch; an argument that uses the index has no case split"};
 static const Fault field_function = {"FIELD_MAP", "a cell of a cut has no image function", "give a function to a box after :="};
 static const Fault cut_expect = {"CUT_EXPECT", "a grid needs a cut", "use by (cut M m)"};
+static const Fault mod_cut = {"CUT_EXPECT", "a cell with a function needs a cut on a grid", "use by (cut M m) with a grid M"};
 static const Fault image_open = {"IMAGE_OPEN", "the image of a cell uses a local name", "use a closed function"};
 const Fault cut_values = {"NOT_YET", "this use of a cut quotient has no checker", "do not use a cut quotient in a presentation or as the type of a select"};
 static const Fault query_limit = {"OBS_LIMIT", "observation length is out of range", "use 1 observation or more, up to the depth of the monoid"};
@@ -276,7 +277,7 @@ static Schema *cut_signature(Kernel *k, Scope *s, Term *t, Term **args)
     Schema *p = make_schema(k, CUT, NULL, NULL, 0);
     Column **next = &p->fields;
     Field *f;
-    p->monoid = rule_monoid(k, s, args[0]);
+    p->monoid = grid_monoid(k, s, args[0]);
     p->as.most = size_term(k, s, args[1]);
     for (f = t->as.quotient.fields; f != NULL; f = f->next) {
         if (find_field(k, p->fields, f->name.text) != NULL)
@@ -294,7 +295,7 @@ static void refuse_image(Kernel *k, Scope *s, Term *monoid, Field *f)
 {
     Value *v = eval(k, check(k, s, monoid, monoid_type(k)), environment(s));
     if (is_literal(v, L_MONOID) && by_rule(v->literal.monoid))
-        fault(k, monoid->at, &cut_expect);
+        fault(k, monoid->at, on_modulus(v->literal.monoid) ? &mod_cut : &cut_expect);
     concrete_monoid(k, s, monoid);
     fault(k, f->name.at, &field_missing);
 }

@@ -1,0 +1,31 @@
+import "coding.rumor"
+-- The check of the received rows against the result of the decoder.
+-- The decoder drops a row in silence when its coefficients are in the span of the earlier rows and its symbols do not agree.
+-- Then the result depends on the order of the rows. The rest of each received row in the finished form shows this.
+
+-- rests S X = X - (the first m columns of X) * S, for n rows and all columns.
+-- For the form S of the rows X, it is 0 in each row if and only if the received rows agree with each other.
+-- When the first k columns of S are the unit matrix, S is (1 | G) and this is X - encode A G, with A the coefficients of X.
+def Rests (n : Size) (m : Size) (t : Size) : Type := Form m t -> Rows n m t -> Rows n m t
+def rests_with (n : Size) (m : Size) (t : Size) : Dot m -> Rests n m t :=
+  fun (dot : Dot m) => fun (S : Form m t) => fun (X : Rows n m t) => table (fun (i : Fin n) => rest_with m t dot S (nth X i))
+def rests_2 (n : Size) (t : Size) : Rests n 2 t := rests_with n 2 t dot_2
+def rests_4 (n : Size) (t : Size) : Rests n 4 t := rests_with n 4 t dot_4
+-- The rows agree when their rests are this table.
+def agreed (n : Size) (k : Size) (s : Size) : Rows n k s := one (power n (power (plus k s) Field))
+
+-- The form of k rows and of k + 1 rows, from any form.
+def full_2 (t : Size) : Fold 2 2 t := fold_2 2 t (insert_2 t)
+def more_2 (t : Size) : Fold 3 2 t := fold_join 2 1 2 t (full_2 t) (fold_1 2 t (insert_2 t))
+def full_4 (t : Size) : Fold 4 4 t := fold_4 4 t (insert_4 t)
+def more_4 (t : Size) : Fold 5 4 t := fold_join 4 1 4 t (full_4 t) (fold_1 4 t (insert_4 t))
+
+-- received: the result of the decoder, and the rest of each of the n received rows.
+-- With k rows of rank k the rests are 0 for all symbols, so a false row is seen only when there are more rows than the rank.
+def Received (n : Size) (k : Size) (s : Size) : Type := Product (Decoded k s) (Rows n k s)
+def received_with (n : Size) (k : Size) (s : Size) : Dot k -> Fold n k s -> Rows n k s -> Received n k s :=
+  fun (dot : Dot k) => fun (fold : Fold n k s) => fun (X : Rows n k s) =>
+  let S : Form k s := fold (empty_form k s) X in pair (parts k s S) (rests_with n k s dot S X)
+def received_2_2 (s : Size) : Rows 2 2 s -> Received 2 2 s := received_with 2 2 s dot_2 (full_2 s)
+def received_3_2 (s : Size) : Rows 3 2 s -> Received 3 2 s := received_with 3 2 s dot_2 (more_2 s)
+def received_5_4 (s : Size) : Rows 5 4 s -> Received 5 4 s := received_with 5 4 s dot_4 (more_4 s)

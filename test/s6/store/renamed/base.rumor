@@ -1,0 +1,7 @@
+def B : Type := box (grid 0) 300
+
+def F : Type := carrier (mod 257)
+
+def lower : B -> F := fun (_v0 : B) => residue 257 _v0
+
+def place : F -> Fin 257 := fun (_v0 : F) => index _v0
