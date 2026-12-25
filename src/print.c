@@ -80,17 +80,24 @@ static int step(Output *out)
 
 /* A name in a resolved text is the innermost bound name, then an earlier
    item, then a built-in name. An unchecked item can also have an undeclared
-   name. It is printed as it is, so it can look like an index. */
-static void reference(Output *out, const Token *value)
+   name. It is printed as it is, so it can look like an index. A dotted name
+   is never bound, but it needs the hash of its item as each name does. */
+static void reference(Output *out, const Token *value, int after_fin)
 {
-    const Bound *bound = out->bound;
+    const Bound *bound = value->kind == NAME ? out->bound : NULL;
     const Naming *naming = out->naming;
     const Identity *item;
     if (naming != NULL && value->kind == HASH) {
-        text(out, naming->name_of(naming->view, value->text));
+        Text name = naming->name_of(naming->view, value->text);
+        int wrap = after_fin && (name.data[0] == '#' || memchr(name.data, '.', name.len) != NULL);
+        if (wrap)
+            word(out, "(");
+        text(out, name);
+        if (wrap)
+            word(out, ")");
         return;
     }
-    if (out->known == NULL || value->kind != NAME) {
+    if (out->known == NULL || (value->kind != NAME && value->kind != QUALIFIED)) {
         out->doubt |= out->known != NULL && value->kind == HASH ? HAS_HASH : 0;
         token(out, value);
         return;
@@ -111,8 +118,13 @@ static void reference(Output *out, const Token *value)
         token(out, value);
         return;
     }
-    word(out, "#");
+    /* An earlier item can turn a bare size name into a parenthesized hash. */
+    if (after_fin && out->depth >= MAX_DEPTH)
+        out->too_deep = 1;
+    word(out, after_fin ? "(#" : "#");
     word(out, item->hash);
+    if (after_fin)
+        word(out, ")");
 }
 
 static int is_zero(Text number)
@@ -126,7 +138,7 @@ static Rank rank(const Term *t)
     case ATOM: return ATOMIC;
     case UNIVERSE: return is_zero(t->as.number) ? ATOMIC : APPLIED;
     case LAMBDA: case PI: case FUNCTION: case LINE_TERM: case LET_TERM: return ANY;
-    case FINITE: case APPLY: case SIMPLE_PATH: case DEPENDENT_PATH:
+    case FINITE: case SIZED_FINITE: case APPLY: case SIMPLE_PATH: case DEPENDENT_PATH:
     case MEET_TERM: case JOIN_TERM: case QUOTIENT:
     case AT_TERM: case TRANSPORT_TERM: case HCOMP_TERM:
     case MONOID_TERM: case PRESENT_TERM: case PUSH_TERM:
@@ -156,6 +168,20 @@ static void operand(Output *out, const Term *t)
 {
     word(out, " ");
     term(out, t, ATOMIC);
+}
+
+/* Fin takes only a number or a simple name without parentheses. A hash
+   can become a simple name on export, and a name can resolve to a hash. */
+static void finite_size(Output *out, const Term *size)
+{
+    if (size->form == ATOM && (size->as.atom.kind == NUMBER || size->as.atom.kind == NAME
+        || (size->as.atom.kind == HASH && out->naming != NULL))) {
+        reference(out, &size->as.atom, 1);
+        return;
+    }
+    word(out, "(");
+    term(out, size, ANY);
+    word(out, ")");
 }
 
 /* Prints the body of a binder with its name in scope. */
@@ -263,7 +289,10 @@ static void quotient(Output *out, const char *name, const Term *t)
         token(out, &field->name);
         word(out, " : ");
         term(out, field->type, ANY);
-        if (field->mapped) {
+        if (field->image != NULL) {
+            word(out, " := ");
+            term(out, field->image, ANY);
+        } else if (field->mapped) {
             word(out, " :=");
             entries(out, field->rows);
         }
@@ -333,7 +362,7 @@ static void box(Output *out, const Term *t)
     operand(out, t->as.box.base);
     word(out, " {");
     for (face = t->as.box.faces; face != NULL; face = face->next) {
-        reference(out, &face->dimension);
+        reference(out, &face->dimension, 0);
         word(out, " = ");
         token(out, &face->end);
         word(out, " => ");
@@ -348,12 +377,16 @@ static void body(Output *out, const Term *t)
 {
     switch (t->form) {
     case ATOM:
-        reference(out, &t->as.atom);
+        reference(out, &t->as.atom, 0);
         break;
     case UNIVERSE:
         word(out, is_zero(t->as.number) ? "Type" : "Type ");
         if (!is_zero(t->as.number))
             text(out, t->as.number);
+        break;
+    case SIZED_FINITE:
+        word(out, "Fin ");
+        finite_size(out, t->as.size);
         break;
     case FINITE:
         word(out, "Fin ");
@@ -445,15 +478,37 @@ static void import(Output *out, const Item *item)
     word(out, "\n");
 }
 
+/* The part of an item after its name, or only its type. The sizes of a family
+   are bound names in both. A type starts without a space. */
+static void sized(Output *out, const Item *item, const Selection *size, int whole)
+{
+    if (size != NULL) {
+        Bound inner = {size->name, next_index(out), out->bound};
+        word(out, whole || size != item->as.decl.sizes ? " (" : "(");
+        bound_name(out, size->name, inner.index);
+        word(out, " : Size)");
+        out->bound = &inner;
+        out->depth++;
+        sized(out, item, size->next, whole);
+        out->depth--;
+        out->bound = inner.outer;
+        return;
+    }
+    if (whole || item->as.decl.sizes != NULL)
+        word(out, " : ");
+    term(out, item->as.decl.type, ANY);
+    if (!whole)
+        return;
+    word(out, " := ");
+    term(out, item->as.decl.body, ANY);
+}
+
 static void declaration(Output *out, const Item *item, Text name)
 {
     text(out, item->start.text);
     word(out, " ");
     text(out, name);
-    word(out, " : ");
-    term(out, item->as.decl.type, ANY);
-    word(out, " := ");
-    term(out, item->as.decl.body, ANY);
+    sized(out, item, item->as.decl.sizes, 1);
     word(out, "\n");
 }
 
@@ -465,7 +520,7 @@ void print_resolved_item(Output *out, const Item *item)
 
 void print_resolved_type(Output *out, const Item *item)
 {
-    term(out, item->as.decl.type, ANY);
+    sized(out, item, item->as.decl.sizes, 0);
     word(out, "\n");
 }
 

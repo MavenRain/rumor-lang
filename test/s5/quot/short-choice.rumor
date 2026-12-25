@@ -1,0 +1,10 @@
+def E : Type := box (power 2 (grid 0)) 3
+def V : Type := box (power 3 (grid 0)) 3
+def U : Type := Product V Bool
+def G : Type := box (grid 0) 3
+def head : U -> Fin 2 -> V := fun (u : U) => fun (j : Fin 2) => select j {first u, first u}
+def q : V -> Fin 2 -> Product (Fin 2) E := fun (v : V) => fun (i : Fin 2) => select i {pair 0 (pick v 0 1 2), pair 1 (pick v 0 1 2)}
+def p : V -> Fin 2 -> Product (Fin 2) V := fun (v : V) => fun (i : Fin 2) => select i {pair 0 v, pair 1 v}
+def joined : V -> Fin 2 -> Product (Fin 2) V := fun (v : V) => fun (i : Fin 2) => pair (first (q v i)) (second (p v i))
+def choice : (u : U) -> (j : Fin 2) -> (i : Fin 2) -> Path G (nth (second (joined (head u j) i)) 2) (nth (head u j) 2) := fun (u : U) => fun (j : Fin 2) => fun (i : Fin 2) =>
+  select i {refl, refl}

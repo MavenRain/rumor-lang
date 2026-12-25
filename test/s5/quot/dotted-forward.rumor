@@ -1,0 +1,2 @@
+def a : Fin 2 := packet.join
+def packet.join : Fin 2 := 0

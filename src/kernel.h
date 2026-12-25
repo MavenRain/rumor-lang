@@ -2,6 +2,7 @@
 #define RUMOR_KERNEL_H
 
 #include <setjmp.h>
+#include <stdint.h>
 #include "identity.h"
 
 /* The evaluator sees checked code only. Binder keys are fresh in the
@@ -70,23 +71,66 @@ struct Env {
 };
 
 /* Keep the code of local types and definitions. When a face fixes an
-   earlier variable, later bindings must use their restricted types. */
+   earlier variable, later bindings must use their restricted types.
+   An entry without env is a size of a family, and size is its numeral. It is
+   not a variable. The sizes are the outermost entries of a scope, so a walk
+   over the variables can stop at the first size. */
 struct Scope {
     Scope *outer;
     Text name;
     Code *domain, *definition;
     Value *type;
     Env *env;
+    uint64_t size;
 };
 
-/* The home is the file that declares the item. */
+/* A def or a law with sizes. There is one record for each declaration. The
+   list in the Kernel has only the first record for each hash, and first is
+   that record. Its member used is the number of the accepted expansions. The
+   text has the item. It is the file of the home, but all stored families have
+   one home, and each has its own text. */
+typedef struct Family Family;
+struct Family {
+    Family *next, *first;
+    const Item *item;
+    const Identity *identity;
+    Unit *home;
+    File *text;
+    unsigned used;
+};
+
+/* The home is the file that declares the item. The serial gives the order of
+   the declarations in the whole check, and a copy in another file keeps it. A
+   plain item from the store has the serial 0. A family from the store gets its
+   own serial when it is loaded, because two families with one serial would
+   share their expansions. An item with a family has no type and no value. Its
+   member family is the place of the record in the cells, plus 1. A pointer
+   here would make each cell larger. */
 struct Global {
     Global *next;
     Text name;
     Value *type, *value;
     const Identity *identity;
     const Unit *home;
+    unsigned serial, family;
 };
+
+/* An accepted use of a family. The serial and all the numerals are the key.
+   The scope sizes has only sizes. */
+typedef struct Expansion Expansion;
+struct Expansion {
+    Expansion *next;
+    unsigned serial;
+    const Scope *sizes;
+    Value *type, *value;
+};
+
+/* A position in the text of an item. */
+typedef struct {
+    Unit *unit;
+    Text item;
+    Position at;
+} ItemPlace;
 
 enum { MAX_FILES = 32 };
 
@@ -116,26 +160,35 @@ typedef union {
     Env env;
     Scope scope;
     Global global;
+    Family family;
+    Expansion expansion;
     Tube tube;
 } Cell;
 
-/* The fuel that all items of one check can use. A test sets a small total. */
+/* The fuel that all items of one check can use, and the fuel that one item
+   can use. A test sets small limits. */
 #ifndef TOTAL_FUEL
 #define TOTAL_FUEL 640000000u
 #endif
+#ifndef ITEM_FUEL
+#define ITEM_FUEL 262144u
+#endif
 
-/* Item fuel is for one item. Cells and files are for one check. An import
-   uses fuel for the system calls that open its file. */
+/* Cells and files are for one check. An import uses fuel for the system calls
+   that open its file. */
 enum {
     IMPORT_FUEL = 8192,
-    ITEM_FUEL = 65536,
     CHECK_DEPTH = 384,
     FILE_CELLS = 524288
 };
 
 /* The cells are last: check_file clears only the part before them. The rest
    is the part of the total that no item has. Empty is the fault for an item
-   without fuel. */
+   without fuel. The serial is that of the last declaration. In an expansion the
+   limit is the serial of the family, and an item with this serial or a later
+   one is not in scope. Outside an expansion the limit is 0. The outermost place
+   is the use that opened the first expansion, or its unit is NULL. The
+   innermost name and sizes are those of the last open expansion. */
 typedef struct {
     Unit root;
     Unit *unit, *units;
@@ -148,6 +201,12 @@ typedef struct {
     size_t finite_bytes;
     Value interval, zero, one;
     unsigned typed, reused;
+    Family *families;
+    unsigned serial, limit, expanded;
+    Expansion *expansions;
+    ItemPlace outermost;
+    Text innermost;
+    const Scope *innermost_sizes;
     jmp_buf stop;
     Cell cells[FILE_CELLS];
 } Kernel;
@@ -157,7 +216,7 @@ typedef struct {
     Value *type;
 } Judgement;
 
-extern const Fault unknown_name, type_mismatch;
+extern const Fault unknown_name, type_mismatch, later_reference;
 
 /* A successful check_file leaves the root last. The next call invalidates
    the list. After a failed check the result is NULL. */
@@ -194,21 +253,58 @@ int equal(Kernel *k, Value *a, Value *b);
 
 /* The slot of a declared name, or the empty slot for a new one. */
 Global **global_slot(Kernel *k, Unit *unit, Text name);
+
+/* The item that the open text can use under this name, or NULL. The slot can
+   have an item that is later than the open family. */
+const Global *visible_global(Kernel *k, Text name);
+
+/* The innermost entry with this name, or NULL. It can be a size. */
+Scope *local_binding(Kernel *k, Scope *s, Text name);
+int is_size_entry(const Scope *s);
+
 void check_items(Kernel *k, Unit *unit);
 void import_item(Kernel *k, const Item *item);
 void bring(Kernel *k, Position at, const Global *member);
 void release_imports(Kernel *k);
 
-/* The type and body of a def, law or contract. The result has no name yet. */
+/* The type and body of a def, law or contract without sizes. The result has no
+   name yet. */
 Global *checked_item(Kernel *k, const Item *item);
 
+/* The same for the text of an item in a scope that has only sizes. */
+Global *checked_text(Kernel *k, Scope *sizes, const Item *item);
+
+/* The two parts of the declaration of an item with sizes. The first part checks
+   its names and puts both hashes in the row. The second part makes the item
+   with a new serial. Its home is the open unit, and its identity must stay in
+   place for the whole check. The type and body are not checked. */
+void family_hashes(Kernel *k, const Item *item, Identity *row);
+Global *family_global(Kernel *k, const Item *item, const Identity *identity);
+
+/* The item that a family is at the sizes of this use. Its text is checked one
+   time for each list of numerals. The scope s is that of the use. args goes past
+   the sizes. It is NULL for a use without arguments. */
+const Expansion *family_use(Kernel *k, Scope *s, Token name, const Global *g, Arg **args);
+
+/* True for each name that has a meaning without a declaration. The words
+   for sizes are plus, mul and pow2. */
+int is_builtin(Kernel *k, Text name);
+int is_size_word(Text name);
+
 /* The work of the last check_file, with its imports: the items that the
-   checker started to type, also a refused one, and the items that got the
-   result of an equal item. */
+   checker started to type, also a refused one, the items that got the
+   result of an equal item, the size families, one for each hash, and those
+   of them without an accepted use. */
 typedef struct {
-    unsigned typed, reused;
+    unsigned typed, reused, families, unused;
 } Work;
 Work checked_work(void);
+
+/* The question before size_digits, for a place with its own fault. */
+int is_size(Kernel *k, Scope *s, Term *t);
+
+/* The numeral of a size that is at most SIZE_BOUND. */
+Token size_numeral(Kernel *k, Position at, uint64_t n);
 
 /* As checked_item, but an item with the resolved text of an item that this
    check accepted gets the result of that item. The row gets both hashes.

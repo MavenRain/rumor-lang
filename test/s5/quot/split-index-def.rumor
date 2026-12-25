@@ -1,0 +1,3 @@
+def one : Fin 2 := 1
+def a : Path (Fin 2) 0 0 :=
+  select one {refl, refl}

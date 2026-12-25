@@ -1,0 +1,2 @@
+def F (n : Size) : Type := Fin n
+def H (n : Size) : Type := Fin (plus n 1)

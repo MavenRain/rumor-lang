@@ -1,0 +1,2 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+law a : Path (P -> P) (fun (h : P) => append h empty) (fun (h : P) => h) := refl

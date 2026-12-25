@@ -1,0 +1,3 @@
+def P (a : Size) (b : Size) : Fin 9 := b
+law u : Path (Fin 9) (P 0 1) 1 := refl
+law w : Path (Fin 9) (P 0 2) 1 := refl

@@ -1,0 +1,7 @@
+import "m.rumor" (packet.join)
+
+def use : Fin 2 := packet.join
+
+def packet.copy : Fin 2 := let z : Fin 2 := packet.join in z
+
+law v : Path (Fin 2) packet.copy 0 := refl

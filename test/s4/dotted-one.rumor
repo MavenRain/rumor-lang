@@ -1,0 +1,2 @@
+def packet.join : Fin 2 := 1
+def use : Fin 2 := packet.join

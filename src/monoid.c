@@ -419,13 +419,18 @@ Judgement monoid_call(Kernel *k, Scope *s, Position at, Builtin fn, Term **args,
         j = digits_type(k, s, at, args[0]);
         break;
     case B_GRID:
-        j = grid_term(k, args[0]);
+        j = grid_term(k, s, args[0]);
         break;
     case B_POWER:
         j = power_term(k, s, args);
         break;
     case B_BOX:
         j = box_type(k, s, args);
+        break;
+    case B_CUT: /* builtin_call refuses it. */
+        exhausted(k);
+        j.code = NULL;
+        j.type = NULL;
         break;
     case B_UNIT:
         j = known(k, number_value(k, natural(k, 0)), quotient(k, make_schema(k, SINGLE, NULL, NULL, 0)));

@@ -24,6 +24,10 @@ const Fault select_index = {"SELECT_INDEX", "invalid index type", "use a finite 
 static const Fault select_size = {"SELECT_SIZE", "wrong number of branches", "give one branch for each element of the index type"};
 static const Fault select_scope = {"SELECT_SCOPE", "a name after the index of this select uses the index",
     "move a let into each branch; an argument that uses the index has no case split"};
+static const Fault field_function = {"FIELD_MAP", "a cell of a cut has no image function", "give a function to a box after :="};
+static const Fault cut_expect = {"CUT_EXPECT", "a grid needs a cut", "use by (cut M m)"};
+static const Fault image_open = {"IMAGE_OPEN", "the image of a cell uses a local name", "use a closed function"};
+const Fault cut_values = {"NOT_YET", "this use of a cut quotient has no checker", "do not use a cut quotient in a presentation or as the type of a select"};
 static const Fault query_limit = {"OBS_LIMIT", "observation length is out of range", "use 1 observation or more, up to the depth of the monoid"};
 
 static Column *find_field(Kernel *k, Column *p, Text name)
@@ -43,14 +47,36 @@ static int same_next(Column *p, Column *q)
     return memcmp(p->next, q->next, p->length) == 0;
 }
 
-/* The next states are compared as written, not by their classes. */
+/* A cell of a CUT without an image is an internal error, so two absent images
+   are never equal. */
+Value *cell_image(Kernel *k, Column *col)
+{
+    Value *image;
+    if (col->range == NULL || col->range->shape != BOX)
+        return NULL;
+    image = ((CutCell *)col)->image;
+    if (image == NULL)
+        exhausted(k);
+    return image;
+}
+
+/* The next states are compared as written, not by their classes. The images of
+   two cells of a CUT are compared as functions on the same domain. */
 int same_column(Kernel *k, Column *p, Column *q)
 {
+    Value *x, *y;
     spend(k);
-    return p == q || (same_text(p->name, q->name) && p->width == q->width && p->length == q->length &&
-                      same_schema(k, p->domain, q->domain) && same_schema(k, p->range, q->range) &&
-                      same_monoid(k, p->monoid, q->monoid) &&
-                      memcmp(p->output, q->output, p->length) == 0 && same_next(p, q));
+    if (p == q)
+        return 1;
+    if (!same_text(p->name, q->name) || p->width != q->width || p->length != q->length ||
+        !same_schema(k, p->domain, q->domain) || !same_schema(k, p->range, q->range) ||
+        !same_monoid(k, p->monoid, q->monoid))
+        return 0;
+    x = cell_image(k, p);
+    y = cell_image(k, q);
+    if (x != NULL || y != NULL)
+        return x != NULL && y != NULL && equal(k, x, y);
+    return memcmp(p->output, q->output, p->length) == 0 && same_next(p, q);
 }
 
 int same_fields(Kernel *k, Column *p, Column *q)
@@ -213,9 +239,71 @@ static unsigned partition(Kernel *k, Schema *p)
     return count;
 }
 
+/* The domain can be each finite type, also one that holds a BOX or a CUT. The
+   function gives its own type, and the bound of the cell is in that type. The
+   image is closed when its normal form has no variable of the scope. */
+static Column *read_image(Kernel *k, Scope *s, Monoid *m, Field *f)
+{
+    CutCell *cell = finite_space(k, sizeof *cell);
+    Column *col = &cell->column;
+    Judgement type = formation(k, s, f->type), j;
+    Code *normal;
+    col->name = f->name.text;
+    col->monoid = m;
+    col->domain = schema_of(eval(k, type.code, environment(s)));
+    if (col->domain == NULL)
+        fault(k, f->type->at, &type_mismatch);
+    j = infer(k, s, f->image);
+    if (j.type->op != K_PI || !equal(k, j.type->a, quotient(k, col->domain)))
+        fault(k, f->image->at, &type_mismatch);
+    col->range = schema_of(apply(k, j.type, fresh(k, j.type->a)));
+    if (col->range == NULL || col->range->shape != BOX || !same_monoid(k, col->range->monoid, m))
+        fault(k, f->image->at, &type_mismatch);
+    cell->image = eval(k, j.code, environment(s));
+    normal = quote(k, cell->image);
+    /* A size is a numeral, so it is not an open variable. */
+    for (; s != NULL; s = s->outer) {
+        spend(k);
+        if (!is_size_entry(s) && mentions(k, normal, s->env->key))
+            fault(k, f->image->at, &image_open);
+    }
+    return col;
+}
+
+/* The type `quot (cell {..}) by (cut M m)`. The arguments are M and m. */
+static Schema *cut_signature(Kernel *k, Scope *s, Term *t, Term **args)
+{
+    Schema *p = make_schema(k, CUT, NULL, NULL, 0);
+    Column **next = &p->fields;
+    Field *f;
+    p->monoid = rule_monoid(k, s, args[0]);
+    p->as.most = size_term(k, s, args[1]);
+    for (f = t->as.quotient.fields; f != NULL; f = f->next) {
+        if (find_field(k, p->fields, f->name.text) != NULL)
+            fault(k, f->name.at, &field_duplicate);
+        if (f->image == NULL)
+            fault(k, f->name.at, &field_function);
+        *next = read_image(k, s, p->monoid, f);
+        next = &(*next)->rest;
+    }
+    return p;
+}
+
+/* A cell with a function needs `cut`. A checked table needs rows. */
+static void refuse_image(Kernel *k, Scope *s, Term *monoid, Field *f)
+{
+    Value *v = eval(k, check(k, s, monoid, monoid_type(k)), environment(s));
+    if (is_literal(v, L_MONOID) && by_rule(v->literal.monoid))
+        fault(k, monoid->at, &cut_expect);
+    concrete_monoid(k, s, monoid);
+    fault(k, f->name.at, &field_missing);
+}
+
 static Schema *signature(Kernel *k, Scope *s, Term *t)
 {
     Field *f;
+    Builtin fn;
+    Term *args[BUILTIN_ARGUMENTS] = {NULL, NULL, NULL, NULL};
     int dual = t->as.quotient.kind == COCELL;
     Schema *p = make_schema(k, dual ? COCELLS : CELLS, NULL, NULL, 0);
     Column **next = &p->fields;
@@ -227,6 +315,12 @@ static Schema *signature(Kernel *k, Scope *s, Term *t)
             fault(k, t->at, &field_limit);
         if (!f->mapped)
             fault(k, f->name.at, &field_missing);
+    }
+    if (!dual && builtin_parts(k, s, t->as.quotient.monoid, &fn, args) && fn == B_CUT)
+        return cut_signature(k, s, t, args);
+    for (f = t->as.quotient.fields; f != NULL; f = f->next) {
+        if (f->image != NULL)
+            refuse_image(k, s, t->as.quotient.monoid, f);
     }
     p->monoid = concrete_monoid(k, s, t->as.quotient.monoid);
     for (f = t->as.quotient.fields; f != NULL; f = f->next) {
@@ -243,15 +337,19 @@ static Schema *signature(Kernel *k, Scope *s, Term *t)
 Judgement quotient_term(Kernel *k, Scope *s, Term *t)
 {
     Judgement j;
+    Schema *made;
     if (t->as.quotient.presentation != NULL) {
         Code *p = check(k, s, t->as.quotient.presentation, presentation_type(k));
         j.code = operation(k, F_QUOT, p, NULL, NULL);
         j.type = universe_value(k, 0);
         return j;
     }
+    made = signature(k, s, t);
+    if (t->form == PRESENT_TERM && made->shape == CUT)
+        fault(k, t->at, &cut_values);
     if (t->form == PRESENT_TERM)
-        return known(k, presentation(k, signature(k, s, t)), presentation_type(k));
-    return known(k, quotient(k, signature(k, s, t)), universe_value(k, 0));
+        return known(k, presentation(k, made), presentation_type(k));
+    return known(k, quotient(k, made), universe_value(k, 0));
 }
 
 static Code *image_of(Kernel *k, Code *h)
@@ -264,39 +362,83 @@ static Code *wrap(Kernel *k, Code *image)
     return operation(k, F_WRAP, image, NULL, NULL);
 }
 
-static Schema *need_cells(Kernel *k, Position at, Value *type)
+/* empty and fold read the histories of a CELLS and of a CUT. */
+static Schema *need_history(Kernel *k, Position at, Value *type)
 {
     Schema *p = type != NULL ? schema_of(type) : NULL;
-    if (p == NULL || p->shape != CELLS)
+    if (p == NULL || (p->shape != CELLS && p->shape != CUT))
         fault(k, at, &cell_expect);
     return p;
 }
 
-/* An expected type goes to the term, because empty needs one. */
-static Judgement history(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
+static Column *need_field(Kernel *k, Schema *p, Token name)
 {
-    Judgement j;
-    if (expected == NULL) {
-        j = infer(k, s, t);
-        need_cells(k, at, j.type);
+    Column *col = find_field(k, p->fields, name.text);
+    if (col == NULL)
+        fault(k, name.at, &cell_field);
+    return col;
+}
+
+/* The same quotient with another bound. */
+Value *cut_of(Kernel *k, Schema *p, uint64_t most)
+{
+    Schema *q = make_schema(k, CUT, NULL, NULL, 0);
+    q->monoid = p->monoid;
+    q->fields = p->fields;
+    q->as.most = most;
+    return quotient(k, q);
+}
+
+/* The bound of a history of the quotient p, or a fault at the position for a
+   history with another monoid, other cells or the same cells in another order. */
+uint64_t cut_most(Kernel *k, Position at, Schema *p, Value *type)
+{
+    Schema *q = schema_of(type);
+    if (q == NULL || q->shape != CUT)
+        fault(k, at, &type_mismatch);
+    require_type(k, at, type, cut_of(k, p, q->as.most));
+    return q->as.most;
+}
+
+/* The bound of the result is the bound of the old history and the bound of the
+   cell. Without a code, h has the expected type of the result, and the old
+   history is checked at the rest of the bound. Thus empty has a type there. The
+   image is a closed function, so it is correct in each scope. */
+static Judgement push_cut(Kernel *k, Scope *s, Term *t, Judgement h)
+{
+    Schema *p = schema_of(h.type);
+    Column *col = need_field(k, p, t->as.operation.name);
+    uint64_t most = col->range->as.most;
+    Code *image;
+    if (h.code != NULL) {
+        h.type = cut_of(k, p, sum_bound(k, t->at, p->as.most, most));
     } else {
-        need_cells(k, at, expected);
-        j.code = check(k, s, t, expected);
-        j.type = expected;
+        if (p->as.most < most)
+            fault(k, t->at, &type_mismatch);
+        h.code = check(k, s, t->as.operation.target, cut_of(k, p, p->as.most - most));
     }
-    return j;
+    image = check(k, s, t->as.operation.arg, quotient(k, col->domain));
+    image = code(k, K_APP, quote(k, cell_image(k, col)), image);
+    h.code = sum_code(k, p->monoid, image, operation(k, F_OPEN, h.code, NULL, NULL));
+    h.code = operation(k, F_SEAL, h.code, NULL, NULL);
+    return h;
 }
 
 Judgement push_term(Kernel *k, Scope *s, Term *t, Value *expected)
 {
-    Token name = t->as.operation.name;
-    Judgement h = history(k, s, t->at, t->as.operation.target, expected);
-    Schema *p = schema_of(h.type);
-    Column *col = find_field(k, p->fields, name.text);
+    Judgement h = {NULL, expected};
+    Schema *p;
+    Column *col;
     Value *v = literal(k, L_COLUMN);
     Code *image;
-    if (col == NULL)
-        fault(k, name.at, &cell_field);
+    if (expected == NULL)
+        h = infer(k, s, t->as.operation.target);
+    p = need_history(k, t->at, h.type);
+    if (p->shape == CUT)
+        return push_cut(k, s, t, h);
+    if (expected != NULL)
+        h.code = check(k, s, t->as.operation.target, expected);
+    col = need_field(k, p, t->as.operation.name);
     v->literal.column = col;
     image = check(k, s, t->as.operation.arg, quotient(k, col->domain));
     image = operation(k, F_IMAGE, constant(k, v), image, NULL);
@@ -306,26 +448,119 @@ Judgement push_term(Kernel *k, Scope *s, Term *t, Value *expected)
 
 Judgement empty_term(Kernel *k, Position at, Value *expected)
 {
-    Schema *p = need_cells(k, at, expected);
+    Schema *p = need_history(k, at, expected);
     Judgement j;
-    j.code = wrap(k, constant(k, monoid_unit(k, p->monoid)));
+    if (p->shape == CUT)
+        j.code = operation(k, F_SEAL, constant(k, zero_value(k, p->monoid)), NULL, NULL);
+    else
+        j.code = wrap(k, constant(k, monoid_unit(k, p->monoid)));
     j.type = expected;
     return j;
 }
 
+/* A program can declare its own empty, and that name comes first. */
+static int is_empty(Kernel *k, Scope *s, Term *t)
+{
+    Text empty = {"empty", 5};
+    return t->form == ATOM && t->as.atom.kind == NAME && same_text(t->as.atom.text, empty)
+        && !is_declared(k, s, empty);
+}
+
+/* True when infer gives this history a type. The bound of empty and of widen
+   comes from the expected type. The test reads the text, because a fault ends
+   the check. */
+static int has_bound(Kernel *k, Scope *s, Term *t)
+{
+    Term *args[BUILTIN_ARGUMENTS] = {NULL, NULL, NULL, NULL};
+    Builtin fn = B_ONE;
+    int found = 1;
+    enter(k);
+    spend(k);
+    if (t->form == LET_TERM) {
+        /* Only names matter here. A local empty or widen hides the built-in. */
+        Env env = {0};
+        Scope local = {.outer = s, .name = t->as.local.name, .env = &env};
+        found = has_bound(k, &local, t->as.local.body);
+    } else if (t->form == PUSH_TERM)
+        found = has_bound(k, s, t->as.operation.target);
+    else if (is_empty(k, s, t))
+        found = 0;
+    else if (builtin_parts(k, s, t, &fn, args)) {
+        switch (fn) {
+        case B_WIDEN:
+            found = 0;
+            break;
+        case B_REPEAT:
+            found = has_bound(k, s, args[1]);
+            break;
+        case B_APPEND:
+            found = has_bound(k, s, args[0]) && has_bound(k, s, args[1]);
+            break;
+        default:
+            break;
+        }
+    }
+    leave(k);
+    return found;
+}
+
+/* The bound of the result is the sum of the bounds. Without a code, h has the
+   expected type of the result: one part gives its own bound, and the other part
+   is checked at the rest. Thus empty and widen have a type there. */
+static Judgement append_cut(Kernel *k, Scope *s, Position at, Term **args, Judgement h)
+{
+    Schema *p = schema_of(h.type);
+    Code *part[2] = {h.code, NULL};
+    Judgement own;
+    uint64_t most;
+    unsigned i = 1;
+    if (h.code == NULL) {
+        i = has_bound(k, s, args[0]) ? 0 : 1;
+        if (i == 1 && !has_bound(k, s, args[1]))
+            fault(k, at, &type_mismatch);
+    }
+    own = infer(k, s, args[i]);
+    most = cut_most(k, args[i]->at, p, own.type);
+    part[i] = own.code;
+    if (h.code != NULL) {
+        h.type = cut_of(k, p, sum_bound(k, at, p->as.most, most));
+    } else {
+        if (p->as.most < most)
+            fault(k, at, &type_mismatch);
+        part[1 - i] = check(k, s, args[1 - i], cut_of(k, p, p->as.most - most));
+    }
+    part[0] = operation(k, F_OPEN, part[0], NULL, NULL);
+    part[1] = operation(k, F_OPEN, part[1], NULL, NULL);
+    h.code = operation(k, F_SEAL, sum_code(k, p->monoid, part[0], part[1]), NULL, NULL);
+    return h;
+}
+
 Judgement append_term(Kernel *k, Scope *s, Position at, Term **args, Value *expected)
 {
-    Judgement h = history(k, s, at, args[0], expected);
-    Code *next = check(k, s, args[1], h.type);
+    Judgement h = {NULL, expected};
+    Code *next;
+    if (expected == NULL)
+        h = infer(k, s, args[0]);
+    if (need_history(k, at, h.type)->shape == CUT)
+        return append_cut(k, s, at, args, h);
+    if (expected != NULL)
+        h.code = check(k, s, args[0], expected);
+    next = check(k, s, args[1], h.type);
     h.code = wrap(k, product_code(k, schema_of(h.type)->monoid, image_of(k, h.code), image_of(k, next)));
     return h;
 }
 
 Judgement fold_term(Kernel *k, Scope *s, Position at, Term *t)
 {
-    Judgement h = history(k, s, at, t, NULL);
-    h.code = image_of(k, h.code);
-    h.type = carrier(k, schema_of(h.type)->monoid);
+    Judgement h = infer(k, s, t);
+    Schema *p = need_history(k, at, h.type);
+    if (p->shape == CUT) {
+        h.code = operation(k, F_OPEN, h.code, NULL, NULL);
+        h.type = box_of(k, p->monoid, p->as.most);
+    } else {
+        h.code = image_of(k, h.code);
+        h.type = carrier(k, p->monoid);
+    }
     return h;
 }
 
@@ -376,7 +611,7 @@ Judgement observe_term(Kernel *k, Scope *s, Term *t)
 }
 
 /* A bound variable has its own key, so it is never the variable of the key. */
-static int mentions(Kernel *k, Code *e, unsigned key)
+int mentions(Kernel *k, Code *e, unsigned key)
 {
     int found;
     if (e == NULL)
@@ -395,9 +630,9 @@ static Scope *open_variable(Kernel *k, Scope *s, Code *e)
 {
     if (e->op != K_VAR)
         return NULL;
-    for (; s != NULL && s->env->key != e->key; s = s->outer)
+    for (; s != NULL && !is_size_entry(s) && s->env->key != e->key; s = s->outer)
         spend(k);
-    return s != NULL && s->definition == NULL ? s : NULL;
+    return s != NULL && !is_size_entry(s) && s->definition == NULL ? s : NULL;
 }
 
 /* A path between elements of a finite type, by the cases of a variable i of a
@@ -427,6 +662,8 @@ static Judgement split_term(Kernel *k, Scope *s, Term *t, Judgement j, Value *ex
     member = apply(k, expected->a, fresh(k, &k->interval));
     if (schema_of(member) == NULL || !equal(k, member, apply(k, expected->a, &k->zero)))
         fault(k, t->at, &type_mismatch);
+    if (schema_of(member)->shape == CUT)
+        fault(k, t->at, &cut_values);
     for (inner = s; inner != own; inner = inner->outer) {
         spend(k);
         if (mentions(k, inner->domain, j.code->key) || mentions(k, inner->definition, j.code->key))
@@ -494,6 +731,8 @@ Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected)
         j.code = operation(k, F_QUOT, j.code, NULL, NULL);
     else {
         Schema *result = schema_of(expected);
+        if (result != NULL && result->shape == CUT)
+            fault(k, t->at, &cut_values);
         if (result != NULL && result->count->form == OPAQUE)
             j.code->result_type = expected;
     }
@@ -631,6 +870,7 @@ static unsigned rank_value(Kernel *k, Schema *p, Value *v)
         break;
     case SQUASH:
     case BOX:
+    case CUT:
         break;
     }
     /* A type with one element has eta. */
@@ -700,6 +940,7 @@ Value *element(Kernel *k, Schema *p, unsigned rank)
         v = reduce_finite(k, F_SQUASH, NULL, NULL, NULL);
         break;
     case BOX:
+    case CUT:
         exhausted(k);
         break;
     case INDEXED:

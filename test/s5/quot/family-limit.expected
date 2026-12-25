@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":12,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":11,"families_unused":1},"diagnostics":[{"code":"FAMILY_LIMIT","def":"A","line":12,"col":17,"message":"too many expansions in one check","hint":"use fewer different sizes","family":{"name":"F10","sizes":[1],"line":11,"col":54}}]}

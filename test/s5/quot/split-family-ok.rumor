@@ -1,0 +1,7 @@
+def r : Path Type (Fin 2) (Fin 2) := refl
+def u : Path (Fin 2) 0 0 := refl
+def a : (i : Fin 2) -> PathP (fun (t : I) => at r t) i (select i {0, 1}) := fun (i : Fin 2) =>
+  select i {refl, refl}
+def b : (i : Fin 2) -> PathP (fun (t : I) => select (at u t) {Fin 2, Fin 3}) 0 0 := fun (i : Fin 2) =>
+  select i {refl, refl}
+law c : Path (Fin 2) (at (a 1) 0) 1 := refl

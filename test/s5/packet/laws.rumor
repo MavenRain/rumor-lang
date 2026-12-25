@@ -1,0 +1,287 @@
+import "../../../std/packet.rumor" (Dyadic, Node, Coeff, Row, Rows, Gen, Mean, Packet, Ends,
+  wide, wide_number, src, tgt, const, ones, basis_1, basis_2, native, one_node, hold, zero, raise, add, combine, scale, flip,
+  packet.join, packet.hcomp, row_at, mean_row, mean, mid, mid_coeff, cls, ends.unit, ends.flip, ends.join)
+
+-- The laws of the packet model. The type of a law is a path, so the variables and the path hypotheses are arguments of both functions.
+-- Sizes: generation 7, hop cap 5, k = 1 (k = 2 for a mean), s = 1, exponent 0, one segment, bound 3.
+-- A law named NAME_c checks the left side of NAME at closed data.
+-- A numeral x in a type with exponent e is the number x / 2^e.
+
+-- Short names.
+def P (n : Size) (m : Size) : Type := Packet 7 5 1 1 n 0 m
+def K (m : Size) : Type := Packet 7 5 2 1 1 0 m
+def C (n : Size) (a : Size) (c : Size) : Type := Coeff n a c
+def R (a : Size) (m : Size) : Type := Row 1 1 a m
+def E : Type := Ends 7 5 1 1 0 3
+def H : Type := Gen 2 1
+def full (n : Size) (m : Size) : P n m := push row (table (fun (i : Node n) => table (fun (j : Fin 2) => m))) empty
+
+-- Closed rows, vectors and packets. The arguments have types, so concat infers its lengths.
+def pair_row (e : Size) (m : Size) : Dyadic e m -> Dyadic e m -> Row 1 1 e m :=
+  fun (x : Dyadic e m) => fun (y : Dyadic e m) => concat (table (fun (j : Fin 1) => x)) (table (fun (j : Fin 1) => y))
+def rows_2 (e : Size) (m : Size) : Row 1 1 e m -> Row 1 1 e m -> Rows 1 1 1 e m :=
+  fun (x : Row 1 1 e m) => fun (y : Row 1 1 e m) => concat (table (fun (i : Fin 1) => x)) (table (fun (i : Fin 1) => y))
+def rows_3 (e : Size) (m : Size) : Row 1 1 e m -> Row 1 1 e m -> Row 1 1 e m -> Rows 1 1 2 e m :=
+  fun (x : Row 1 1 e m) => fun (y : Row 1 1 e m) => fun (z : Row 1 1 e m) => concat (rows_2 e m x y) (table (fun (i : Fin 1) => z))
+def packet_2 (e : Size) (m : Size) : Row 1 1 e m -> Row 1 1 e m -> Packet 7 5 1 1 1 e m :=
+  fun (x : Row 1 1 e m) => fun (y : Row 1 1 e m) => push row (rows_2 e m x y) empty
+def packet_3 (e : Size) (m : Size) : Row 1 1 e m -> Row 1 1 e m -> Row 1 1 e m -> Packet 7 5 1 1 2 e m :=
+  fun (x : Row 1 1 e m) => fun (y : Row 1 1 e m) => fun (z : Row 1 1 e m) => push row (rows_3 e m x y z) empty
+def ends_2 : R 0 3 -> R 0 3 -> E := fun (x : R 0 3) => fun (y : R 0 3) => push ends (rows_2 0 3 x y) empty
+def numbers_2 (a : Size) (c : Size) : Dyadic a c -> Dyadic a c -> Coeff 1 a c :=
+  fun (x : Dyadic a c) => fun (y : Dyadic a c) => concat (table (fun (i : Fin 1) => x)) (table (fun (i : Fin 1) => y))
+def numbers_3 (a : Size) (c : Size) : Dyadic a c -> Dyadic a c -> Dyadic a c -> Coeff 2 a c :=
+  fun (x : Dyadic a c) => fun (y : Dyadic a c) => fun (z : Dyadic a c) => concat (numbers_2 a c x y) (table (fun (i : Fin 1) => z))
+def column_2 (e : Size) (m : Size) : Dyadic e m -> Dyadic e m -> box (power 2 (power 1 (grid e))) m :=
+  fun (x : Dyadic e m) => fun (y : Dyadic e m) => concat (table (fun (i : Fin 1) => table (fun (j : Fin 1) => x))) (table (fun (i : Fin 1) => table (fun (j : Fin 1) => y)))
+def triple_row : Dyadic 0 3 -> Dyadic 0 3 -> Dyadic 0 3 -> Row 2 1 0 3 :=
+  fun (x : Dyadic 0 3) => fun (y : Dyadic 0 3) => fun (z : Dyadic 0 3) => concat (pair_row 0 3 x y) (table (fun (j : Fin 1) => z))
+
+-- The rows [1 2], [0 3], [2 -2] and [3 3]. p0 is a / b, q1 is b / c, r1 is c / d, so p0, q1 and r1 can be joined.
+def row_a : R 0 3 := pair_row 0 3 1 2
+def row_b : R 0 3 := pair_row 0 3 0 3
+def row_c : R 0 3 := pair_row 0 3 2 (minus 2)
+def row_d : R 0 3 := pair_row 0 3 3 3
+def p0 : P 1 3 := packet_2 0 3 row_a row_b
+def q0 : P 1 3 := packet_2 0 3 (pair_row 0 3 3 0) (pair_row 0 3 (minus 1) 1)
+def r0 : P 1 3 := packet_2 0 3 (pair_row 0 3 1 1) (pair_row 0 3 1 1)
+def q1 : P 1 3 := packet_2 0 3 row_b row_c
+def r1 : P 1 3 := packet_2 0 3 row_c row_d
+def one_a : P 0 3 := one_node 7 5 1 1 0 3 row_a
+def one_b : P 0 3 := one_node 7 5 1 1 0 3 row_b
+def ends_ab : E := ends_2 row_a row_b
+def ends_bc : E := ends_2 row_b row_c
+def ends_cd : E := ends_2 row_c row_d
+def u0 (a : Size) : C 1 a 2 := numbers_2 a 2 2 (minus 1)
+def v0 : C 1 0 2 := numbers_2 0 2 1 1
+def w0 (a : Size) : C 2 a 2 := numbers_3 a 2 1 2 0
+def p2 : K 3 := push row (concat (table (fun (i : Fin 1) => triple_row 1 2 0)) (table (fun (i : Fin 1) => triple_row 0 3 0))) empty
+def q2 : K 3 := push row (concat (table (fun (i : Fin 1) => triple_row 3 0 0)) (table (fun (i : Fin 1) => triple_row (minus 1) 1 0))) empty
+def G0 : H := column_2 0 255 5 7
+
+-- L1: the packets of one shape have a sum with zero and inverse, and scale respects it.
+law add_comm : Path ((p : P 1 3) -> (q : P 1 3) -> P 1 6)
+  (fun (p : P 1 3) => fun (q : P 1 3) => add 7 5 1 1 1 0 3 3 p q)
+  (fun (p : P 1 3) => fun (q : P 1 3) => add 7 5 1 1 1 0 3 3 q p) := refl
+law add_comm_c : Path (P 1 6) (add 7 5 1 1 1 0 3 3 p0 q0) (packet_2 0 6 (pair_row 0 6 4 2) (pair_row 0 6 (minus 1) 4)) := refl
+law add_assoc : Path ((p : P 1 3) -> (q : P 1 3) -> (r : P 1 3) -> P 1 9)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (r : P 1 3) => add 7 5 1 1 1 0 6 3 (add 7 5 1 1 1 0 3 3 p q) r)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (r : P 1 3) => add 7 5 1 1 1 0 3 6 p (add 7 5 1 1 1 0 3 3 q r)) := refl
+law add_assoc_c : Path (P 1 9) (add 7 5 1 1 1 0 6 3 (add 7 5 1 1 1 0 3 3 p0 q0) r0) (packet_2 0 9 (pair_row 0 9 5 3) (pair_row 0 9 0 5)) := refl
+law add_zero : Path ((p : P 1 3) -> P 1 3)
+  (fun (p : P 1 3) => add 7 5 1 1 1 0 3 0 p (zero 7 5 1 1 1 0))
+  (fun (p : P 1 3) => p) := refl
+law add_zero_c : Path (P 1 3) (add 7 5 1 1 1 0 3 0 p0 (zero 7 5 1 1 1 0)) p0 := refl
+law add_inverse : Path ((p : P 1 3) -> P 1 6)
+  (fun (p : P 1 3) => add 7 5 1 1 1 0 3 3 p (scale 7 5 1 1 1 0 0 1 3 (minus (ones 1)) p))
+  (fun (p : P 1 3) => raise 7 5 1 1 1 0 0 6 (zero 7 5 1 1 1 0)) := refl
+law add_inverse_c : Path (P 1 6) (add 7 5 1 1 1 0 3 3 p0 (scale 7 5 1 1 1 0 0 1 3 (minus (ones 1)) p0)) (packet_2 0 6 (pair_row 0 6 0 0) (pair_row 0 6 0 0)) := refl
+law scale_add : Path ((u : C 1 0 2) -> (p : P 1 3) -> (q : P 1 3) -> P 1 12)
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => scale 7 5 1 1 1 0 0 2 6 u (add 7 5 1 1 1 0 3 3 p q))
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => add 7 5 1 1 1 0 6 6 (scale 7 5 1 1 1 0 0 2 3 u p) (scale 7 5 1 1 1 0 0 2 3 u q)) := refl
+law scale_add_c : Path (P 1 12) (scale 7 5 1 1 1 0 0 2 6 (u0 0) (add 7 5 1 1 1 0 3 3 p0 q0)) (packet_2 0 12 (pair_row 0 12 8 4) (pair_row 0 12 1 (minus 4))) := refl
+law scale_sum : Path ((u : C 1 0 2) -> (v : C 1 0 2) -> (p : P 1 3) -> P 1 12)
+  (fun (u : C 1 0 2) => fun (v : C 1 0 2) => fun (p : P 1 3) => scale 7 5 1 1 1 0 0 4 3 (times (power 2 (grid 0)) u v) p)
+  (fun (u : C 1 0 2) => fun (v : C 1 0 2) => fun (p : P 1 3) => add 7 5 1 1 1 0 6 6 (scale 7 5 1 1 1 0 0 2 3 u p) (scale 7 5 1 1 1 0 0 2 3 v p)) := refl
+law scale_sum_c : Path (P 1 12) (scale 7 5 1 1 1 0 0 4 3 (times (power 2 (grid 0)) (u0 0) v0) p0) (packet_2 0 12 (pair_row 0 12 3 6) (pair_row 0 12 0 0)) := refl
+law scale_product : Path ((u : C 1 0 2) -> (v : C 1 0 2) -> (p : P 1 3) -> P 1 12)
+  (fun (u : C 1 0 2) => fun (v : C 1 0 2) => fun (p : P 1 3) => scale 7 5 1 1 1 0 0 4 3 (table (fun (i : Node 1) => repeat (nth u i) (nth v i))) p)
+  (fun (u : C 1 0 2) => fun (v : C 1 0 2) => fun (p : P 1 3) => scale 7 5 1 1 1 0 0 2 6 u (scale 7 5 1 1 1 0 0 2 3 v p)) := refl
+law scale_product_c : Path (P 1 12) (scale 7 5 1 1 1 0 0 4 3 (table (fun (i : Node 1) => repeat (nth (u0 0) i) (nth v0 i))) p0) (packet_2 0 12 (pair_row 0 12 2 4) (pair_row 0 12 0 (minus 3))) := refl
+law scale_one : Path ((p : P 1 3) -> P 1 3)
+  (fun (p : P 1 3) => scale 7 5 1 1 1 0 0 1 3 (ones 1) p)
+  (fun (p : P 1 3) => p) := refl
+law scale_one_c : Path (P 1 3) (scale 7 5 1 1 1 0 0 1 3 (ones 1) p0) p0 := refl
+
+-- L2 for k = 2: the mean of p + u * q is the mean of p + u * the mean of q, at each node and at a point of a segment.
+-- The coefficients have exponent 0 (a0) or 1 (a1). For a1, wide puts the two parts at one exponent.
+law mean_nodes_a0 : Path ((u : C 1 0 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> box (power 2 (power 1 (grid 0))) 4590)
+  (fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => table (fun (i : Node 1) => mean 7 5 1 1 0 9 (combine 7 5 2 1 1 0 0 2 3 3 u p q) G i))
+  (fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => table (fun (i : Node 1) => times (power 1 (grid 0)) (wide 1 0 0 1530 1530 (mean 7 5 1 1 0 3 p G i)) (repeat (nth u i) (mean 7 5 1 1 0 3 q G i)))) := refl
+law mean_nodes_a0_c : Path (box (power 2 (power 1 (grid 0))) 4590) (table (fun (i : Node 1) => mean 7 5 1 1 0 9 (combine 7 5 2 1 1 0 0 2 3 3 (u0 0) p2 q2) G0 i)) (column_2 0 4590 49 19) := refl
+law mean_nodes_a1 : Path ((u : C 1 1 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> box (power 2 (power 1 (grid 1))) 6120)
+  (fun (u : C 1 1 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => table (fun (i : Node 1) => mean 7 5 1 1 1 12 (combine 7 5 2 1 1 0 1 2 3 3 u p q) G i))
+  (fun (u : C 1 1 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => table (fun (i : Node 1) => times (power 1 (grid 1)) (wide 1 0 1 1530 3060 (mean 7 5 1 1 0 3 p G i)) (repeat (nth u i) (mean 7 5 1 1 0 3 q G i)))) := refl
+law mean_nodes_a1_c : Path (box (power 2 (power 1 (grid 1))) 6120) (table (fun (i : Node 1) => mean 7 5 1 1 1 12 (combine 7 5 2 1 1 0 1 2 3 3 (u0 1) p2 q2) G0 i)) (column_2 1 6120 68 40) := refl
+law mean_between_a0 : Path ((c : Dyadic 0 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> (t : Dyadic 1 2) -> Mean 1 1 54)
+  (fun (c : Dyadic 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (t : Dyadic 1 2) => mean_row 1 1 54 (mid 7 5 2 1 1 0 9 1 (combine 7 5 2 1 1 0 0 2 3 3 (const 1 0 2 c) p q) 0 t) G)
+  (fun (c : Dyadic 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (t : Dyadic 1 2) => times (power 1 (grid 1)) (wide 1 1 0 9180 9180 (mean_row 1 1 18 (mid 7 5 2 1 1 0 3 1 p 0 t) G)) (repeat c (mean_row 1 1 18 (mid 7 5 2 1 1 0 3 1 q 0 t) G))) := refl
+law mean_between_a0_c : Path (Mean 1 1 54) (mean_row 1 1 54 (mid 7 5 2 1 1 0 9 1 (combine 7 5 2 1 1 0 0 2 3 3 (const 1 0 2 2) p2 q2) 0 1) G0) (table (fun (j : Fin 1) => 74)) := refl
+law mean_between_a1 : Path ((c : Dyadic 1 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> (t : Dyadic 1 2) -> Mean 1 2 72)
+  (fun (c : Dyadic 1 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (t : Dyadic 1 2) => mean_row 1 2 72 (mid 7 5 2 1 1 1 12 1 (combine 7 5 2 1 1 0 1 2 3 3 (const 1 1 2 c) p q) 0 t) G)
+  (fun (c : Dyadic 1 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (t : Dyadic 1 2) => times (power 1 (grid 2)) (wide 1 1 1 9180 18360 (mean_row 1 1 18 (mid 7 5 2 1 1 0 3 1 p 0 t) G)) (repeat c (mean_row 1 1 18 (mid 7 5 2 1 1 0 3 1 q 0 t) G))) := refl
+law mean_between_a1_c : Path (Mean 1 2 72) (mean_row 1 2 72 (mid 7 5 2 1 1 1 12 1 (combine 7 5 2 1 1 0 1 2 3 3 (const 1 1 2 2) p2 q2) 0 1) G0) (table (fun (j : Fin 1) => 114)) := refl
+law mean_native : Path ((G : H) -> box (power 2 (power 1 (grid 0))) 130050)
+  (fun (G : H) => table (fun (j : Fin 2) => mean 7 5 1 0 0 255 (native 7 5 2 1 basis_2 G j) G 0))
+  (fun (G : H) => table (fun (j : Fin 2) => wide 1 0 0 255 130050 (nth G j))) := refl
+law mean_native_c : Path (box (power 2 (power 1 (grid 0))) 130050) (table (fun (j : Fin 2) => mean 7 5 1 0 0 255 (native 7 5 2 1 basis_2 G0 j) G0 0)) (column_2 0 130050 5 7) := refl
+
+-- The same two facts for the rows, without a mean. The law for the nodes repeats the definition of combine.
+law rows_nodes_a0 : Path ((u : C 1 0 2) -> (p : P 1 3) -> (q : P 1 3) -> Rows 1 1 1 0 9)
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => table (fun (i : Node 1) => row_at 7 5 1 1 1 0 9 (combine 7 5 1 1 1 0 0 2 3 3 u p q) i))
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => table (fun (i : Node 1) => times (power 2 (grid 0)) (wide 2 0 0 3 3 (row_at 7 5 1 1 1 0 3 p i)) (repeat (nth u i) (row_at 7 5 1 1 1 0 3 q i)))) := refl
+law rows_nodes_a0_c : Path (Rows 1 1 1 0 9) (table (fun (i : Node 1) => row_at 7 5 1 1 1 0 9 (combine 7 5 1 1 1 0 0 2 3 3 (u0 0) p0 q0) i)) (rows_2 0 9 (pair_row 0 9 7 2) (pair_row 0 9 1 2)) := refl
+law rows_nodes_a1 : Path ((u : C 1 1 2) -> (p : P 1 3) -> (q : P 1 3) -> Rows 1 1 1 1 12)
+  (fun (u : C 1 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => table (fun (i : Node 1) => row_at 7 5 1 1 1 1 12 (combine 7 5 1 1 1 0 1 2 3 3 u p q) i))
+  (fun (u : C 1 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => table (fun (i : Node 1) => times (power 2 (grid 1)) (wide 2 0 1 3 6 (row_at 7 5 1 1 1 0 3 p i)) (repeat (nth u i) (row_at 7 5 1 1 1 0 3 q i)))) := refl
+law rows_nodes_a1_c : Path (Rows 1 1 1 1 12) (table (fun (i : Node 1) => row_at 7 5 1 1 1 1 12 (combine 7 5 1 1 1 0 1 2 3 3 (u0 1) p0 q0) i)) (rows_2 1 12 (pair_row 1 12 8 4) (pair_row 1 12 1 5)) := refl
+law rows_between_a0 : Path ((c : Dyadic 0 2) -> (p : P 1 3) -> (q : P 1 3) -> (t : Dyadic 1 2) -> R 1 54)
+  (fun (c : Dyadic 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (t : Dyadic 1 2) => mid 7 5 1 1 1 0 9 1 (combine 7 5 1 1 1 0 0 2 3 3 (const 1 0 2 c) p q) 0 t)
+  (fun (c : Dyadic 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (t : Dyadic 1 2) => times (power 2 (grid 1)) (wide 2 1 0 18 18 (mid 7 5 1 1 1 0 3 1 p 0 t)) (repeat c (mid 7 5 1 1 1 0 3 1 q 0 t))) := refl
+law rows_between_a0_c : Path (R 1 54) (mid 7 5 1 1 1 0 9 1 (combine 7 5 1 1 1 0 0 2 3 3 (const 1 0 2 2) p0 q0) 0 1) (pair_row 1 54 5 7) := refl
+law rows_between_a1 : Path ((c : Dyadic 1 2) -> (p : P 1 3) -> (q : P 1 3) -> (t : Dyadic 1 2) -> R 2 72)
+  (fun (c : Dyadic 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (t : Dyadic 1 2) => mid 7 5 1 1 1 1 12 1 (combine 7 5 1 1 1 0 1 2 3 3 (const 1 1 2 c) p q) 0 t)
+  (fun (c : Dyadic 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (t : Dyadic 1 2) => times (power 2 (grid 2)) (wide 2 1 1 18 36 (mid 7 5 1 1 1 0 3 1 p 0 t)) (repeat c (mid 7 5 1 1 1 0 3 1 q 0 t))) := refl
+law rows_between_a1_c : Path (R 2 72) (mid 7 5 1 1 1 1 12 1 (combine 7 5 1 1 1 0 1 2 3 3 (const 1 1 2 2) p0 q0) 0 1) (pair_row 2 72 6 12) := refl
+
+-- L2 at an open node and at an open segment. An open index stops the evaluation, so select splits it: branch i is checked with that value.
+def rows_open_at : (u : C 1 0 2) -> (p : P 1 3) -> (q : P 1 3) -> (i : Node 1) -> Path (R 0 9) (row_at 7 5 1 1 1 0 9 (combine 7 5 1 1 1 0 0 2 3 3 u p q) i) (times (power 2 (grid 0)) (wide 2 0 0 3 3 (row_at 7 5 1 1 1 0 3 p i)) (repeat (nth u i) (row_at 7 5 1 1 1 0 3 q i)))
+  := fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (i : Node 1) => select i {refl, refl}
+law rows_open : Path ((u : C 1 0 2) -> (p : P 1 3) -> (q : P 1 3) -> (i : Node 1) -> R 0 9)
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (i : Node 1) => row_at 7 5 1 1 1 0 9 (combine 7 5 1 1 1 0 0 2 3 3 u p q) i)
+  (fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (i : Node 1) => times (power 2 (grid 0)) (wide 2 0 0 3 3 (row_at 7 5 1 1 1 0 3 p i)) (repeat (nth u i) (row_at 7 5 1 1 1 0 3 q i)))
+  := line (j : I) => fun (u : C 1 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (i : Node 1) => at (rows_open_at u p q i) j
+def mean_nodes_open_at : (u : C 1 0 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> (i : Node 1) -> Path (Mean 1 0 9) (mean 7 5 1 1 0 9 (combine 7 5 2 1 1 0 0 2 3 3 u p q) G i) (times (power 1 (grid 0)) (wide 1 0 0 1530 1530 (mean 7 5 1 1 0 3 p G i)) (repeat (nth u i) (mean 7 5 1 1 0 3 q G i)))
+  := fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (i : Node 1) => select i {refl, refl}
+law mean_nodes_open : Path ((u : C 1 0 2) -> (p : K 3) -> (q : K 3) -> (G : H) -> (i : Node 1) -> Mean 1 0 9)
+  (fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (i : Node 1) => mean 7 5 1 1 0 9 (combine 7 5 2 1 1 0 0 2 3 3 u p q) G i)
+  (fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (i : Node 1) => times (power 1 (grid 0)) (wide 1 0 0 1530 1530 (mean 7 5 1 1 0 3 p G i)) (repeat (nth u i) (mean 7 5 1 1 0 3 q G i)))
+  := line (j : I) => fun (u : C 1 0 2) => fun (p : K 3) => fun (q : K 3) => fun (G : H) => fun (i : Node 1) => at (mean_nodes_open_at u p q G i) j
+def mean_between_open_at : (c : Dyadic 0 2) -> (p : Packet 7 5 2 1 2 0 3) -> (q : Packet 7 5 2 1 2 0 3) -> (G : H) -> (i : Fin 2) -> (t : Dyadic 1 2) -> Path (Mean 1 1 54) (mean_row 1 1 54 (mid 7 5 2 1 2 0 9 1 (combine 7 5 2 1 2 0 0 2 3 3 (const 2 0 2 c) p q) i t) G) (times (power 1 (grid 1)) (wide 1 1 0 9180 9180 (mean_row 1 1 18 (mid 7 5 2 1 2 0 3 1 p i t) G)) (repeat c (mean_row 1 1 18 (mid 7 5 2 1 2 0 3 1 q i t) G)))
+  := fun (c : Dyadic 0 2) => fun (p : Packet 7 5 2 1 2 0 3) => fun (q : Packet 7 5 2 1 2 0 3) => fun (G : H) => fun (i : Fin 2) => fun (t : Dyadic 1 2) => select i {refl, refl}
+law mean_between_open : Path ((c : Dyadic 0 2) -> (p : Packet 7 5 2 1 2 0 3) -> (q : Packet 7 5 2 1 2 0 3) -> (G : H) -> (i : Fin 2) -> (t : Dyadic 1 2) -> Mean 1 1 54)
+  (fun (c : Dyadic 0 2) => fun (p : Packet 7 5 2 1 2 0 3) => fun (q : Packet 7 5 2 1 2 0 3) => fun (G : H) => fun (i : Fin 2) => fun (t : Dyadic 1 2) => mean_row 1 1 54 (mid 7 5 2 1 2 0 9 1 (combine 7 5 2 1 2 0 0 2 3 3 (const 2 0 2 c) p q) i t) G)
+  (fun (c : Dyadic 0 2) => fun (p : Packet 7 5 2 1 2 0 3) => fun (q : Packet 7 5 2 1 2 0 3) => fun (G : H) => fun (i : Fin 2) => fun (t : Dyadic 1 2) => times (power 1 (grid 1)) (wide 1 1 0 9180 9180 (mean_row 1 1 18 (mid 7 5 2 1 2 0 3 1 p i t) G)) (repeat c (mean_row 1 1 18 (mid 7 5 2 1 2 0 3 1 q i t) G)))
+  := line (j : I) => fun (c : Dyadic 0 2) => fun (p : Packet 7 5 2 1 2 0 3) => fun (q : Packet 7 5 2 1 2 0 3) => fun (G : H) => fun (i : Fin 2) => fun (t : Dyadic 1 2) => at (mean_between_open_at c p q G i t) j
+def mean_native_open_at : (G : H) -> (j : Fin 2) -> Path (Mean 1 0 255) (mean 7 5 1 0 0 255 (native 7 5 2 1 basis_2 G j) G 0) (wide 1 0 0 255 130050 (nth G j))
+  := fun (G : H) => fun (j : Fin 2) => select j {refl, refl}
+law mean_native_open : Path ((G : H) -> (j : Fin 2) -> Mean 1 0 255)
+  (fun (G : H) => fun (j : Fin 2) => mean 7 5 1 0 0 255 (native 7 5 2 1 basis_2 G j) G 0)
+  (fun (G : H) => fun (j : Fin 2) => wide 1 0 0 255 130050 (nth G j))
+  := line (i : I) => fun (G : H) => fun (j : Fin 2) => at (mean_native_open_at G j) i
+
+-- L3: the join is associative and has units, and flip is its own inverse and turns a join around.
+-- b1 and b0: the packet in the middle has one segment or no segment. The hypothesis w is about the join of p and q,
+-- because for b0 the last row of that join is the last row of p.
+law join_assoc_b1 : Path ((p : P 1 3) -> (q : P 1 3) -> (r : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 q) (src 7 5 1 1 1 0 3 r)) -> (w : Path (R 0 3) (tgt 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) -> P 3 3)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (r : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 q) (src 7 5 1 1 1 0 3 r)) => fun (w : Path (R 0 3) (tgt 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) => packet.join 7 5 1 1 2 1 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x) r w)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (r : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 q) (src 7 5 1 1 1 0 3 r)) => fun (w : Path (R 0 3) (tgt 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) => packet.join 7 5 1 1 1 2 0 3 p (packet.join 7 5 1 1 1 1 0 3 q r y) x) := refl
+law join_assoc_b1_c : Path (P 3 3) (packet.join 7 5 1 1 2 1 0 3 (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl) r1 refl) (push row (concat (rows_2 0 3 row_a row_b) (rows_2 0 3 row_c row_d)) empty) := refl
+law join_assoc_b0 : Path ((p : P 1 3) -> (q : P 0 3) -> (r : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) -> (y : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 r)) -> (w : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) -> P 2 3)
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (r : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 r)) => fun (w : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) => packet.join 7 5 1 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x) r w)
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (r : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 r)) => fun (w : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) => packet.join 7 5 1 1 1 1 0 3 p (packet.join 7 5 1 1 0 1 0 3 q r y) x) := refl
+law join_assoc_b0_c : Path (P 2 3) (packet.join 7 5 1 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p0 one_b refl) q1 refl) (packet_3 0 3 row_a row_b row_c) := refl
+law join_right : Path ((p : P 1 3) -> (q : P 0 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) -> P 1 3)
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => packet.join 7 5 1 1 1 0 0 3 p q x)
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => p) := refl
+law join_right_c : Path (P 1 3) (packet.join 7 5 1 1 1 0 0 3 p0 one_b refl) p0 := refl
+law join_left : Path ((p : P 1 3) -> P 1 3)
+  (fun (p : P 1 3) => packet.join 7 5 1 1 0 1 0 3 (one_node 7 5 1 1 0 3 (src 7 5 1 1 1 0 3 p)) p refl)
+  (fun (p : P 1 3) => p) := refl
+law join_left_c : Path (P 1 3) (packet.join 7 5 1 1 0 1 0 3 (one_node 7 5 1 1 0 3 (src 7 5 1 1 1 0 3 p0)) p0 refl) p0 := refl
+law join_left_any : Path ((q : P 0 3) -> (p : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 p)) -> P 1 3)
+  (fun (q : P 0 3) => fun (p : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 p)) => packet.join 7 5 1 1 0 1 0 3 q p x)
+  (fun (q : P 0 3) => fun (p : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 p)) => p)
+  := line (i : I) => fun (q : P 0 3) => fun (p : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 p)) => push row (concat (table (fun (j : Fin 1) => at x i)) (pick (fold p) 1 1 1)) empty
+law join_left_any_c : Path (P 1 3) (packet.join 7 5 1 1 0 1 0 3 one_a p0 refl) p0 := refl
+law flip_flip : Path ((p : P 1 3) -> P 1 3)
+  (fun (p : P 1 3) => flip 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))
+  (fun (p : P 1 3) => p) := refl
+law flip_flip_c : Path (P 1 3) (flip 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p0)) p0 := refl
+law flip_join : Path ((p : P 1 3) -> (q : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) -> P 2 3)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) => flip 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x))
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) => packet.join 7 5 1 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q) (flip 7 5 1 1 1 0 3 p) y)
+  := line (i : I) => fun (p : P 1 3) => fun (q : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) => push row (concat (pick (fold q) 1 (minus 1) 1) (concat (table (fun (j : Fin 1) => at x i)) (pick (fold (flip 7 5 1 1 1 0 3 p)) 1 1 1))) empty
+law flip_join_c : Path (P 2 3) (flip 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl)) (packet_3 0 3 row_c row_b row_a) := refl
+
+-- The composition of three packets starts at the last row of u and stops at the last row of v.
+law hcomp_src : Path ((u : P 1 3) -> (p : P 1 3) -> (v : P 1 3) -> (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) -> (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) -> R 0 3)
+  (fun (u : P 1 3) => fun (p : P 1 3) => fun (v : P 1 3) => fun (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) => src 7 5 1 1 3 0 3 (packet.hcomp 7 5 1 1 1 1 1 0 3 u p v x y))
+  (fun (u : P 1 3) => fun (p : P 1 3) => fun (v : P 1 3) => fun (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) => tgt 7 5 1 1 1 0 3 u) := refl
+law hcomp_src_c : Path (R 0 3) (src 7 5 1 1 3 0 3 (packet.hcomp 7 5 1 1 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p0) q1 r1 refl refl)) row_a := refl
+law hcomp_tgt : Path ((u : P 1 3) -> (p : P 1 3) -> (v : P 1 3) -> (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) -> (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) -> R 0 3)
+  (fun (u : P 1 3) => fun (p : P 1 3) => fun (v : P 1 3) => fun (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) => tgt 7 5 1 1 3 0 3 (packet.hcomp 7 5 1 1 1 1 1 0 3 u p v x y))
+  (fun (u : P 1 3) => fun (p : P 1 3) => fun (v : P 1 3) => fun (x : Path (R 0 3) (src 7 5 1 1 1 0 3 u) (src 7 5 1 1 1 0 3 p)) => fun (y : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 v)) => tgt 7 5 1 1 1 0 3 v) := refl
+law hcomp_tgt_c : Path (R 0 3) (tgt 7 5 1 1 3 0 3 (packet.hcomp 7 5 1 1 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p0) q1 r1 refl refl)) row_d := refl
+
+-- hold puts the row of a packet with one node on all nodes.
+law hold_rows : Path ((p : P 0 3) -> P 1 3)
+  (fun (p : P 0 3) => hold 7 5 1 1 1 0 3 p)
+  (fun (p : P 0 3) => packet_2 0 3 (src 7 5 1 1 0 0 3 p) (src 7 5 1 1 0 0 3 p)) := refl
+law hold_rows_c : Path (P 1 3) (hold 7 5 1 1 1 0 3 one_a) (packet_2 0 3 row_a row_a) := refl
+
+-- L4: the classes are a groupoid, and the class of a join is the join of the classes.
+law ends_assoc : Path ((X : E) -> (Y : E) -> (Z : E) -> (x : Path (R 0 3) (nth (fold X) 1) (nth (fold Y) 0)) -> (y : Path (R 0 3) (nth (fold Y) 1) (nth (fold Z) 0)) -> E)
+  (fun (X : E) => fun (Y : E) => fun (Z : E) => fun (x : Path (R 0 3) (nth (fold X) 1) (nth (fold Y) 0)) => fun (y : Path (R 0 3) (nth (fold Y) 1) (nth (fold Z) 0)) => ends.join 7 5 1 1 0 3 (ends.join 7 5 1 1 0 3 X Y x) Z y)
+  (fun (X : E) => fun (Y : E) => fun (Z : E) => fun (x : Path (R 0 3) (nth (fold X) 1) (nth (fold Y) 0)) => fun (y : Path (R 0 3) (nth (fold Y) 1) (nth (fold Z) 0)) => ends.join 7 5 1 1 0 3 X (ends.join 7 5 1 1 0 3 Y Z y) x) := refl
+law ends_assoc_c : Path E (ends.join 7 5 1 1 0 3 (ends.join 7 5 1 1 0 3 ends_ab ends_bc refl) ends_cd refl) (ends_2 row_a row_d) := refl
+law ends_right : Path ((X : E) -> E)
+  (fun (X : E) => ends.join 7 5 1 1 0 3 X (ends.unit 7 5 1 1 0 3 (nth (fold X) 1)) refl)
+  (fun (X : E) => X) := refl
+law ends_right_c : Path E (ends.join 7 5 1 1 0 3 ends_ab (ends.unit 7 5 1 1 0 3 (nth (fold ends_ab) 1)) refl) (ends_2 row_a row_b) := refl
+law ends_left : Path ((X : E) -> E)
+  (fun (X : E) => ends.join 7 5 1 1 0 3 (ends.unit 7 5 1 1 0 3 (nth (fold X) 0)) X refl)
+  (fun (X : E) => X) := refl
+law ends_left_c : Path E (ends.join 7 5 1 1 0 3 (ends.unit 7 5 1 1 0 3 (nth (fold ends_ab) 0)) ends_ab refl) (ends_2 row_a row_b) := refl
+law ends_inverse : Path ((X : E) -> E)
+  (fun (X : E) => ends.join 7 5 1 1 0 3 X (ends.flip 7 5 1 1 0 3 X) refl)
+  (fun (X : E) => ends.unit 7 5 1 1 0 3 (nth (fold X) 0)) := refl
+law ends_inverse_c : Path E (ends.join 7 5 1 1 0 3 ends_ab (ends.flip 7 5 1 1 0 3 ends_ab) refl) (ends_2 row_a row_a) := refl
+law ends_inverse_left : Path ((X : E) -> E)
+  (fun (X : E) => ends.join 7 5 1 1 0 3 (ends.flip 7 5 1 1 0 3 X) X refl)
+  (fun (X : E) => ends.unit 7 5 1 1 0 3 (nth (fold X) 1)) := refl
+law ends_inverse_left_c : Path E (ends.join 7 5 1 1 0 3 (ends.flip 7 5 1 1 0 3 ends_ab) ends_ab refl) (ends_2 row_b row_b) := refl
+law class_join_b1 : Path ((p : P 1 3) -> (q : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> E)
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => cls 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x))
+  (fun (p : P 1 3) => fun (q : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => ends.join 7 5 1 1 0 3 (cls 7 5 1 1 1 0 3 p) (cls 7 5 1 1 1 0 3 q) x) := refl
+law class_join_b1_c : Path E (cls 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl)) (ends_2 row_a row_c) := refl
+law class_join_b0 : Path ((p : P 1 3) -> (q : P 0 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) -> E)
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => cls 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x))
+  (fun (p : P 1 3) => fun (q : P 0 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => ends.join 7 5 1 1 0 3 (cls 7 5 1 1 1 0 3 p) (cls 7 5 1 1 0 0 3 q) x)
+  := line (i : I) => fun (p : P 1 3) => fun (q : P 0 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => push ends (concat (table (fun (j : Fin 1) => nth (fold p) 0)) (table (fun (j : Fin 1) => at x i))) empty
+law class_join_b0_c : Path E (cls 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p0 one_b refl)) (ends_2 row_a row_b) := refl
+
+-- L5: combine respects the join. One coefficient u is on all three nodes, and each part takes its two nodes of u.
+-- The path of the join on the right side is the same combination of the two hypotheses.
+law combine_join_a0 : Path ((u : C 2 0 2) -> (p : P 1 3) -> (q : P 1 3) -> (p_2 : P 1 3) -> (q_2 : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) -> Packet 7 5 1 1 2 0 9)
+  (fun (u : C 2 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (p_2 : P 1 3) => fun (q_2 : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) =>
+    combine 7 5 1 1 2 0 0 2 3 3 u (packet.join 7 5 1 1 1 1 0 3 p q x) (packet.join 7 5 1 1 1 1 0 3 p_2 q_2 z))
+  (fun (u : C 2 0 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (p_2 : P 1 3) => fun (q_2 : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) =>
+    packet.join 7 5 1 1 1 1 0 9 (combine 7 5 1 1 1 0 0 2 3 3 (pick u 0 1 2) p p_2) (combine 7 5 1 1 1 0 0 2 3 3 (pick u 1 1 2) q q_2)
+      (line (i : I) => times (power 2 (grid 0)) (wide 2 0 0 3 3 (at x i)) (repeat (nth u 1) (at z i)))) := refl
+law combine_join_a0_c : Path (Packet 7 5 1 1 2 0 9) (combine 7 5 1 1 2 0 0 2 3 3 (w0 0) (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl) (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl)) (packet_3 0 9 (pair_row 0 9 2 4) (pair_row 0 9 0 9) (pair_row 0 9 2 (minus 2))) := refl
+law combine_join_a1 : Path ((u : C 2 1 2) -> (p : P 1 3) -> (q : P 1 3) -> (p_2 : P 1 3) -> (q_2 : P 1 3) -> (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) -> Packet 7 5 1 1 2 1 12)
+  (fun (u : C 2 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (p_2 : P 1 3) => fun (q_2 : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) =>
+    combine 7 5 1 1 2 0 1 2 3 3 u (packet.join 7 5 1 1 1 1 0 3 p q x) (packet.join 7 5 1 1 1 1 0 3 p_2 q_2 z))
+  (fun (u : C 2 1 2) => fun (p : P 1 3) => fun (q : P 1 3) => fun (p_2 : P 1 3) => fun (q_2 : P 1 3) => fun (x : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (z : Path (R 0 3) (tgt 7 5 1 1 1 0 3 p_2) (src 7 5 1 1 1 0 3 q_2)) =>
+    packet.join 7 5 1 1 1 1 1 12 (combine 7 5 1 1 1 0 1 2 3 3 (pick u 0 1 2) p p_2) (combine 7 5 1 1 1 0 1 2 3 3 (pick u 1 1 2) q q_2)
+      (line (i : I) => times (power 2 (grid 1)) (wide 2 0 1 3 6 (at x i)) (repeat (nth u 1) (at z i)))) := refl
+law combine_join_a1_c : Path (Packet 7 5 1 1 2 1 12) (combine 7 5 1 1 2 0 1 2 3 3 (w0 1) (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl) (packet.join 7 5 1 1 1 1 0 3 p0 q1 refl)) (packet_3 1 12 (pair_row 1 12 3 6) (pair_row 1 12 0 12) (pair_row 1 12 4 (minus 4))) := refl
+
+-- D1: a constant coefficient has the same value at a point of a segment. A coefficient that is not constant does not
+-- commute with mid: at the point 1/2 the left side is 1/2 and the right side is 1/4 (a0), or 1/4 and 1/8 (a1).
+law mid_coeff_const : Path ((c : Dyadic 1 2) -> (t : Dyadic 1 2) -> Dyadic 2 12)
+  (fun (c : Dyadic 1 2) => fun (t : Dyadic 1 2) => mid_coeff 1 1 2 1 (const 1 1 2 c) 0 t)
+  (fun (c : Dyadic 1 2) => fun (t : Dyadic 1 2) => wide_number 1 1 2 12 c) := refl
+law mid_coeff_const_c : Path (Dyadic 2 12) (mid_coeff 1 1 2 1 (const 1 1 2 2) 0 1) 4 := refl
+def uD (a : Size) : C 1 a 1 := numbers_2 a 1 0 1
+def qD : P 1 1 := packet_2 0 1 (pair_row 0 1 0 0) (pair_row 0 1 1 1)
+law D1_left_a0 : Path (R 2 36) (wide 2 1 1 6 36 (mid 7 5 1 1 1 0 1 1 (scale 7 5 1 1 1 0 0 1 1 (uD 0) qD) 0 1)) (pair_row 2 36 2 2) := refl
+law D1_right_a0 : Path (R 2 36) (repeat (mid_coeff 1 0 1 1 (uD 0) 0 1) (mid 7 5 1 1 1 0 1 1 qD 0 1)) (pair_row 2 36 1 1) := refl
+law D1_left_a1 : Path (R 3 36) (wide 2 2 1 6 36 (mid 7 5 1 1 1 1 1 1 (scale 7 5 1 1 1 0 1 1 1 (uD 1) qD) 0 1)) (pair_row 3 36 2 2) := refl
+law D1_right_a1 : Path (R 3 36) (repeat (mid_coeff 1 1 1 1 (uD 1) 0 1) (mid 7 5 1 1 1 0 1 1 qD 0 1)) (pair_row 3 36 1 1) := refl
+
+-- D2: the class of p joined with its flip is the unit. The packet itself has two segments, so it is not a packet with one node.
+law class_flip : Path ((p : P 1 3) -> E)
+  (fun (p : P 1 3) => cls 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p (flip 7 5 1 1 1 0 3 p) refl))
+  (fun (p : P 1 3) => ends.unit 7 5 1 1 0 3 (src 7 5 1 1 1 0 3 p)) := refl
+law class_flip_c : Path E (cls 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p0 (flip 7 5 1 1 1 0 3 p0) refl)) (ends_2 row_a row_a) := refl
+
+-- Bounds: each operation reaches the bound of its type.
+law bound_native : Path (Dyadic 0 255) (nth (nth (fold (native 7 5 1 1 basis_1 (table (fun (i : Fin 1) => table (fun (j : Fin 1) => 255))) 0)) 0) 1) 255 := refl
+law bound_add : Path (P 1 6) (add 7 5 1 1 1 0 3 3 (full 1 3) (full 1 3)) (full 1 6) := refl
+law bound_scale : Path (P 1 6) (scale 7 5 1 1 1 0 0 2 3 (const 1 0 2 2) (full 1 3)) (full 1 6) := refl
+law bound_combine_a0 : Path (P 1 9) (combine 7 5 1 1 1 0 0 2 3 3 (const 1 0 2 2) (full 1 3) (full 1 3)) (full 1 9) := refl
+law bound_combine_a1 : Path (Packet 7 5 1 1 1 1 12) (combine 7 5 1 1 1 0 1 2 3 3 (const 1 1 2 2) (full 1 3) (full 1 3)) (packet_2 1 12 (pair_row 1 12 12 12) (pair_row 1 12 12 12)) := refl
+law bound_mid : Path (R 1 18) (mid 7 5 1 1 1 0 3 1 (packet_2 0 3 row_d (pair_row 0 3 (minus 3) (minus 3))) 0 (minus 2)) (pair_row 1 18 18 18) := refl
+law bound_mean : Path (Mean 1 0 3) (mean 7 5 1 0 0 3 (one_node 7 5 2 1 0 3 (triple_row 3 3 3)) (column_2 0 255 255 255) 0) (table (fun (j : Fin 1) => 1530)) := refl

@@ -1,0 +1,2 @@
+import stored
+def b : F 1 := 2

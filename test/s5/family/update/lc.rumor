@@ -1,0 +1,2 @@
+import g
+law lc : Path (Fin 3) (H 4) 1 := refl

@@ -1,0 +1,7 @@
+def packet.join : Fin 2 := 0
+
+def packet_join : Fin 2 := 1
+
+def first : Fin 2 := packet.join
+
+def second : Fin 2 := packet_join

@@ -2004,8 +2004,14 @@ S5_MOVED := $(patsubst %,$(S5)/family-move-%.ok,value chain above both to-item t
 S5_UNMOVED := $(patsubst %,$(S5)/family-move-%.no,size law chain-law both-law args item sized no-function contract-law contract-def contract-below)
 S5_MOVE_FILES := $(wildcard $(S5_MOVE)/*.rumor $(S5_MOVE)/*/*.rumor $(S5_MOVE)/*.sql)
 
-s5-family: $(S5)/family.sums $(S5)/family.db $(S5)/family-user.ok $(S5_MOVED) $(S5_UNMOVED) $(S5)/family-move-limit.no $(S5)/family-ask.ok $(S5)/family-ask-text.no $(S5)/family-ask-type.no $(S5_FAMILY_VALID) $(S5_FAMILY_REFUSED)
+s5-family: $(S5)/family-depth.ok $(S5)/family.sums $(S5)/family.db $(S5)/family-user.ok $(S5_MOVED) $(S5_UNMOVED) $(S5)/family-move-limit.no $(S5)/family-ask.ok $(S5)/family-ask-text.no $(S5)/family-ask-type.no $(S5_FAMILY_VALID) $(S5_FAMILY_REFUSED)
 	@echo "s5 family: ok"
+
+$(S5)/family-depth.ok: $(S5_FAMILY)/depth.c $(SOURCES) $(HEADERS) Makefile | $(S5)
+	$(TCC) $(CFLAGS) -Isrc -o $(S5)/family-depth $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+	$(RM) $@.db
+	$(S5)/family-depth $@.db
+	touch $@
 
 # hashes.sql has the hashed bytes, so the expected rows do not come from langc.
 $(S5)/family.sums: $(S5_FAMILY)/hashes.sql $(S5_FAMILY)/hashes.sums Makefile | $(S5)

@@ -1,0 +1,1 @@
+law a : Path Type (Fin (pow2 32)) (Fin 0) := refl

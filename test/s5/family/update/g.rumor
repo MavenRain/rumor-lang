@@ -1,0 +1,5 @@
+import k
+def G (n : Size) : Fin 3 := K
+def H (n : Size) : Fin 3 := G n
+law unused (n : Size) : Path (Fin 3) K 1 := refl
+law lt : Path (Fin 3) (H 4) (G 5) := refl

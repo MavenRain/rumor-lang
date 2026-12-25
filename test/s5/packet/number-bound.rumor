@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Dyadic)
+
+-- The largest symbol of the largest case is in its type. The next number is not.
+def right : Dyadic 0 8355840 := 8355840
+def wrong : Dyadic 0 8355840 := 8355841

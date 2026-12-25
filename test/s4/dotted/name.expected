@@ -1,0 +1,1 @@
+{"schema":"rumor-query-v1","ok":true,"form":"name","rows":[{"hash":"4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071","type_hash":"92e3fa328f3e47beb1084a3f4cd2954a47db3b80addee02a040cfae16df89af7","kind":"def","names":["m.packet.join"]}],"diagnostics":[]}

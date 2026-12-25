@@ -1,0 +1,3 @@
+def plus (n : Size) : Type := box (grid 0) (plus n 1)
+def a : plus 1 := 2
+law two : Path (plus 1) a 2 := refl

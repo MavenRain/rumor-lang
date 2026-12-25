@@ -1,0 +1,8 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+
+-- The bound comes from h in either position. A local empty can supply it too.
+law a : Path (P -> Product (Product P P) (Product P P))
+  (fun (h : P) =>
+    pair (pair (append empty h) (append (let x : Fin 1 := 0 in empty) h))
+         (pair (append h (let x : Fin 1 := 0 in empty)) (append (let empty : P := h in empty) empty)))
+  (fun (h : P) => pair (pair h h) (pair h h)) := refl

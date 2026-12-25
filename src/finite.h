@@ -80,10 +80,13 @@ struct Monoid {
    first part. family has one F_BRANCH with a presentation for each element of
    a. SQUASH is the propositional truncation of a: it has at most one
    element. BOX has a monoid by rule. Its elements are the numbers n / 2^e with
-   abs(n) <= most, or the vectors of such numbers. Only a BOX has a most and
+   abs(n) <= most, or the vectors of such numbers. CUT has a monoid by rule, a
+   most and fields. It has the histories whose image is in the BOX with this
+   monoid and this most. Each of its fields is a CutCell. It has no labels, and
+   as for a BOX its elements have no ranks. Only a BOX and a CUT have a most and
    only a SIGMA has a family, so they share their bytes: test the shape
    before the use of one of them. */
-typedef enum { INDEXED, CARRIER, PRODUCT, CELLS, COCELLS, SINGLE, LOGICAL, OPTIONAL, TAGGED, WORDS, MAPPING, SUBSET, SIGMA, SQUASH, BOX } Shape;
+typedef enum { INDEXED, CARRIER, PRODUCT, CELLS, COCELLS, SINGLE, LOGICAL, OPTIONAL, TAGGED, WORDS, MAPPING, SUBSET, SIGMA, SQUASH, BOX, CUT } Shape;
 
 struct Schema {
     Shape shape;
@@ -112,6 +115,18 @@ struct Column {
     unsigned char *output, *next;
     Column *rest;
 };
+
+/* A cell of a CUT. The column is first, so a Column whose range is a BOX is the
+   start of a CutCell. No other column has such a range. The range is the type
+   of the image, and its most is the bound of this cell. The image is a closed
+   function from the domain to the range. The column has no width, no rows and
+   no output. cell_image gives the image, or NULL for a column with rows. */
+typedef struct {
+    Column column;
+    Value *image;
+} CutCell;
+
+Value *cell_image(Kernel *k, Column *col);
 
 /* The number n / 2^scale in lowest terms: n is odd or scale is 0. Thus equal
    numbers have equal parts. */
@@ -159,7 +174,9 @@ typedef enum { L_PRESENTATION, L_NUMBER, L_MONOID, L_COLUMN, L_GRID } LiteralKin
    is up) and the length. F_CONCAT, F_PICK and F_PART are not in a value. F_SPLIT
    has an index of a type Fin n, the path type at that index and the first
    F_BRANCH. Each branch is a path. The type of its value is the second part, so
-   that it computes at each end. */
+   that it computes at each end. F_SEAL makes a history of a CUT from its image,
+   and F_OPEN gives the image of such a history. The value F_OPEN has a neutral
+   history, and it is an atom. */
 typedef enum {
     F_QUOT, F_MONOID, F_PRESENTATION, F_TIMES, F_PAIR, F_FIRST, F_SECOND, F_IMAGE, F_WRAP, F_FOLD,
     F_STATE, F_ANSWER, F_NEXT, F_NONE, F_SOME, F_LEFT, F_RIGHT, F_NIL, F_CONS,
@@ -168,7 +185,8 @@ typedef enum {
     F_SQUASH,
     F_PLUS, F_SCALE, F_MUL,
     F_TABLE, F_PART, F_NTH, F_CONCAT, F_PICK,
-    F_SPLIT
+    F_SPLIT,
+    F_SEAL, F_OPEN
 } Operation;
 
 /* The built-in names. A local name or an earlier declaration with the
@@ -183,13 +201,31 @@ typedef enum {
     B_PRODUCT, B_SIGMA, B_SQUASH,
     B_CLASSES, B_DIGITS,
     B_GRID, B_POWER, B_BOX, B_MINUS, B_WIDEN, B_REPEAT,
-    B_TABLE, B_NTH, B_CONCAT, B_PICK
+    B_TABLE, B_NTH, B_CONCAT, B_PICK,
+    B_CUT
 } Builtin;
 
 enum { BUILTIN_ARGUMENTS = 4 };
 
 extern const Fault select_index;
 extern const Fault count_expect;
+
+/* NOT_YET: a presentation with a cut, and a select with a result or a path in
+   a CUT, have no checker. */
+extern const Fault cut_values;
+
+/* The code of x + y for two elements of a box over m, and the sum of their
+   bounds, or a fault at the position when that sum is above SIZE_BOUND. */
+Code *sum_code(Kernel *k, Monoid *m, Code *x, Code *y);
+uint64_t sum_bound(Kernel *k, Position at, uint64_t a, uint64_t b);
+
+/* The rule for two histories of a CUT when one or both are an F_SEAL. */
+int same_seal(Kernel *k, Value *a, Value *b);
+
+/* cut_of gives the CUT p with another bound. cut_most gives the bound of a type
+   that is p with any bound, or a fault at the position for another type. */
+Value *cut_of(Kernel *k, Schema *p, uint64_t most);
+uint64_t cut_most(Kernel *k, Position at, Schema *p, Value *type);
 
 /* classes A is the INDEXED type with the count of A, which can be a
    formula. digits gives that type with a DECIMAL count. */
@@ -313,8 +349,15 @@ Value *monoid_value(Kernel *k, Monoid *m);
    A size is a numeral up to SIZE_BOUND. box_number reads a numeral at a BOX
    type. dyadic_value gives n / 2^scale in lowest terms. */
 int by_rule(Monoid *m);
-uint64_t size_term(Kernel *k, Term *t);
-Judgement grid_term(Kernel *k, Term *t);
+Monoid *rule_monoid(Kernel *k, Scope *s, Term *t);
+uint64_t size_term(Kernel *k, Scope *s, Term *t);
+/* A size is a numeral, or plus a b, mul a b or pow2 a of sizes. size_digits
+   gives its digits. size_call gives 0 for another built-in name, and
+   numeral_term gives NULL for a term that is not a size. */
+Text size_digits(Kernel *k, Scope *s, Term *t);
+int size_call(Kernel *k, Scope *s, Position at, Text name, Arg *first, Token *token);
+Term *numeral_term(Kernel *k, Scope *s, Term *t);
+Judgement grid_term(Kernel *k, Scope *s, Term *t);
 Judgement power_term(Kernel *k, Scope *s, Term **args);
 Judgement box_type(Kernel *k, Scope *s, Term **args);
 Judgement box_number(Kernel *k, Token token, Value *expected);
@@ -370,8 +413,9 @@ Code *quote_row(Kernel *k, Value *v);
 Value *read_row(Kernel *k, Value *length, Code *items, Env *env);
 int same_row(Kernel *k, Value *a, Value *b);
 
-/* same_empty is the rule for two atoms of a type with a length 0. same_pair
-   compares a pair with a value that is not a pair, part by part. */
+/* same_empty is the rule for two neutral values of a type that has exactly one
+   element because of a length 0. same_pair compares a pair with a value that is
+   not a pair, part by part. */
 int same_empty(Kernel *k, Value *a, Value *b);
 int same_pair(Kernel *k, Value *a, Value *b);
 int same_lengths(Monoid *m, Monoid *n);
@@ -408,6 +452,9 @@ Value *presentation_type(Kernel *k);
 Value *presentation(Kernel *k, Schema *p);
 int same_column(Kernel *k, Column *p, Column *q);
 int same_fields(Kernel *k, Column *p, Column *q);
+
+/* True when the code has the variable of the key. */
+int mentions(Kernel *k, Code *e, unsigned key);
 Judgement quotient_term(Kernel *k, Scope *s, Term *t);
 Judgement push_term(Kernel *k, Scope *s, Term *t, Value *expected);
 Judgement empty_term(Kernel *k, Position at, Value *expected);

@@ -1,0 +1,4 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def R : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => minus x}) by (cut (grid 0) 6)
+def a : P -> R := fun (q : P) =>
+  widen q

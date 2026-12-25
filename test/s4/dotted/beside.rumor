@@ -1,0 +1,6 @@
+import #679c80ca4635ea5fc12a62bffb8c37223865f2b62097081b4ea041b1d34ef3f3 as packet
+import "m.rumor"
+
+law one : Path (Fin 2) packet 1 := refl
+
+law zero : Path (Fin 2) packet.join 0 := refl

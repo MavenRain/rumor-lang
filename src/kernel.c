@@ -18,13 +18,27 @@ static const Fault law_type = {"LAW_TYPE", "expected a path for a law", "give a 
 static const Fault contract_type = {"LAW_TYPE", "expected a path for a contract", "give a Path or PathP type"};
 static const Fault number_expect = {"NUMBER_EXPECT", "a number needs an expected type", "use it where Fin n is expected; 0 and 1 are also the ends of I"};
 static const Fault later_trunc = {"NOT_YET", "this level has no checker", "use trunc -1 A; other levels arrive in S19; see docs/PLAN.md"};
-static const Fault later_reference = {"NOT_YET", "a qualified name or a hash has no checker", "import the item and use its name"};
+const Fault later_reference ={"NOT_YET", "a qualified name or a hash has no checker", "import the item and use its name"};
 
+/* The text of a family can be correct for other sizes, so a fault in an
+   expansion belongs to the outermost use. The report reads the error from the
+   file of k->unit. */
 void fault(Kernel *k, Position at, const Fault *why)
 {
-    k->unit->file->error.fault = why;
-    k->unit->file->error.def = k->item;
-    k->unit->file->error.at = at;
+    ItemPlace here;
+    const ItemPlace *place = k->outermost.unit != NULL ? &k->outermost : &here;
+    Diagnostic *error;
+    here.unit = k->unit;
+    here.item = k->item;
+    here.at = at;
+    error = &place->unit->file->error;
+    error->fault = why;
+    error->def = place->item;
+    error->at = place->at;
+    error->family = k->innermost;
+    error->sizes = k->innermost_sizes;
+    error->inner = at;
+    k->unit = place->unit;
     longjmp(k->stop, 1);
 }
 
@@ -120,7 +134,21 @@ Global **global_slot(Kernel *k, Unit *unit, Text name)
     return slot;
 }
 
-static Scope *local_binding(Kernel *k, Scope *s, Text name)
+/* Each family sees only the items before it. Thus it does not see itself, and
+   a later item does not change the meaning of a name in it. */
+const Global *visible_global(Kernel *k, Text name)
+{
+    const Global *g = *global_slot(k, k->unit, name);
+    return g != NULL && k->limit != 0 && g->serial >= k->limit ? NULL : g;
+}
+
+/* Each variable has an env, because bind_local extends one. */
+int is_size_entry(const Scope *s)
+{
+    return s->env == NULL;
+}
+
+Scope *local_binding(Kernel *k, Scope *s, Text name)
 {
     for (; s != NULL; s = s->outer) {
         spend(k);
@@ -133,33 +161,53 @@ static Scope *local_binding(Kernel *k, Scope *s, Text name)
 /* Test for a shadowed built-in without allocating a reference. */
 int is_declared(Kernel *k, Scope *s, Text name)
 {
-    return local_binding(k, s, name) != NULL || *global_slot(k, k->unit, name) != NULL;
+    return local_binding(k, s, name) != NULL || visible_global(k, name) != NULL;
 }
 
-/* The code is NULL for a name that is neither local nor declared. */
-static Judgement resolve(Kernel *k, Scope *s, Token name)
+/* Each use of an item is here. A family takes its sizes from the arguments. */
+static Judgement use_of(Kernel *k, Scope *s, const Global *g, Token name, Arg **args)
+{
+    const Expansion *made;
+    if (g->family == 0)
+        return known(k, g->value, g->type);
+    made = family_use(k, s, name, g, args);
+    return known(k, made->value, made->type);
+}
+
+static Judgement numeral(Kernel *k, Token token, Value *expected);
+
+/* The code is NULL for a name that is neither local nor declared. A dotted
+   name is never local or built in, so its absence is a fault here. A size name
+   is its numeral, and only a numeral uses the expected type. After the use of a
+   family, args has the arguments after the sizes. */
+static Judgement resolve(Kernel *k, Scope *s, Token name, Arg **args, Value *expected)
 {
     const Global *g;
+    Scope *local;
     Judgement j = {NULL, NULL};
     if (name.kind == HASH && (g = stored_global(k, name.text)) != NULL) {
         spend(k);
-        return known(k, g->value, g->type);
+        return use_of(k, s, g, name, args);
     }
-    if (name.kind != NAME)
+    if (name.kind != NAME && name.kind != QUALIFIED)
         fault(k, name.at, &later_reference);
-    s = local_binding(k, s, name.text);
-    if (s != NULL) {
-        j.code = reference(k, s->env->key);
-        j.type = s->type;
+    local = name.kind == NAME ? local_binding(k, s, name.text) : NULL;
+    if (local != NULL && is_size_entry(local))
+        return numeral(k, size_numeral(k, name.at, local->size), expected);
+    if (local != NULL) {
+        j.code = reference(k, local->env->key);
+        j.type = local->type;
         return j;
     }
-    g = *global_slot(k, k->unit, name.text);
-    return g != NULL ? known(k, g->value, g->type) : j;
+    g = visible_global(k, name.text);
+    if (g == NULL && name.kind == QUALIFIED)
+        fault(k, name.at, &later_reference);
+    return g != NULL ? use_of(k, s, g, name, args) : j;
 }
 
 Judgement lookup(Kernel *k, Scope *s, Token name)
 {
-    Judgement j = resolve(k, s, name);
+    Judgement j = resolve(k, s, name, NULL, NULL);
     if (j.code == NULL)
         fault(k, name.at, &unknown_name);
     return j;
@@ -252,16 +300,26 @@ static Judgement local_definition(Kernel *k, Scope *s, Term *t, Value *expected)
     return body;
 }
 
-/* A head with no other meaning is a built-in name. */
+/* A head with no other meaning is a built-in name. A computed size is a
+   term where its numeral is one. A family takes its sizes in resolve, and the
+   loop gets the other arguments. A stored text has a hash where a file has the
+   name of an item. */
 static Judgement application(Kernel *k, Scope *s, Term *t, Value *expected)
 {
+    Token size;
     Term *head = t->as.app.head;
-    int is_name = head->form == ATOM && head->as.atom.kind == NAME;
-    Judgement fn = is_name ? resolve(k, s, head->as.atom) : infer(k, s, head);
-    Arg *arg;
-    if (fn.code == NULL)
-        return builtin_call(k, s, t->at, head->as.atom, t->as.app.first, expected);
-    for (arg = t->as.app.first; arg != NULL; arg = arg->next) {
+    const Token *name = head->form == ATOM ? &head->as.atom : NULL;
+    Arg *arg = t->as.app.first;
+    Judgement fn;
+    if (name != NULL && (name->kind == NAME || name->kind == QUALIFIED || name->kind == HASH)) {
+        fn = resolve(k, s, *name, &arg, NULL);
+        if (fn.code == NULL && size_call(k, s, t->at, name->text, arg, &size))
+            return numeral(k, size, expected);
+        if (fn.code == NULL)
+            return builtin_call(k, s, t->at, *name, arg, expected);
+    } else
+        fn = infer(k, s, head);
+    for (; arg != NULL; arg = arg->next) {
         Code *x;
         spend(k);
         if (fn.type->op != K_PI)
@@ -304,7 +362,7 @@ static Judgement atom(Kernel *k, Scope *s, Term *t, Value *expected)
     case NAME:
     case QUALIFIED:
     case HASH:
-        j = resolve(k, s, token);
+        j = resolve(k, s, token, NULL, expected);
         if (j.code == NULL)
             j = builtin_call(k, s, t->at, token, NULL, expected);
         break;
@@ -387,6 +445,9 @@ static Judgement term(Kernel *k, Scope *s, Term *t, Value *expected)
         break;
     case FINITE:
         j = finite_type(k, t->at, t->as.number);
+        break;
+    case SIZED_FINITE:
+        j = finite_type(k, t->at, size_digits(k, s, t->as.size));
         break;
     case QUOTIENT:
         j = quotient_term(k, s, t);
@@ -474,14 +535,22 @@ Code *check(Kernel *k, Scope *s, Term *t, Value *expected)
     return j.code;
 }
 
+/* The caller has an item without sizes. A family is not a term, so its body is
+   checked at each use and not here. */
 Global *checked_item(Kernel *k, const Item *item)
 {
-    Value *type = eval(k, formation(k, NULL, item->as.decl.type).code, NULL);
+    return checked_text(k, NULL, item);
+}
+
+/* A size is not a variable, so the code is closed and its env is NULL. */
+Global *checked_text(Kernel *k, Scope *sizes, const Item *item)
+{
+    Value *type = eval(k, formation(k, sizes, item->as.decl.type).code, NULL);
     Code *body;
     Global *g;
     if (item->start.kind != DEF && type->op != K_PATH)
         fault(k, item->as.decl.type->at, item->start.kind == CONTRACT ? &contract_type : &law_type);
-    body = check(k, NULL, item->as.decl.body, type);
+    body = check(k, sizes, item->as.decl.body, type);
     g = &cell(k)->global;
     g->type = type;
     g->value = eval(k, body, NULL);
@@ -506,10 +575,16 @@ static void declaration(Kernel *k, Item *item)
     slot = global_slot(k, k->unit, item->name);
     if (*slot != NULL)
         fault(k, k->start, &duplicate_name);
+    if (item->as.decl.sizes != NULL) {
+        family_hashes(k, item, &row);
+        *slot = family_global(k, item, identify(k->unit->known, item->name, &row));
+        return;
+    }
     g = accepted_item(k, FROM_FILE, k->unit->known, item, &row);
     g->name = item->name;
     g->identity = identify(k->unit->known, item->name, &row);
     g->home = k->unit;
+    g->serial = ++k->serial;
     *slot = g;
     k->unit->file->typed++;
     k->unit->file->laws += kind != DEF;
@@ -551,7 +626,12 @@ const Unit *checked_units(void)
 
 Work checked_work(void)
 {
-    Work work = {kernel.typed, kernel.reused};
+    Work work = {kernel.typed, kernel.reused, 0, 0};
+    const Family *family;
+    for (family = kernel.families; family != NULL; family = family->next) {
+        work.families++;
+        work.unused += family->used == 0;
+    }
     return work;
 }
 
@@ -601,11 +681,29 @@ int check_file(File *file)
     return accepted;
 }
 
+/* A fault leaves an expansion open. The next item must not start in it, and it
+   must not use an expansion of the refused item. */
+static void close_expansions(Kernel *k, Expansion *before)
+{
+    Text none = {"", 0};
+    k->expansions = before;
+    k->limit = 0;
+    k->outermost.unit = NULL;
+    k->innermost = none;
+    k->innermost_sizes = NULL;
+}
+
+/* No step changes before, so it has its value after a fault. A family gets only
+   a check of its names and hashes here. Its users give the sizes at which its
+   body is checked. */
 const Fault *check_more(const Identity *row, int *refused)
 {
     Kernel *k = &kernel;
-    if (setjmp(k->stop) != 0)
+    Expansion *before = kernel.expansions;
+    if (setjmp(k->stop) != 0) {
+        close_expansions(k, before);
         return k->unit == &k->root ? k->root.file->error.fault : stored_fault(refused);
+    }
     k->unit = &k->root;
     load_fresh(k, row->hash);
     return NULL;

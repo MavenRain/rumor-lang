@@ -1,4 +1,4 @@
-# Rumor syntax (S3, S4, S5 strings, bounded numbers and vectors)
+# Rumor syntax (S3 to S5)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -38,8 +38,34 @@ the keywords `monoid`, `present`, `push`, `observe`, `select` and
 
 The keywords `meet` and `join` are operations of the interval. A
 definition cannot use the bare name `join` for the packet operation of
-[design section 5.4](DESIGN.md#54-operations). A qualified name such as
-`packet.join` parses as a reference. S5 decides the spelling.
+[design section 5.4](DESIGN.md#54-operations). A dotted name such as
+`packet.join` is valid.
+
+### Dotted names
+
+The name of a `def`, a `law` or a `contract` can have dots, as in
+`packet.join`. A name in the selection of an import can have dots too. A
+dotted name is one name. Thus `packet` and `packet.join` are two
+different items, and `packet.join` does not need an item `packet`. `fmt`
+keeps the dots.
+
+A binder, a `let`, a cell and the name after `as` take only a name
+without dots. Thus a local variable `packet` does not hide `packet.join`.
+
+In one file, the name after an `as` cannot be the first word of a dotted
+item or of a dotted name in a selection. For example, `as packet` and
+`def packet.join` together give `DOTTED_ALIAS`. An import without a
+selection can bring `packet.join` beside `as packet`. The checker permits
+this, because these are two different names.
+
+In the store, the two parts of `MODULE.NAME` can have dots. Two items
+cannot have the same joined text. For example, the item `packet.port` of
+the module `std` and the item `port` of the module `std.packet` both give
+`std.packet.port`. `add`, `update` and `rename` refuse the second item
+with `STORE_CONFLICT`, and the store does not change. `rename` gives an
+item only a name without dots. A checker without dotted names gives
+`STORE_INVALID` when it loads a module that has one, for example in
+`export` or in an import from the store.
 
 ## Grammar
 
@@ -50,16 +76,20 @@ more copies. A vertical bar separates choices.
 file        = { import }, { item }, EOF ;
 import      = "import", ( STRING, [ selection ] | reference
                          | HASH, "as", NAME ) ;
-selection   = "(", NAME, { ",", NAME }, ")" ;
+selection   = "(", reference, { ",", reference }, ")" ;
 reference   = NAME | QUALIFIED ;
-item        = ( "def" | "law" | "contract" ), NAME, ":", term, ":=", term ;
+item        = ( "def" | "law" ), reference, { size }, ":", term,
+              ":=", term
+            | "contract", reference, ":", term, ":=", term ;
+size        = "(", NAME, ":", "Size", ")" ;
 term        = ( "fun" | "line" ), binder, "=>", term
             | "let", NAME, ":", term, ":=", term, "in", term
             | binder, "->", term
             | application, [ "->", term ] ;
 binder      = "(", NAME, ":", term, ")" ;
 application = head, { atom } ;
-head        = atom | "Type", NUM | "Fin", NUM
+head        = atom | "Type", NUM
+            | "Fin", ( NUM | NAME | "(", term, ")" )
             | ( "Path" | "PathP" ), atom, atom, atom
             | ( "meet" | "join" ), atom, atom
             | ( "quot" | "present" ), "(", signature, ")", "by", atom
@@ -74,7 +104,7 @@ head        = atom | "Type", NUM | "Fin", NUM
             | "trunc", [ "-" ], NUM, atom ;
 signature   = "cell", "{", [ cell, { ",", cell } ], "}"
             | "cocell", "{", [ cocell, { ",", cocell } ], "}" ;
-cell        = NAME, ":", term, [ ":=", indices ] ;
+cell        = NAME, ":", term, [ ":=", ( indices | term ) ] ;
 cocell      = NAME, ":", term, [ ":=", "{", [ answer, { ",", answer } ], "}" ] ;
 indices     = "{", [ NUM, { ",", NUM } ], "}" ;
 answer      = NUM, "->", NUM ;
@@ -105,6 +135,9 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   row after `:=` gives the image in M for each index of the cell type.
   `quot P` is the quotient of a presentation P. `quot (cell S) by M` is
   short for `quot (present (cell S) by M)`.
+- With `by (cut M m)`, the term after `:=` is the image function of the
+  cell. This form has no presentation. See
+  [Cut quotients](#cut-quotients).
 - A row of a `cocell` field has an answer and the next element, as in
   `read : Id -> Post := {0 -> 1, 2 -> 0}`.
 - `push c x q` adds the cell c with argument x to q. `observe q {o x}`
@@ -161,7 +194,8 @@ has these parts:
 - Grids, powers and boxes, with numerals in scalar boxes.
 - Vectors, their parts and their arithmetic.
 - The case split of a path on a variable of a type `Fin n`.
-- The quotients of cells and of cocells.
+- The quotients of cells and of cocells, and the
+  [cut quotients](#cut-quotients).
 - The built-in finite data types, such as `Option A` and `Set n A`.
 
 The kernel evaluates two terms and then compares them. Functions and
@@ -169,7 +203,8 @@ paths have eta.
 
 The type of a `law` or a `contract` must be a path. The checker checks the
 two in the same way, and a later declaration can use them. The count
-`laws_discharged` includes the laws and the contracts of FILE. The
+`laws_discharged` includes the laws and the contracts of FILE, but not a
+law with [size parameters](#size-families). The
 [store text](STORE.md#contracts) tells what a contract adds.
 
 `Fin n` has the type `Type`. Its elements are the numbers from 0 to
@@ -200,8 +235,8 @@ These names are built in, and each one takes all its arguments:
 | `one M` | The unit of a table or twist, or the zero of a grid or power. On a grid or power its type is `box M 0`. |
 | `times M x y` | The product of `x` and `y` in a table or twist, or their sum on a grid or power. |
 | `minus x` | The number or vector `-x`, with the type of `x`. |
-| `widen x` | The number or vector `x` at the expected box type, which must hold each element of the type of `x`. |
-| `repeat g x` | The product of the number `g` and the number or vector `x`. Its grid exponent is the sum of the two exponents. |
+| `widen x` | The number or vector `x` at the expected box type, which must hold each element of the type of `x`. A history `x` of a cut quotient gets the expected bound, which must not be smaller. |
+| `repeat g x` | The product of the number `g` and the number or vector `x`. Its grid exponent is the sum of the two exponents. For a history `x` of a cut quotient, the total is multiplied by `g`. |
 | `table f` | The vector with the element `f i` at each position `i`. |
 | `nth x i` | The element of the vector `x` at the position `i`. |
 | `concat x y` | The elements of the vector `x`, then the elements of the vector `y`. |
@@ -214,7 +249,7 @@ These names are built in, and each one takes all its arguments:
 | `Presentation` | The type of the values of `present`. Its type is `Type 1`. |
 | `empty` | The history with no cells. |
 | `append g h` | The history `g`, then the history `h`. |
-| `fold h` | The image of the history `h` in the monoid. |
+| `fold h` | The image of the history `h` in the monoid. For a cut quotient, it is the total of `h`. |
 | `unfold P s` | The behaviour of the state `s` in the presentation `P` of cocells. |
 | `Unit` | The type with the one element `unit`. |
 | `Bool` | The type with the elements `false` and `true`. |
@@ -241,8 +276,9 @@ These names are built in, and each one takes all its arguments:
 | `classes A` | The finite type with as many elements as `A`. Its size can be a formula. |
 | `digits (classes A)` | The type `Fin n`, where `n` is the number of elements of `A`. |
 
-**Grids and boxes.** The sizes `e`, `k` and `m` are decimal numerals. The
-largest exponent is 61 and the largest bound is 4611686018427387903
+**Grids and boxes.** `e`, `k` and `m` are sizes. A size is a decimal
+numeral or a formula, see [Size families](#size-families). The largest
+exponent is 61 and the largest bound is 4611686018427387903
 (`2^62 - 1`). A power has length 0 to 4096. At most four powers can nest.
 The product of their lengths must be at most 16384, counting each zero
 as one for this limit.
@@ -316,7 +352,7 @@ are equal, including entries read at a variable index. For example,
 vectors. Its outer length is still two.
 
 `pick x s d n` reads `n` positions of `x`: first `s`, then `s + d`, and so
-on. `s` and `n` are decimal numerals. The step `d` is `1` or `minus 1`. A
+on. `s` and `n` are sizes. The step `d` is `1` or `minus 1`. A
 different step gives `PICK_STEP`. A position outside `x` gives
 `PICK_RANGE`. If `n` is 0, `s` must not be larger than the length of `x`.
 
@@ -372,33 +408,43 @@ The checker does these tests in this order, before it checks a branch:
 
 1. The index is a local variable without a definition. If not, the code is
    `TYPE_MISMATCH`.
-2. The type of the index is `Fin n`, and `n` has digits. If not, the code
-   is `TYPE_MISMATCH`. Thus an index of the type `classes A` is refused.
+2. The type of the index is equal to `Fin n`, and `n` has digits. If not,
+   the code is `TYPE_MISMATCH`. Thus `classes (Option Bool)` is refused,
+   because its size is a formula. `classes Bool` is permitted, because it
+   is equal to `Fin 2`.
 3. `n` is 1 to 64. If not, the code is `SELECT_INDEX`. Thus an index of the
    type `Fin 0` is refused.
 4. There is one branch for each element. If not, the code is
    `SELECT_SIZE`.
 5. The path is between elements of a finite type, of a box, or of a data
-   type that contains a box, and this type does not change along the path.
-   If not, the code is `TYPE_MISMATCH`.
+   type that contains a box or a cut quotient, and this type does not
+   change along the path. If not, the code is `TYPE_MISMATCH`. The checker
+   does this test before it gives a value to the index. Thus the type
+   `select i {Fin 2, Fin 3}` is refused.
 6. No name bound after the index uses the index in its type or in its
    definition. If one does, the code is `SELECT_SCOPE`.
+
+There is no case split for a path between elements of a cut quotient. The
+code is `NOT_YET`.
 
 Because of test 6, put a `let` that uses the index into each branch. If
 the type of a later argument uses the index, there is no case split.
 
 Two box types agree only when the grid exponents, all vector lengths
 and the bounds agree. There is no implicit widening. The checker accepts
-boxes in `Product`, `Option`, `Sum` and `List`. A `select` can return
-values of such a type. The checker does not assign ranks or compute
-class counts for a box or a type containing one. This rule also applies
-to a product with an empty factor or a list of capacity zero.
+boxes and cut quotients in `Product`, `Option`, `Sum` and `List`. A
+`select` can return values of such a type. The type of a `select` cannot
+be a cut quotient itself. The code is `NOT_YET`. The checker does not
+assign ranks or compute class counts for a box, for a cut quotient or for
+a type that contains one of them. This rule also applies to a product with
+an empty factor or a list of capacity zero.
 
 The index of `select`, its branches when selecting a type, the parts of
 `Sigma`, `Set` and `Map`, the arguments of `classes`, `trunc -1` and
-`squash`, and the types in a cell or cocell table must be free of boxes.
-Grids and powers cannot serve as tables for `carrier`, `Tw`, `act` or
-`by`.
+`squash`, and the types in a cell or cocell table must be free of boxes
+and of cut quotients. The type of a cell with an image function can
+contain them. Grids and powers cannot serve as tables for `carrier`, `Tw`,
+`act` or `by`. After `by`, a grid or a power needs a `cut`.
 
 `Fin`, `Unit`, `Bool`, `Option`, `Sum`, `Product`, `Sigma`, `List`,
 `Bytes`, `Word`, `Set` and `Map` are a stated exception to the rule that
@@ -668,15 +714,254 @@ checker. They are not type errors, and they do not mean that a law is
 false. There is no proof that the kernel is sound and no proof of
 canonicity. Both are open. They are risk K1 of the [design](DESIGN.md).
 
+### Cut quotients
+
+`quot (cell {f : A := t}) by (cut M m)` is a type of histories with sums
+in a grid or a power `M`. An event is a cell `f` with an argument of the
+type `A`. A history is a sequence of events. The term `t` is the image
+function of the cell. It is a function from `A` to `box M b`, and it gives
+the image of each event. The size `m` is the bound of the total.
+
+Two histories of one type are equal if and only if their totals are equal.
+The total is the sum of the images of all events, of all cells. `fold q`
+is this total. Thus the order of the events has no effect, and different
+events can give equal histories. In this example, "credit 3, then debit 1"
+is equal to "credit 2".
+
+```rumor
+def Amount : Type := box (grid 0) 3
+
+def Ledger : Type := quot (cell {credit : Amount := fun (x : Amount) => x, debit : Amount := fun (x : Amount) => minus x}) by (cut (grid 0) 6)
+
+def day : Ledger := push debit 1 (push credit 3 empty)
+
+law total : Path (box (grid 0) 6) (fold day) 2 := refl
+
+law swap : Path Ledger day (push credit 3 (push debit 1 empty)) := refl
+
+law short : Path Ledger day (push credit 2 empty) := refl
+```
+
+To keep the cells apart, use a power with one position for each cell. In
+the next example, `push east 2 (push north 1 empty)` is not equal to
+`push east 1 (push north 2 empty)`.
+
+```rumor
+def Step : Type := box (grid 0) 2
+
+def Place : Type := box (power 2 (grid 0)) 2
+
+def eastOf : Step -> Place := fun (x : Step) => table (fun (i : Fin 2) => select i {x, 0})
+
+def northOf : Step -> Place := fun (x : Step) => table (fun (i : Fin 2) => select i {0, x})
+
+def Walk : Type := quot (cell {east : Step := eastOf, north : Step := northOf}) by (cut (power 2 (grid 0)) 4)
+
+def corner : Walk := push north 1 (push east 2 empty)
+
+law turned : Path Walk corner (push east 2 (push north 1 empty)) := refl
+
+law height : Path (box (grid 0) 4) (nth (fold corner) 1) 1 := refl
+```
+
+These rules apply to the type:
+
+- `cut M m` has a meaning only after `by`, for a signature of cells. In
+  another place, or after a `cocell`, `cut` is an unknown name and the
+  code is `NAME_UNKNOWN`.
+- `M` must be a grid or a power. If not, the code is `GRID_EXPECT`. `m` is
+  a size.
+- Each cell must have an image function. If a cell has none, or has a
+  table, the code is `FIELD_MAP`.
+- The checker must be able to infer the type of the image function. Thus
+  `fun (x : Unit) => 1` gives `TYPE_MISMATCH`. Use a definition with a
+  type, such as `eastOf`.
+- `A` can be a finite type of any size, a box, a cut quotient, or a data
+  type that contains one of them. Each cell has its own bound `b`, which
+  can be larger than `m`.
+- An image function can use definitions and the name of a `let`. If it
+  uses a variable of a `fun` that contains it, the code is `IMAGE_OPEN`.
+- After `by`, a grid or a power without a `cut` gives `CUT_EXPECT` if the
+  cell has an image function. It gives `GRID_CARRIER` if the cell has a
+  table.
+
+These terms make and use histories:
+
+| Term | Bound of the result | Expected type |
+| --- | --- | --- |
+| `empty` | Each bound. | Necessary. If there is none, the code is `CELL_EXPECT`. |
+| `push f x h` | The bound of `h` plus the bound `b` of `f`. | Necessary if `h` needs one. |
+| `append g h` | The bound of `g` plus the bound of `h`. | Necessary if `g` or `h` needs one. If both need one, the code is `TYPE_MISMATCH`. |
+| `repeat g h` | The bound of `g` multiplied by the bound of `h`. | `h` does not get it. Thus `repeat 2 empty` gives `CELL_EXPECT`. |
+| `widen h` | The expected bound. The cells and `M` do not change. | Necessary. If its bound is smaller, the code is `WIDEN_SMALL`. |
+| `fold h` | The result has the type `box M m`, where `m` is the bound of `h`. | `h` does not get it. |
+
+If the bound of a result is not the expected bound, the code is
+`TYPE_MISMATCH`. A bound above `2^62 - 1` gives `SIZE_LIMIT`. The two
+histories of an `append` must have the same cells and the same `M`. If
+not, the code is `TYPE_MISMATCH`.
+
+In `repeat g h`, `g` is a number on `grid 0`. A number on another grid
+gives `CUT_REPEAT`. `repeat (minus 1) h` is the inverse of `h`. The term
+`minus h` gives `TYPE_MISMATCH`.
+
+```rumor
+def Amount : Type := box (grid 0) 3
+
+def Day : Type := quot (cell {credit : Amount := fun (x : Amount) => x}) by (cut (grid 0) 3)
+
+def Two : Type := quot (cell {credit : Amount := fun (x : Amount) => x}) by (cut (grid 0) 6)
+
+def later : Amount -> Day -> Two := fun (x : Amount) => fun (h : Day) => push credit x h
+
+law double : Path (Day -> Two) (fun (h : Day) => repeat 2 h) (fun (h : Day) => append h h) := refl
+
+law undo : Path (Day -> Two) (fun (h : Day) => append h (repeat (minus 1) h)) (fun (h : Day) => empty) := refl
+
+law wide : Path (Day -> box (grid 0) 6) (fun (h : Day) => fold (append h h)) (fun (h : Day) => times (grid 0) (fold h) (fold h)) := refl
+
+law kept : Path (Day -> Two) (fun (h : Day) => widen h) (fun (h : Day) => append h empty) := refl
+```
+
+A cut quotient can be a part of `Product`, `Option`, `Sum` and `List`. The
+checker refuses these uses:
+
+| Use of a cut quotient | Code |
+| --- | --- |
+| The type of the index of a `select`. | `BOX_PART` |
+| The type of a `select`. For a cut quotient `P`, the type `Option P` is permitted. | `NOT_YET` |
+| The type of the ends of a path in a case split. | `NOT_YET` |
+| The quotient of a `present`. | `NOT_YET` |
+| A part of `Set`, `Map` or `Sigma`, or the argument of `classes` or `trunc -1`. | `BOX_PART` |
+| A type in the table of a cell or a cocell. | `BOX_PART` |
+
+The order of the cells is a part of a quotient type. The same cells in
+another order give a different type, for a finite quotient and for a cut
+quotient.
+
+Some types have exactly one element because of a length 0. They are a box
+over a power with a length 0, a cut quotient over such a power, a
+`Product` of two such types, a type of functions to such a type, and a
+type of paths in such a type. Two values of such a type are equal, also
+when they are variables. `Option A`, `Sum A B` and `List n A` do not obey
+this rule. For two variables of `Unit` or `Fin 1`, or of a box or a cut
+quotient with the bound 0, `refl` is not accepted.
+
+```rumor
+def Nothing : Type := box (power 0 (grid 0)) 3
+
+law same : Path (Nothing -> Nothing -> Nothing) (fun (x : Nothing) => fun (y : Nothing) => x) (fun (x : Nothing) => fun (y : Nothing) => y) := refl
+```
+
+### Size families
+
+A `def` or a `law` can have size parameters. They stand between the name
+and the `:`, as in `(n : Size)`. Each parameter has its own parentheses.
+Such a declaration is a size family. A `contract` cannot have a size
+parameter. `Size` is not a keyword. It has this meaning only in the head
+of a size family.
+
+A use of a size family gives a size for each parameter, before all other
+arguments. A size is a decimal numeral, the name of a size parameter, or
+`plus`, `mul` or `pow2` of sizes. In this example, `Row n (mul 2 m)` has
+the sizes `n` and `mul 2 m`.
+
+```rumor
+def Row (n : Size) (m : Size) : Type := box (power n (grid 0)) m
+
+def double (n : Size) (m : Size) : Row n m -> Row n (mul 2 m) := fun (x : Row n m) => times (power n (grid 0)) x x
+
+def small : Row 4 10 -> Row 4 20 := double 4 10
+
+def wide : Row 16 255 -> Row 16 510 := double 16 255
+```
+
+The checker checks the type and the body of a size family for each use,
+with the numbers of that use. It does this one time for each different
+list of numbers. Thus `Row 4 (plus 5 5)` and `Row 4 10` need one check. A
+size family can use only earlier declarations, so it cannot use itself.
+
+A `law` with size parameters is proved only at the sizes that a use
+gives. It is never proved for all sizes, and it adds nothing to
+`laws_discharged`. A law without size parameters that uses it adds 1, as
+`swap_4` does here.
+
+```rumor
+def Row (n : Size) (m : Size) : Type := box (power n (grid 0)) m
+
+law swap (n : Size) (m : Size) : Path (Row n m -> Row n m -> Row n (mul 2 m)) (fun (x : Row n m) => fun (y : Row n m) => times (power n (grid 0)) x y) (fun (x : Row n m) => fun (y : Row n m) => times (power n (grid 0)) y x) := refl
+
+law swap_4 : Path (Row 4 10 -> Row 4 10 -> Row 4 20) (fun (x : Row 4 10) => fun (y : Row 4 10) => times (power 4 (grid 0)) x y) (fun (x : Row 4 10) => fun (y : Row 4 10) => times (power 4 (grid 0)) y x) := swap 4 10
+```
+
+The checker does not check a size family without a use. It only reads
+the text and resolves the names. Thus it accepts this file, but the law
+is false:
+
+```rumor
+law wrong (n : Size) : Path (Fin 2) 0 1 := refl
+```
+
+The answer of `check --json` shows this. `families` is the number of size
+families. `families_unused` is the number of those for which the checker
+accepted no use. For the file above, these two counts are 1 and
+`laws_discharged` is 0. The two counts include the size families of the
+imported files and those that the check loads from the store. Two size
+families that differ only in names count as one.
+The two counts are absent if there is no size family.
+
+A size family can be correct at one size and false at another size. In
+the next example the checker accepts `at_3`. It refuses `at_4` with
+`PATH_BOUNDARY`.
+
+```rumor
+law three (n : Size) : Path (Fin 5) n 3 := refl
+
+law at_3 : Path (Fin 5) 3 3 := three 3
+
+law at_4 : Path (Fin 5) 4 3 := three 4
+```
+
+The diagnostic has the code and the message of the fault in the size
+family. Its position is the use in FILE, here `three 4`. The JSON part
+`family` gives the name of the size family, the sizes, and the line and
+the column of the fault in the size family. For `at_4` it is
+`"family":{"name":"three","sizes":[4],"line":1,"col":44}`. If one size
+family uses another one, the part names the one with the fault. Other
+diagnostics do not have this part.
+
+For a size family from the store, `line` and `col` in the part `family` are
+a place in its stored text, and not in a file. The stored text is one line.
+See [Size families in the store](STORE.md#size-families).
+
+These rules apply to the sizes:
+
+- A use with too few sizes gives `FAMILY_ARGS`.
+- A variable of a `fun` is not a size. As a size it gives `SIZE_EXPECT`.
+  It hides a size parameter with the same name.
+- A name after `Fin` is a size. Thus `Fin n` is permitted for a size
+  parameter `n`. A name that is not a size parameter gives `SIZE_EXPECT`.
+- In a term, the name of a size parameter is a number.
+- A size above `2^62 - 1` gives `SIZE_LIMIT`. A numeral after `Fin` can
+  be larger.
+- One check does at most 1024 checks of size families at different lists
+  of numbers. Above this limit the code is `FAMILY_LIMIT`.
+
+`langc hash` accepts a size family. The [store text](STORE.md#resolved-text)
+gives the hashed bytes. `add` puts a size family into the store, also if it
+has no use. `add` and `update` check the body only at the sizes that a use
+gives. `query` shows a size family, but does not check its body. See
+[Size families in the store](STORE.md#size-families).
+
 ## Limits and codes
 
 A file and its canonical text each have at most 1048576 bytes. A file
 has at most 65536 syntax parts and a term nests at most 128 levels. Each
-arrow, `fun` or `line` body, part of a `let`, tube, field type and pair
-of parentheses adds a level. A string in a term has at most 256 bytes, and
-an escape is one byte.
+arrow, `fun` or `line` body, part of a `let`, tube, field type, size
+parameter and pair of parentheses adds a level. A string in a term has at
+most 256 bytes, and an escape is one byte.
 
-The checker gives each declaration 65536 units of fuel and at most 384
+The checker gives each declaration 262144 units of fuel and at most 384
 nested steps. One check, with its imported files and stored items, uses at
 most 640000000 units in total, at most 524288 cells, at most 8388608 bytes
 for the sizes, numbers and tables of its finite types, and at most 32
@@ -701,12 +986,13 @@ for the total and `kernel limit reached` for each other limit.
 | `IMPORT_MISSING` | The path is absolute, the path does not name a regular file that the checker can read, or the file does not declare a selected name. For the store: there is no store, or it has no such module or hash. |
 | `IMPORT_CYCLE` | A file imports itself, directly or through other files. |
 | `IMPORT_AMBIGUOUS` | Two imports give one name different definitions. |
+| `DOTTED_ALIAS` | The name after an `as` is the first word of a dotted item, or of a dotted name in a selection. |
 | `IMPORT_LIMIT` | A check reads more than 32 files, 4096 stored definitions or 32 MiB of their text. The root file is one of the files. |
 | `STORE_NAME` | `add` cannot make a module name from a file name, or two files give the same one. |
-| `STORE_CONFLICT` | The store has a different definition with this module and name. |
+| `STORE_CONFLICT` | The store has a different definition with this module and name, or a different module and name that give the same joined text. |
 | `STORE_INVALID` | DB is not a Rumor store, has a different version or is damaged. |
 | `LIMIT_SIZE` | A file, canonical text, name, string or number of parts above its limit. For `add`: a resolved text above 1048576 bytes. |
-| `NAME_UNKNOWN` | No local name, no earlier declaration and no built-in has this name. |
+| `NAME_UNKNOWN` | No local name, no earlier declaration and no built-in has this name. For a dotted name the code is `NOT_YET`. |
 | `NAME_DUPLICATE` | An earlier declaration or an imported item has the same name. |
 | `TYPE_MISMATCH` | A term does not have the necessary type. |
 | `TYPE_EXPECT` | A type was necessary, but the term is not a type. |
@@ -717,28 +1003,33 @@ for the total and `kernel limit reached` for each other limit.
 | `FINITE_INDEX` | A number that is not less than `n` where `Fin n` is expected, or not less than the size of `M` where `carrier M` is expected. |
 | `FINITE_DIGITS` | A size or an element of a finite type with more than 128 digits. |
 | `FINITE_ARGS` | A built-in name with too few or too many arguments. |
-| `FINITE_BOUND` | A capacity that is not a number from 0 to 65535. |
-| `SIZE_EXPECT` | A grid exponent, vector length or box bound needs a decimal numeral. |
-| `SIZE_LIMIT` | A size above `2^62 - 1`, also as the bound of a sum or a `repeat`. |
+| `FINITE_BOUND` | A capacity that is not a size from 0 to 65535. |
+| `SIZE_EXPECT` | A size was necessary: a grid exponent, a vector length, the bound of a box or a `cut`, a name or a formula after `Fin`, or a size of a size family. |
+| `SIZE_LIMIT` | A size above `2^62 - 1`, also as the bound of a sum, a `repeat` or a history. |
+| `FAMILY_ARGS` | A use of a size family that does not give a size for each size parameter. |
+| `FAMILY_LIMIT` | One check needs the checks of size families at more than 1024 different lists of sizes. |
 | `GRID_LIMIT` | A grid exponent above 61, also as the exponent of a `repeat`. |
-| `GRID_EXPECT` | A box or power needs a known grid or power, or the last operand of `repeat` does not have a box type. |
+| `GRID_EXPECT` | A box, a power or a `cut` needs a known grid or power, or the last operand of `repeat` does not have a box type. |
 | `GRID_CARRIER` | A grid or power used where a table or twist is required. |
 | `VECTOR_LIMIT` | A length above 4096, a product of lengths above 16384, or more than four nested powers. |
 | `PICK_RANGE` | A `pick` that reads a position outside the vector. |
 | `PICK_STEP` | A `pick` with a step that is not `1` or `minus 1`. |
 | `BOX_BOUND` | A numeral above the bound of the expected scalar box. |
-| `WIDEN_SMALL` | A `widen` to a coarser grid, or to a bound that does not hold all the numbers. |
+| `WIDEN_SMALL` | A `widen` to a coarser grid, to a bound that does not hold all the numbers, or to a smaller bound of a history. |
 | `POLY_LIMIT` | A grid sum has more than 64 parts, a product has more than 8 open factors, or a coefficient or constant exceeds the comparison limits. |
-| `BOX_PART` | A box in a type that needs ranks, a count or a table of types. |
+| `BOX_PART` | A box or a cut quotient in a type that needs ranks, a count or a table of types. |
 | `COUNT_EXPECT` | A `digits` of a type other than `Fin n` or `classes A`, or a number where the size is a formula. |
 | `COUNT_LIMIT` | A `digits` of a size that is too large to write with 128 digits. |
 | `LIST_FULL` | A `cons` where a list of capacity 0 is expected, or a string with more bytes than the capacity of its type. |
-| `FIELD_TYPE` | A field without a finite type of at most 64 elements, or an observation without a fixed arrow between two such types. |
-| `FIELD_MAP` | A field without a table, with the wrong number of images or rows, or with an image, answer or next state that is out of range. |
+| `FIELD_TYPE` | A field without a finite type of at most 64 elements, unless it has an image function, or an observation without a fixed arrow between two such types. |
+| `FIELD_MAP` | A field without a table or an image function, a table where `by` has a `cut`, an image function where `by` has a table, a wrong number of images or rows, or an image, answer or next state that is out of range. |
 | `FIELD_LIMIT` | A signature with more than 16 fields. |
 | `FIELD_DUPLICATE` | Two fields with the same name in one signature. |
 | `CELL_FIELD` | A `push` of a cell that the signature does not have. |
 | `CELL_EXPECT` | A history was necessary, or `empty` is in a place where no cell quotient is expected. |
+| `CUT_EXPECT` | A cell with an image function, and a grid or a power without a `cut` after `by`. |
+| `CUT_REPEAT` | A `repeat` of a history by a number that is not on `grid 0`. |
+| `IMAGE_OPEN` | An image function that uses a variable of a `fun` that contains it. |
 | `COCELL_EXPECT` | A behaviour was necessary, or `unfold` has a presentation that is not a known signature of cocells. |
 | `OBS_FIELD` | An `observe` of an observation that the signature does not have. |
 | `OBS_LIMIT` | An `observe` with no observation, or with more than the depth of the monoid. |
@@ -764,7 +1055,7 @@ for the total and `kernel limit reached` for each other limit.
 | `FACE_BASE` | A tube that does not start at the base on its face. |
 | `FACE_OVERLAP` | Two tubes that do not agree on the part that their faces share. |
 | `HCOMP_FILL` | An `hcomp` outside the fragment. |
-| `NOT_YET` | A part that this version does not have. The hint names the slice that adds it, or tells you to import the item. |
+| `NOT_YET` | A part that this version does not have. The hint names the slice that adds it, tells you to import the item, or names uses of a cut quotient that are refused. |
 | `FMT_DIFF` | `fmt --check` found a file that is not canonical. It gives the first difference. |
 | `IO` | The command cannot read FILE or DB, or cannot write DB or the output. |
 
@@ -779,12 +1070,18 @@ These parts give `NOT_YET`, and the hint names the slice:
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |
 
-A qualified name or a hash in a term also gives `NOT_YET`, but its hint
-names no slice. Import the item with `import` and use its name. See
+A hash in a term also gives `NOT_YET`, and so does a dotted name that no
+earlier declaration and no import gives. The hint names no slice. Import
+the item with `import` and use its name. See
 [Imports from the store](STORE.md#imports-from-the-store).
 
+Some uses of a cut quotient also give `NOT_YET`, and the hint names no
+slice. The section [Cut quotients](#cut-quotients) lists them.
+
 A name that a later slice adds is not in scope yet, so it gives
-`NAME_UNKNOWN`. Examples are the base types (S5), such as `Dyadic`.
+`NAME_UNKNOWN`. An example is `encode` (S6). The names of the packet
+model, such as `Dyadic`, are in scope only after an import of
+`std/packet.rumor`.
 
 A diagnostic of an import has one of these positions:
 
@@ -793,6 +1090,7 @@ A diagnostic of an import has one of these positions:
 | `IMPORT_MISSING` for a file, `IMPORT_CYCLE`, `IMPORT_LIMIT` | The path. |
 | `IMPORT_MISSING` for a name | The name in the selection. |
 | `IMPORT_AMBIGUOUS` | The name in the selection, or the path if there is no selection. |
+| `DOTTED_ALIAS` | The second of the two names. |
 | Each fault of an import from the store | The module or the hash. |
 
 A wrong command line gives this usage line on stderr:
@@ -811,10 +1109,13 @@ After a refusal `fmt` and `hash` write nothing to stdout.
 end or the first refusal of the parser. A bad byte after a complete
 item leaves that item in the count. `counts.typed` is the number of
 accepted `def` and `law` declarations. `counts.laws_discharged` is the
-number of accepted laws. After a refusal by the checker, these two counts
-are for the declarations before the refused one. After a refusal by the
-parser they are 0. All counts are for the root file, which is the file
-that the command names. They do not include imported items.
+number of accepted laws. A size family is in neither of these two counts.
+After a refusal by the checker, they are for the declarations before the
+refused one. After a refusal by the parser they are 0. All these counts
+are for the root file, which is the file that the command names. They do
+not include imported items. `counts.families` and
+`counts.families_unused` also include the imported files and the store, see
+[Size families](#size-families).
 
 A diagnostic in an imported file has the path of that file, relative to
 the folder of the root file. The JSON has it in `file`, and stderr has it

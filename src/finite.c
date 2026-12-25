@@ -179,7 +179,8 @@ static const BuiltinInfo builtins[] = {
     {"classes", B_CLASSES, 1}, {"digits", B_DIGITS, 1},
     {"grid", B_GRID, 1}, {"power", B_POWER, 2}, {"box", B_BOX, 2}, {"minus", B_MINUS, 1}, {"widen", B_WIDEN, 1},
     {"repeat", B_REPEAT, 2},
-    {"table", B_TABLE, 1}, {"nth", B_NTH, 2}, {"concat", B_CONCAT, 2}, {"pick", B_PICK, 4}
+    {"table", B_TABLE, 1}, {"nth", B_NTH, 2}, {"concat", B_CONCAT, 2}, {"pick", B_PICK, 4},
+    {"cut", B_CUT, 2}
 };
 
 static const BuiltinInfo *find_builtin(Kernel *k, Text name)
@@ -194,6 +195,11 @@ static const BuiltinInfo *find_builtin(Kernel *k, Text name)
             return &builtins[i];
     }
     return NULL;
+}
+
+int is_builtin(Kernel *k, Text name)
+{
+    return is_size_word(name) || find_builtin(k, name) != NULL;
 }
 
 /* True when the number of arguments is correct. */
@@ -232,6 +238,9 @@ Judgement builtin_call(Kernel *k, Scope *s, Position at, Token name, Arg *arg, V
         fault(k, name.at, &unknown_name);
     if (!read_arguments(k, info, arg, args))
         fault(k, at, &finite_args);
+    /* `cut M m` is not a term. Only `by` reads it, with builtin_parts. */
+    if (info->fn == B_CUT)
+        fault(k, name.at, &unknown_name);
     return monoid_call(k, s, at, info->fn, args, expected);
 }
 
@@ -246,6 +255,9 @@ int same_schema(Kernel *k, Schema *a, Schema *b)
     switch (a->shape) {
     case BOX:
         same = a->as.most == b->as.most && same_monoid(k, a->monoid, b->monoid);
+        break;
+    case CUT:
+        same = a->as.most == b->as.most && same_monoid(k, a->monoid, b->monoid) && same_fields(k, a->fields, b->fields);
         break;
     case INDEXED:
         same = count_equal(k, a->count, b->count);
@@ -314,6 +326,7 @@ int is_closed(Kernel *k, Value *v)
     switch ((Operation)v->key) {
     case F_PAIR:
     case F_WRAP:
+    case F_SEAL:
     case F_NONE:
     case F_SOME:
     case F_LEFT:
@@ -348,6 +361,7 @@ int is_closed(Kernel *k, Value *v)
     case F_SECOND:
     case F_IMAGE:
     case F_FOLD:
+    case F_OPEN:
     case F_STATE:
     case F_ANSWER:
     case F_NEXT:
@@ -550,6 +564,12 @@ Value *reduce_typed(Kernel *k, Operation op, Value *a, Value *b, Value *c, Value
     case F_FOLD:
         v = is_operation(a, F_WRAP) ? a->a : node(k, op, a, NULL, NULL);
         break;
+    case F_SEAL:
+        v = is_operation(a, F_OPEN) ? a->a : node(k, op, a, NULL, NULL);
+        break;
+    case F_OPEN:
+        v = is_operation(a, F_SEAL) ? a->a : node(k, op, a, NULL, NULL);
+        break;
     case F_STATE:
         v = state_value(k, a->literal.schema, b);
         if (v == NULL)
@@ -630,5 +650,22 @@ int finite_equal(Kernel *k, Value *a, Value *b)
         return same_set(k, a, b);
     if (a->key == F_TABLE)
         return same_row(k, a, b);
+    if (a->key == F_SEAL || a->key == F_OPEN)
+        return a->a != NULL && b->a != NULL && equal(k, a->a, b->a);
     return same_part(k, a->a, b->a) && same_part(k, a->b, b->b) && same_part(k, a->c, b->c);
+}
+
+/* A history of a CUT is an F_SEAL or an atom. F_OPEN and F_NTH are atoms, but
+   they are numbers or rows. */
+static int is_history(Value *v)
+{
+    return is_operation(v, F_SEAL) || (is_atom(v) && !is_operation(v, F_OPEN) && !is_operation(v, F_NTH));
+}
+
+/* A history has no part but its image, so the two images are compared. The
+   image of an atom h is F_OPEN h. */
+int same_seal(Kernel *k, Value *a, Value *b)
+{
+    return is_history(a) && is_history(b) &&
+           equal(k, reduce_finite(k, F_OPEN, a, NULL, NULL), reduce_finite(k, F_OPEN, b, NULL, NULL));
 }

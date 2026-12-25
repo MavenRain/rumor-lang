@@ -1,0 +1,2 @@
+import f
+def w : Fin 2 := F 2

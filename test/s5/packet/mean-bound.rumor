@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Gen, Packet, mean)
+
+-- The mean is a sum of two products, so its bound is 2 * 255 * 3 = 1530.
+def right : Packet 7 5 2 1 1 0 3 -> Gen 2 1 -> box (power 1 (grid 0)) 1530 := fun (p : Packet 7 5 2 1 1 0 3) => fun (G : Gen 2 1) => mean 7 5 1 1 0 3 p G 0
+def wrong : Packet 7 5 2 1 1 0 3 -> Gen 2 1 -> box (power 1 (grid 0)) 1529 := fun (p : Packet 7 5 2 1 1 0 3) => fun (G : Gen 2 1) => mean 7 5 1 1 0 3 p G 0

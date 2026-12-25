@@ -6,9 +6,9 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3, S4, S5 strings, bounded numbers and vectors)
+## Interface (S3 to S5)
 
-- `build/langc --version` prints `rumor-lang 0.1.0 (S4 store)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S5 packet)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
   empty file or a file with only comments passes with zero counts. The
   checker stops at the first refusal. `counts.typed` is the number of
@@ -31,6 +31,18 @@ Rumor targets gossip networks that send coded packets. See the
   before reduction. A box on a power holds vectors and has no scalar
   numerals. Use `table`, `nth`, `concat` and `pick` for vector operations.
   A `select` at an expected `Path` checks one proof per index.
+- A [cut quotient](docs/SYNTAX.md#cut-quotients) holds histories. Use
+  `empty`, `push`, `append`, `repeat`, `widen` and `fold` for them. The
+  name of an item can have dots, such as `packet.join`.
+- A [size family](docs/SYNTAX.md#size-families), such as
+  `def F (n : Size) : Type := Fin n`, is checked for each use with the
+  numbers of that use. A law with size parameters is proved only at those
+  sizes and does not count in `laws_discharged`. `counts.families` is the
+  number of size families. `counts.families_unused` is the number of those
+  without an accepted use. `add` and `update` store a size family also
+  without a use, so a stored law with size parameters is not a proof for all
+  sizes.
+- The packet model is `std/packet.rumor` (42 items). Import it by its path.
 - `build/langc hash FILE` prints `HASH TYPEHASH NAME` for each item of an
   accepted file. `check` and `hash` load imports of files. A diagnostic in
   an imported file has a `file` field. [STORE.md](docs/STORE.md) gives the
@@ -52,12 +64,15 @@ Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
 builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
 accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
-`test/s3/`, `test/s5/strings/term/` and `test/s5/quot/`, a `.stderr` file beside a
-`.rumor` file means the checker must refuse it. In S3 and S5, a case
-with a `.fmt` file tests only formatting.
+`test/s3/`, `test/s5/strings/term/`, `test/s5/quot/` and
+`test/s5/packet/`, a `.stderr` file beside a `.rumor` file means the
+checker must refuse it. In S3 and S5, a case with a `.fmt` file tests
+only formatting.
 `s5` runs `s5-quot`, which checks grids, powers, boxes, scalar and vector
 arithmetic, and proofs by cases. Run `make s5-quot TCC=tcc` to check just
-those fixtures.
+those fixtures. `s5` also runs `s5-packet`: the packet module, 91 laws in
+`laws.rumor`, 5 laws in `big.rumor` and 26 programs that must be refused.
+The import cases of size families are in `test/s5/import/`.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also
 means a refusal.

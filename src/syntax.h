@@ -73,11 +73,13 @@ struct TableEntry {
     TableEntry *next;
 };
 
-/* A mapped field has a list of rows after its type. It can be empty. */
+/* A mapped field has a list of rows after its type. It can be empty. A mapped
+   cell can have a function there: then it has an image and no rows. */
 struct Field {
     Token name;
     Term *type;
     int mapped;
+    Term *image;
     TableEntry *rows;
     Field *next;
 };
@@ -90,7 +92,7 @@ struct Face {
 };
 
 typedef enum {
-    ATOM, UNIVERSE, FINITE, APPLY, LAMBDA, PI, FUNCTION,
+    ATOM, UNIVERSE, FINITE, SIZED_FINITE, APPLY, LAMBDA, PI, FUNCTION,
     SIMPLE_PATH, DEPENDENT_PATH, MEET_TERM, JOIN_TERM, QUOTIENT,
     LET_TERM, LINE_TERM, AT_TERM, TRANSPORT_TERM, HCOMP_TERM,
     MONOID_TERM, PRESENT_TERM, PUSH_TERM, OBSERVE_TERM, SELECT_TERM, TRUNC_TERM
@@ -102,6 +104,8 @@ struct Term {
     union {
         Token atom;
         Text number;
+        /* Fin with a size in parentheses. */
+        Term *size;
         struct { Term *head; Arg *first, *last; } app;
         struct { Text name; Term *domain, *body; } binder;
         struct { Term *family, *left, *right; } path;
@@ -127,14 +131,15 @@ struct Selection {
     Selection *next;
 };
 
-/* An import by hash has a name. An import by path can have a selection. */
+/* An import by hash has a name. An import by path can have a selection. A def
+   or a law with sizes is a family. */
 struct Item {
     Token start;
     Text name;
     unsigned end_line;
     union {
         struct { Token source; Selection *names; } import;
-        struct { Term *type, *body; } decl;
+        struct { Selection *sizes; Term *type, *body; } decl;
     } as;
     Item *next;
 };
@@ -155,12 +160,18 @@ typedef union {
     Comment comment;
 } Slot;
 
-/* The path is NULL for a fault in the file that the command names. */
+/* The path is NULL for a fault in the file that the command names. For a fault
+   in a size family, def and at are those of the outermost use. The other
+   members are for the innermost expansion: its name at the use, its sizes, and
+   the position in the text of the family. Without a family the name is empty. */
 typedef struct {
     const Fault *fault;
     Text def;
     Position at;
     const char *path;
+    Text family;
+    const struct Scope *sizes;
+    Position inner;
 } Diagnostic;
 
 /* Identity of an open file or of a folder. */
@@ -237,9 +248,11 @@ typedef struct {
     unsigned *search;
     unsigned doubt;
     const Naming *naming;
+    /* A resolved name required parentheses beyond the depth limit. */
+    int too_deep;
 } Output;
 
-extern const Fault limit_size, limit_print, limit_parts;
+extern const Fault limit_size, limit_print, limit_parts, limit_depth;
 
 /* The checker and the hash command use the same name table layout. */
 enum { NAME_BUCKETS = 4096 };
@@ -259,8 +272,9 @@ int check_file(File *file);
 
 /* check_begin is check_file, but an accepted check stays open for check_more.
    Then call check_end. check_more checks one new text of an update and the
-   texts that it uses. It returns NULL or a fault, and sets refused when the
-   checker refuses the new text. After a fault only check_end is permitted. */
+   texts that it uses. A size family gets only a check of its names and hashes.
+   check_more returns NULL or a fault, and sets refused when the checker refuses
+   the new text. After a fault only check_end is permitted. */
 int check_begin(File *file);
 const Fault *check_more(const Identity *row, int *refused);
 void check_end(void);

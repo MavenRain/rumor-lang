@@ -1,0 +1,1 @@
+law a : Path Monoid (grid (pow2 32)) (grid 0) := refl

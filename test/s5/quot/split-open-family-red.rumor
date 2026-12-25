@@ -1,0 +1,4 @@
+def s : (u : Fin 2 -> Path (Fin 2) 0 0) -> (i : Fin 2) -> (k : I) -> Path (Fin 2) (at (u i) k) (select i {at (u 0) k, at (u 1) k}) := fun (u : Fin 2 -> Path (Fin 2) 0 0) => fun (i : Fin 2) => fun (k : I) =>
+  select i {refl, refl}
+law b : Path ((u : Fin 2 -> Path (Fin 2) 0 0) -> (k : I) -> Fin 2) (fun (u : Fin 2 -> Path (Fin 2) 0 0) => fun (k : I) => at (s u 1 k) 1) (fun (u : Fin 2 -> Path (Fin 2) 0 0) => fun (k : I) => 1) :=
+  refl

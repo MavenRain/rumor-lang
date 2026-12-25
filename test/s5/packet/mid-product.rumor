@@ -1,0 +1,8 @@
+import "../../../std/packet.rumor" (Coeff, Row, Packet, wide, scale, mid, mid_coeff)
+
+-- The coefficient u is 0 at the first node and 1 at the last node. At the point 1/2 of the segment the scaled packet is 1/2,
+-- but the product of the two values at that point is 1/2 * 1/2 = 1/4. So mid respects scale only for a constant coefficient.
+def u : Coeff 1 0 1 := table (fun (i : Fin 2) => select i {0, 1})
+def q : Packet 7 5 1 1 1 0 1 := push row (table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {0, 1}))) empty
+law right : Path (Row 1 1 2 36) (wide 2 1 1 6 36 (mid 7 5 1 1 1 0 1 1 (scale 7 5 1 1 1 0 0 1 1 u q) 0 1)) (table (fun (j : Fin 2) => 2)) := refl
+law wrong : Path (Row 1 1 2 36) (wide 2 1 1 6 36 (mid 7 5 1 1 1 0 1 1 (scale 7 5 1 1 1 0 0 1 1 u q) 0 1)) (repeat (mid_coeff 1 0 1 1 u 0 1) (mid 7 5 1 1 1 0 1 1 q 0 1)) := refl

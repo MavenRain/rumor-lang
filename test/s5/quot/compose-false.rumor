@@ -1,0 +1,2 @@
+def C (n : Size) : I -> I -> Fin (plus n 1) := fun (i : I) => fun (j : I) => hcomp (Fin (plus n 1)) n {i = 0 => fun (t : I) => n, j = 0 => fun (t : I) => n}
+law c : Path (Fin 3) (C 2 0 0) 1 := refl

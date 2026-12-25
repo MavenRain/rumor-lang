@@ -268,6 +268,11 @@ static Monoid *box_monoid(Schema *p)
     return p != NULL && p->shape == BOX ? p->monoid : NULL;
 }
 
+static Monoid *cut_monoid(Schema *p)
+{
+    return p != NULL && p->shape == CUT ? p->monoid : NULL;
+}
+
 /* The monoid of an atom in a box, or NULL when that is not known. An item of a
    vector has the base of the monoid of the vector, also for an open index. */
 static Monoid *atom_monoid(Kernel *k, Value *v)
@@ -277,6 +282,8 @@ static Monoid *atom_monoid(Kernel *k, Value *v)
     if (is_operation(v, F_NTH) && v->type == NULL) {
         m = atom_monoid(k, v->a);
         m = m != NULL && m->form == M_POWER ? m->base : NULL;
+    } else if (is_operation(v, F_OPEN)) {
+        m = cut_monoid(atom_schema(k, v->a));
     } else {
         m = box_monoid(atom_schema(k, v));
     }
@@ -292,9 +299,28 @@ static int is_hollow(Monoid *m)
     return m->form == M_POWER;
 }
 
-/* A row of n items can be equal to this value. An empty row has no item to
-   compare, so then the type must show the length. A type that is known must be
-   a power of length n. */
+/* The two types have the same form, and each has exactly one element. That is a
+   box with a length 0, a cut quotient over such a length, or a product of two
+   such types. A box is never compared with a quotient, and an unknown type is
+   never enough. The bounds and the exponents can differ, because widen does not
+   change the value. */
+static int same_hollow(Kernel *k, Schema *p, Schema *q)
+{
+    int ok = 0;
+    if (p == NULL || q == NULL || p->shape != q->shape)
+        return 0;
+    enter(k);
+    if (p->shape == PRODUCT)
+        ok = same_hollow(k, p->a, q->a) && same_hollow(k, p->b, q->b);
+    else if (p->shape == BOX || p->shape == CUT)
+        ok = is_hollow(p->monoid) && same_lengths(p->monoid, q->monoid);
+    leave(k);
+    return ok;
+}
+
+/* A row of n items can be equal to this value only if the value has a type that
+   is a power of length n. The items cannot show the length: the two values can
+   have different types. Thus an atom without a known type is refused. */
 static int is_vector(Kernel *k, Value *v, unsigned n)
 {
     Monoid *m;
@@ -302,8 +328,6 @@ static int is_vector(Kernel *k, Value *v, unsigned n)
         return v->literal.row->length == n;
     if (!is_atom(v))
         return 0;
-    if (v->type == NULL && n > 0)
-        return 1;
     m = atom_monoid(k, v);
     return m != NULL && m->form == M_POWER && m->length == n;
 }
@@ -315,9 +339,9 @@ static int empty_candidate(Value *v)
 }
 
 /* Two neutrals whose spines differ are equal when each has a type with exactly
-   one element. That is a box with a length 0, a function to such a type, or a
-   path in it. An unknown type is never enough. The bounds and the exponents
-   can differ, because widen does not change the value. */
+   one element. That is a type of same_hollow, a function to such a type, or a
+   path in it. An item of a vector and the image of a history can show only a
+   monoid, so two boxes are compared by their monoids. */
 int same_empty(Kernel *k, Value *a, Value *b)
 {
     Value *s = a->type, *t = b->type, *x;
@@ -334,22 +358,27 @@ int same_empty(Kernel *k, Value *a, Value *b)
     }
     m = s == NULL ? atom_monoid(k, a) : box_monoid(schema_of(s));
     n = t == NULL ? atom_monoid(k, b) : box_monoid(schema_of(t));
-    return m != NULL && n != NULL && is_hollow(m) && same_lengths(m, n);
+    if (m != NULL && n != NULL)
+        return is_hollow(m) && same_lengths(m, n);
+    return same_hollow(k, s == NULL ? atom_schema(k, a) : schema_of(s), t == NULL ? atom_schema(k, b) : schema_of(t));
 }
 
-/* A part of the pair is a row, or an atom that is equal to an empty row. */
+/* A part of the pair is a row, an F_SEAL, or an atom of a type with exactly one
+   element. */
 static int has_row(Kernel *k, Value *v)
 {
     int found;
     Monoid *m;
+    Schema *p;
     enter(k);
     if (is_operation(v, F_PAIR)) {
         found = has_row(k, v->a) || has_row(k, v->b);
     } else if (is_atom(v)) {
         m = atom_monoid(k, v);
-        found = m != NULL && is_hollow(m);
+        p = atom_schema(k, v);
+        found = m != NULL ? is_hollow(m) : same_hollow(k, p, p);
     } else {
-        found = is_operation(v, F_TABLE);
+        found = is_operation(v, F_TABLE) || is_operation(v, F_SEAL);
     }
     leave(k);
     return found;
@@ -451,12 +480,14 @@ uint64_t vector_length(Kernel *k, Scope *s, Term *t)
             n = vector_length(k, s, args[0]);
             n += vector_length(k, s, args[1]);
             break;
-        case B_PICK:
-            shown = is_numeral(args[3]);
+        case B_PICK: {
+            Term *size = numeral_term(k, s, args[3]);
+            shown = size != NULL;
             if (shown)
-                n = bounded(k, args[3]->as.atom.text, LENGTH_BOUND);
+                n = bounded(k, size->as.atom.text, LENGTH_BOUND);
             shown = shown && n <= LENGTH_BOUND;
             break;
+        }
         case B_WIDEN:
         case B_MINUS:
             shown = 1;
@@ -580,8 +611,8 @@ Judgement concat_term(Kernel *k, Scope *s, Position at, Term **args, Value *expe
 static int is_up(Kernel *k, Scope *s, Term *t)
 {
     Term *down = minus_numeral(k, s, t);
-    Term *step = down == NULL ? t : down;
-    if (!is_numeral(step) || bounded(k, step->as.atom.text, 1) != 1)
+    Term *step = down == NULL ? numeral_term(k, s, t) : down;
+    if (step == NULL || bounded(k, step->as.atom.text, 1) != 1)
         fault(k, t->at, &pick_step);
     return down == NULL;
 }
@@ -593,7 +624,7 @@ Judgement pick_term(Kernel *k, Scope *s, Position at, Term **args)
     Judgement j = infer(k, s, args[0]);
     Schema *p = row_schema(k, args[0]->at, j.type);
     int up = is_up(k, s, args[2]);
-    uint64_t start = size_term(k, args[1]), n = size_term(k, args[3]);
+    uint64_t start = size_term(k, s, args[1]), n = size_term(k, s, args[3]);
     uint64_t length = p->monoid->length, room = 0;
     Code *steps;
     if (start < length)

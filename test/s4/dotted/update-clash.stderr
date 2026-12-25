@@ -1,0 +1,1 @@
+langc: STORE_CONFLICT: 3:1: another module and item of the store give the same joined name (choose a new name for the item or for the file)

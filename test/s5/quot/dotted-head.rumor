@@ -1,0 +1,12 @@
+def packet.first : Fin 2 -> Fin 2 -> Fin 2 := fun (a : Fin 2) => fun (b : Fin 2) => a
+def packet.second : Fin 2 -> Fin 2 -> Fin 2 := fun (a : Fin 2) => fun (b : Fin 2) => b
+def packet.one : Fin 2 -> Fin 2 := fun (x : Fin 2) => 1
+contract packet.keeps : Path (Fin 2) (packet.first 1 0) 1 := refl
+def near : Fin 2 -> Fin 2 := fun (packet : Fin 2) => packet.first packet 0
+def call : (Fin 2 -> Fin 2) -> Fin 2 := fun (packet : Fin 2 -> Fin 2) => packet.second 0 (packet 0)
+def held : Fin 2 := let packet : Fin 2 := 1 in packet.first packet 0
+law head.first : Path (Fin 2) (packet.first 0 1) 0 := refl
+law head.second : Path (Fin 2) (packet.second 0 1) 1 := refl
+law near.one : Path (Fin 2) (near 1) 1 := refl
+law call.one : Path (Fin 2) (call packet.one) 1 := refl
+law held.one : Path (Fin 2) held 1 := refl

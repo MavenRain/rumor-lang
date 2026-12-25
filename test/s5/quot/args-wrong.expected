@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":2,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":1,"families_unused":1},"diagnostics":[{"code":"SIZE_EXPECT","def":"a","line":2,"col":53,"message":"expected a size","hint":"use a number, a Size name, plus, mul or pow2"}]}

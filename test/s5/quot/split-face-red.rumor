@@ -1,0 +1,2 @@
+def c : (i : Fin 2) -> (k : I) -> Fin 2 := fun (i : Fin 2) => fun (k : I) => hcomp (Fin 2) i {k = 1 => fun (t : I) => let p : Path (Fin 2) i (select i {0, 1}) := select i {refl, refl} in at p t, 1 = 1 => fun (t : I) => let p : Path (Fin 2) i (select i {0, 1}) := select i {refl, refl} in at p t}
+law a : Path (Fin 2) (c 1 1) 0 := refl

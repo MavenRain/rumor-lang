@@ -12,6 +12,7 @@
 static const Fault bad_module = {"STORE_NAME", "the file name does not give a module name", "use a name that is not a reserved word, and then .rumor"};
 static const Fault twin_module = {"STORE_NAME", "two files give one module name", "rename one of the files"};
 static const Fault conflict = {"STORE_CONFLICT", "the store has another definition with this name", "choose a new name, or run langc update FILE"};
+static const Fault twin_name = {"STORE_CONFLICT", "another module and item of the store give the same joined name", "choose a new name for the item or for the file"};
 const Fault contract_changed = {"CONTRACT_CHANGED", "a contract must stay a contract and keep its type", "keep the type, or give the new contract a new name"};
 const Fault store_invalid = {"STORE_INVALID", "the file is not a Rumor store or it is damaged", "give the path of an intact rumor.db"};
 const Fault store_io = {"IO", "cannot read or write the store", "check the path, the permissions and other writers"};
@@ -281,6 +282,8 @@ static Text resolved_text(Store *s, const Unit *unit, const Item *item, const Id
     Output out = {s->text, 0, 0, 0, NULL, unit->known, NULL, row};
     Text text = {s->text, 0};
     print_resolved_item(&out, item);
+    if (out.too_deep)
+        refuse_in(s, unit, item, &limit_depth);
     if (out.full)
         refuse_in(s, unit, item, &limit_print);
     text.len = out.len;
@@ -306,6 +309,40 @@ static void append_history(Store *s, const Text key[2])
               " AND NOT EXISTS(SELECT 1 FROM history WHERE seq=9223372036854775807)", key, 2);
     if (sqlite3_changes(s->db) != 1)
         refuse(s, REFUSED, &store_invalid);
+}
+
+/* The name of a module or of an item. Both can have points. */
+static int is_name(Text name)
+{
+    Lexer lexer = lexer_of(name);
+    Token first = lex(&lexer);
+    return (first.kind == NAME || first.kind == QUALIFIED) && same_text(first.text, name);
+}
+
+/* MODULE.NAME must be the text of one row only. Another row can give this text
+   with the parts divided at a different point: a point in the module gives a
+   longer name, and a point in the name gives a longer module. The parts stay
+   apart here, because the joined text can be too long for a token. */
+static int has_twin(Store *s, const Text key[2])
+{
+    static const char *const others[2] = {
+        "SELECT EXISTS(SELECT 1 FROM names WHERE module=?1 AND name=?2||'.'||?3)",
+        "SELECT EXISTS(SELECT 1 FROM names WHERE module=?1||'.'||?2 AND name=?3)"};
+    int part;
+    size_t i;
+    for (part = 0; part < 2; part++)
+        for (i = 0; i < key[part].len; i++)
+            if (key[part].data[i] == '.') {
+                Text head = {key[part].data, i};
+                Text tail = {key[part].data + i + 1, key[part].len - i - 1};
+                Text values[3];
+                values[0] = part == 0 ? head : key[0];
+                values[1] = part == 0 ? tail : head;
+                values[2] = part == 0 ? key[1] : tail;
+                if (number(s, others[part], values, 3, 1))
+                    return 1;
+            }
+    return 0;
 }
 
 /* The values are the module, the name and the new hash. */
@@ -341,6 +378,8 @@ static void add_item(Store *s, const Unit *unit, const Item *item)
             move_name(s, values);
         return;
     }
+    if (has_twin(s, values))
+        refuse_in(s, unit, item, &twin_name);
     change(s, "INSERT INTO names(module,name,hash) VALUES(?,?,?)", values, 3);
     append_history(s, values);
     s->counts.added++;
@@ -461,6 +500,8 @@ const Fault *store_renamed(const Text key[2])
     Store *s = &reader;
     if (setjmp(s->stop) != 0)
         return reader_file.error.fault;
+    if (has_twin(s, key))
+        refuse(s, REFUSED, &twin_name);
     append_history(s, key);
     return NULL;
 }
@@ -548,13 +589,9 @@ const Fault *store_name(Text module, Text before, StoredName *row)
     else
         q = query(s, "SELECT name,hash FROM names WHERE module=?1 AND name>?2 ORDER BY name LIMIT 1", values, 2);
     if (step(s, q)) {
-        Lexer lexer;
-        Token first;
         row->name = column(s, q, 0);
         hash_column(s, q, 1, row->hash);
-        lexer = lexer_of(row->name);
-        first = lex(&lexer);
-        if (first.kind != NAME || !same_text(first.text, row->name))
+        if (!is_name(row->name))
             refuse(s, REFUSED, &store_invalid);
     }
     sqlite3_finalize(q);
@@ -614,13 +651,6 @@ static const char find_moved[] =
     "UPDATE temp.moved SET needed=1 WHERE hash IN (" REACHED
     " WHERE NOT EXISTS(SELECT 1 FROM temp.changed c WHERE c.old=d.dep)) SELECT hash FROM r);"
     "UPDATE temp.moved SET waits=(SELECT count(*) FROM dependencies d CROSS JOIN temp.moved m ON m.hash=d.dep WHERE d.owner=moved.hash);";
-
-static int is_name(Text name, int dots)
-{
-    Lexer lexer = lexer_of(name);
-    Token first = lex(&lexer);
-    return (first.kind == NAME || (dots && first.kind == QUALIFIED)) && same_text(first.text, name);
-}
 
 /* The hash of the name row, or 0 when there is no row. */
 static int current(Store *s, const Text values[2], char hash[HASH_LEN + 1])
@@ -727,7 +757,7 @@ static Move **list_names(Store *s, Move **end, const char *sql, const Text *valu
         m->name = column(s, q, 1);
         hash_column(s, q, 2, m->swap.old);
         hash_column(s, q, 3, m->swap.made);
-        if (!is_name(m->module, 1) || !is_name(m->name, 0))
+        if (!is_name(m->module) || !is_name(m->name))
             refuse(s, REFUSED, &store_invalid);
     }
     sqlite3_finalize(q);

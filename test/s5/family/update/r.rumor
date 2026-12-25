@@ -1,0 +1,2 @@
+import h
+def r : Fin 3 := H 3

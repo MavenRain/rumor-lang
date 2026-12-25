@@ -13,6 +13,13 @@ static const Fault too_many = {"IMPORT_LIMIT", "a check reads more than 4096 sto
 
 enum { MAX_STORED = 4096, STORED_BYTES = 33554432 };
 
+/* Each use of a family reads its parsed text, also after the loader has parsed
+   later items. Thus a stored family has its own copy. */
+typedef struct {
+    File file;
+    Slot slots[];
+} FamilyText;
+
 /* A definition is open until its dependencies and then its text are
    checked. below is the definition that needs it. */
 typedef struct Stored Stored;
@@ -23,6 +30,7 @@ struct Stored {
     StoredText row;
     Identity identity;
     Global global;
+    FamilyText *family;
 };
 
 /* A whole import of a module into one file. */
@@ -72,6 +80,7 @@ void release_stored(void)
             Stored *s = loader.buckets[i];
             loader.buckets[i] = s->older;
             free((char *)s->row.text.data);
+            free(s->family);
             free(s);
         }
     while (loader.names != NULL) {
@@ -96,17 +105,29 @@ static void refuse_unless(Kernel *k, const Fault *why)
 }
 
 /* A limit of the checker is not damage. All other faults in a stored item
-   are. The position is that of the import. */
+   are, and also a fault that is not known. */
+static const Fault *limit_or_damage(const Fault *why)
+{
+    static const char *const limits[] = {"CHECK_FUEL", "FAMILY_LIMIT", "POLY_LIMIT", "IMPORT_LIMIT"};
+    size_t i;
+    for (i = 0; why != NULL && i < sizeof limits / sizeof *limits; i++)
+        if (strcmp(why->code, limits[i]) == 0)
+            return why;
+    return &store_invalid;
+}
+
+/* The position is that of the import. The fault is in the file that the unit
+   had last. That is the text of a family if the fault was in its expansion. */
 void report_stored(Kernel *k)
 {
-    const Fault *why = loader.file.error.fault;
+    const File *last = loader.unit.file;
     Diagnostic *error;
     if (k->unit != &loader.unit)
         return;
     k->unit = loader.importer;
     error = &k->unit->file->error;
     memset(error, 0, sizeof *error);
-    error->fault = strcmp(why->code, "CHECK_FUEL") == 0 ? why : &store_invalid;
+    error->fault = limit_or_damage(last->error.fault);
     error->at = loader.at;
 }
 
@@ -204,13 +225,35 @@ static Stored *fetch(Kernel *k, const char *hash, const Fault *absent, Stored *b
     return s;
 }
 
+/* The second parse of a text needs the same number of slots as the first. The
+   copies and the stored texts have one common limit. */
+static const Item *own_item(Kernel *k, Stored *s)
+{
+    size_t size = sizeof(FamilyText) + loader.file.used * sizeof(Slot);
+    FamilyText *own;
+    if (size > STORED_BYTES - loader.bytes)
+        fault(k, loader.at, &too_many);
+    own = calloc(1, size);
+    if (own == NULL)
+        exhausted(k);
+    loader.bytes += size;
+    s->family = own;
+    own->file.arena = own->slots;
+    own->file.source = s->row.text;
+    loader.unit.file = &own->file;
+    if (!parse_file(&own->file))
+        longjmp(k->stop, 1);
+    return own->file.items;
+}
+
 /* The text must be the resolved text of one item, and its type must have
-   the type hash of the row. */
+   the type hash of the row. The body of a family is checked at each use, so
+   its Global comes after the test of both hashes. */
 static void check_stored(Kernel *k, Stored *s)
 {
     Text blank = {"_", 1};
     File *file = &loader.file;
-    Item *item;
+    const Item *item, *family;
     Identity made = {0};
     memset(arena, 0, file->used * sizeof *arena);
     memset(file, 0, sizeof *file);
@@ -226,10 +269,16 @@ static void check_stored(Kernel *k, Stored *s)
         fault(k, loader.at, &store_invalid);
     k->start = item->start.at;
     refuel(k);
-    s->global = *accepted_item(k, FROM_STORE, &none, item, &made);
+    family = item->as.decl.sizes != NULL ? own_item(k, s) : NULL;
+    if (family != NULL)
+        family_hashes(k, family, &made);
+    else
+        s->global = *accepted_item(k, FROM_STORE, &none, item, &made);
     if (!hash_is(s->row.text, made.hash) || strcmp(made.type_hash, s->row.type_hash) != 0)
         fault(k, loader.at, &store_invalid);
     s->identity = made;
+    if (family != NULL)
+        s->global = *family_global(k, family, &s->identity);
     k->unit = loader.importer;
     k->start = loader.at;
 }
@@ -319,10 +368,10 @@ void load_fresh(Kernel *k, const char *hash)
    That is not damage. */
 const Fault *stored_fault(int *refused)
 {
-    const Fault *why = loader.file.error.fault;
-    if (strcmp(why->code, "CHECK_FUEL") == 0)
+    const Fault *why = loader.unit.file->error.fault;
+    if (limit_or_damage(why) != &store_invalid)
         return why;
-    *refused = loader.now->affected && why != &store_invalid;
+    *refused = loader.now->affected && why != NULL && why != &store_invalid;
     return *refused ? why : &store_invalid;
 }
 

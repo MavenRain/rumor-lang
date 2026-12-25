@@ -1,0 +1,7 @@
+import "../../../std/packet.rumor" (Coeff, Packet, combine)
+
+-- The coefficients have exponent 1, so the result has exponent 1 and the bound 3 * 2 + 2 * 3 = 12.
+def right : Coeff 1 1 2 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 1 12 :=
+  fun (u : Coeff 1 1 2) => fun (p : Packet 7 5 1 1 1 0 3) => fun (q : Packet 7 5 1 1 1 0 3) => combine 7 5 1 1 1 0 1 2 3 3 u p q
+def wrong : Coeff 1 1 2 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 1 11 :=
+  fun (u : Coeff 1 1 2) => fun (p : Packet 7 5 1 1 1 0 3) => fun (q : Packet 7 5 1 1 1 0 3) => combine 7 5 1 1 1 0 1 2 3 3 u p q

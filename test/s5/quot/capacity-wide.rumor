@@ -1,0 +1,1 @@
+def A : Type := List (pow2 32) Bool

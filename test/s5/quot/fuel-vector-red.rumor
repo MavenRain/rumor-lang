@@ -1,0 +1,3 @@
+def G : Monoid := power 8 (power 8 (power 8 (grid 0)))
+def V : Type := box G 1
+law order : Path (V -> V -> box G 2) (fun (u : V) => fun (v : V) => times G u v) (fun (u : V) => fun (v : V) => table (fun (i : Fin 8) => table (fun (j : Fin 8) => table (fun (k : Fin 8) => let w : V := select i {u, u, u, u, u, u, u, select j {u, u, u, u, u, u, u, select k {u, u, u, u, u, u, u, v}}} in times (grid 0) (nth (nth (nth v i) j) k) (nth (nth (nth w i) j) k))))) := refl

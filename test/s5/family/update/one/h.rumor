@@ -1,0 +1,1 @@
+def H (n : Size) : Fin 5 -> Fin n := fun (x : Fin 5) => 2

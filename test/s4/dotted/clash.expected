@@ -1,0 +1,1 @@
+{"schema":"rumor-add-v1","ok":false,"counts":{"added":0,"known":0},"diagnostics":[{"code":"STORE_CONFLICT","def":"packet.port","line":1,"col":1,"message":"another module and item of the store give the same joined name","hint":"choose a new name for the item or for the file"}]}

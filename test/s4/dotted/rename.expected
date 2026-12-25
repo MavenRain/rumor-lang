@@ -1,0 +1,1 @@
+{"schema":"rumor-rename-v1","ok":false,"counts":{"renamed":0},"diagnostics":[{"code":"STORE_CONFLICT","def":"","line":0,"col":0,"message":"another module and item of the store give the same joined name","hint":"choose a new name for the item or for the file"}]}

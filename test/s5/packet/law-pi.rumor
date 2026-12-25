@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet, flip)
+
+-- The type of a law is a path. A function to a path is a def, and its law compares two functions.
+def right : (p : Packet 7 5 1 1 1 0 3) -> Path (Packet 7 5 1 1 1 0 3) (flip 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p)) p := fun (p : Packet 7 5 1 1 1 0 3) => refl
+law wrong : (p : Packet 7 5 1 1 1 0 3) -> Path (Packet 7 5 1 1 1 0 3) (flip 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p)) p := fun (p : Packet 7 5 1 1 1 0 3) => refl

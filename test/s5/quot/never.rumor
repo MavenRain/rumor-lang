@@ -1,0 +1,1 @@
+law F (n : Size) : Path (Fin 2) 0 1 := refl

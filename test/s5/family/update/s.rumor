@@ -1,0 +1,2 @@
+import h
+def s : Fin 3 := H 3 4

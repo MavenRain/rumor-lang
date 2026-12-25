@@ -1,0 +1,2 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x, tag : Product (box (grid 0) 1) (box (grid 0) 2) := fun (x : Product (box (grid 0) 1) (box (grid 0) 2)) => one (grid 0)}) by (cut (grid 0) 3)
+law a : Path (Product (box (grid 0) 1) (box (grid 0) 2) -> P -> P) (fun (t : Product (box (grid 0) 1) (box (grid 0) 2)) => fun (q : P) => push tag t q) (fun (t : Product (box (grid 0) 1) (box (grid 0) 2)) => fun (q : P) => q) := refl

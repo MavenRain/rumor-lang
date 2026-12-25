@@ -1,0 +1,4 @@
+-- The image of a cell is a function, and its text is in the hash.
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def T : Type := quot (cell {f : Fin 2 := fun (i : Fin 2) => let z : box (grid 0) 3 := 1 in z, g : box (grid 0) 3 := fun (x : box (grid 0) 3) => minus x}) by (cut (grid 0) 3)
+def L : Type := Option P

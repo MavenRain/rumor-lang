@@ -1,0 +1,7 @@
+import #4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071   as pack
+import "m.rumor" ( packet.join,packet.sub.same )
+-- pack is not the first word of packet.join
+def   packet.copy:Fin 2:=packet.join
+contract packet.size : Fin 2 :=   0
+law law.same : Path (Fin 2) packet.copy   packet.join := refl
+def use : Fin 2 := packet.sub.same (fun (packet : Fin 2) => packet)   packet.join

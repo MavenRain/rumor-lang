@@ -7,10 +7,11 @@
 #include "identity.h"
 #include "load.h"
 #include "query.h"
+#include "kernel.h"
 #include "store.h"
 #include "update.h"
 
-#define VERSION "rumor-lang 0.1.0 (S4 store)"
+#define VERSION "rumor-lang 0.1.0 (S5 packet)"
 
 static const Fault cannot_write = {"IO", "cannot write the output", "check the disk and the reader of stdout"};
 static const Fault not_canonical = {"FMT_DIFF", "the file is not in canonical form", "run langc fmt FILE and save the output"};
@@ -88,6 +89,39 @@ static void json_string(const char *text)
     putchar('"');
 }
 
+/* The list has the last size first, and the answer has the first size first.
+   Each walk over the list fills one row, so a long list needs no recursion. */
+enum { SIZE_ROW = 1024 };
+
+static void json_sizes(const Scope *sizes)
+{
+    static uint64_t row[SIZE_ROW];
+    const Scope *size;
+    const char *comma = "";
+    size_t left = 0, from, i;
+    for (size = sizes; size != NULL; size = size->outer)
+        left++;
+    for (; left != 0; left = from) {
+        from = left > SIZE_ROW ? left - SIZE_ROW : 0;
+        for (size = sizes, i = 0; size != NULL && i < left; size = size->outer, i++)
+            if (i >= from)
+                row[i - from] = size->size;
+        for (i = left - from; i != 0; i--) {
+            printf("%s%llu", comma, (unsigned long long)row[i - 1]);
+            comma = ",";
+        }
+    }
+}
+
+/* The part of a fault in an expansion. The position is in the file of the
+   family. */
+static void json_family(const Diagnostic *d)
+{
+    printf(",\"family\":{\"name\":\"%.*s\",\"sizes\":[", (int)d->family.len, d->family.data);
+    json_sizes(d->sizes);
+    printf("],\"line\":%u,\"col\":%u}", d->inner.line, d->inner.col);
+}
+
 /* A name has only letters, digits, underscores and single quotes. */
 static void json_diagnostic(const Diagnostic *d)
 {
@@ -99,6 +133,8 @@ static void json_diagnostic(const Diagnostic *d)
         printf(",\"file\":");
         json_string(d->path);
     }
+    if (d->family.len != 0)
+        json_family(d);
     printf("}");
 }
 
@@ -106,8 +142,12 @@ static int check_json(const char *store, const char *path)
 {
     static File file;
     int status = load_checked(&file, store, path);
-    printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":%u,\"laws_discharged\":%u,\"tests_passed\":0,\"circuit_rows\":0},\"diagnostics\":[",
+    Work work = checked_work();
+    printf("{\"schema\":\"rumor-check-v1\",\"ok\":%s,\"counts\":{\"parsed\":%u,\"typed\":%u,\"laws_discharged\":%u,\"tests_passed\":0,\"circuit_rows\":0",
         status == ACCEPTED ? "true" : "false", file.parsed, file.typed, file.laws);
+    if (work.families != 0)
+        printf(",\"families\":%u,\"families_unused\":%u", work.families, work.unused);
+    printf("},\"diagnostics\":[");
     if (status != ACCEPTED) {
         json_diagnostic(&file.error);
         complain(&file.error);
@@ -131,7 +171,7 @@ static Position first_difference(const Text *left, const Output *right)
 static int fmt(const char *path, int compare)
 {
     static File file;
-    Output out = {printed, 0, 0, 0};
+    Output out = {printed, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL};
     int status = load(&file, path);
     if (status == ACCEPTED) {
         print_file(&out, &file);

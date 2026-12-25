@@ -1,0 +1,6 @@
+def K : Fin 3 := 1
+def F (n : Size) : Type := Fin n
+def G (m : Size) (n : Size) : Type := F (plus m n)
+def H (n : Size) : Type := Fin (plus n 1)
+law L (n : Size) : Path (F 3) K 1 := refl
+def T : Type := Fin 3

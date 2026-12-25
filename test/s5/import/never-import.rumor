@@ -1,0 +1,2 @@
+import "never.rumor" (F)
+def a : Fin 2 := 0

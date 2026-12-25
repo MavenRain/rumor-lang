@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Dyadic, Row, Packet, mid)
+
+-- A point t of a segment can be negative, so the bound of a row at t is 3 * (3 * 2) = 18.
+def right : Packet 7 5 1 1 1 0 3 -> Dyadic 1 2 -> Row 1 1 1 18 := fun (p : Packet 7 5 1 1 1 0 3) => fun (t : Dyadic 1 2) => mid 7 5 1 1 1 0 3 1 p 0 t
+def wrong : Packet 7 5 1 1 1 0 3 -> Dyadic 1 2 -> Row 1 1 1 17 := fun (p : Packet 7 5 1 1 1 0 3) => fun (t : Dyadic 1 2) => mid 7 5 1 1 1 0 3 1 p 0 t

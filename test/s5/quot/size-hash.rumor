@@ -1,0 +1,9 @@
+def n : Fin 2 := 0
+
+def F (n : Size) : Fin 2 := n
+
+def G (m : Size) : Fin 2 := n
+
+def H (a : Size) (b : Size) : Fin 2 := F (mul 2 a)
+
+law same (a : Size) (b : Size) : Path (Fin 2) (F a) b := refl

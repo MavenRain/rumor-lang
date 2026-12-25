@@ -1,0 +1,7 @@
+import "../../../std/packet.rumor" (Packet, add)
+
+-- The last hop of the largest case: four copies of a packet with the bound 2088960 have the bound 8355840.
+def four (m : Size) : Packet 7 5 32 1 0 0 m -> Packet 7 5 32 1 0 0 (mul 4 m) :=
+  fun (p : Packet 7 5 32 1 0 0 m) => add 7 5 32 1 0 0 (mul 2 m) (mul 2 m) (add 7 5 32 1 0 0 m m p p) (add 7 5 32 1 0 0 m m p p)
+def right : Packet 7 5 32 1 0 0 2088960 -> Packet 7 5 32 1 0 0 8355840 := four 2088960
+def wrong : Packet 7 5 32 1 0 0 2088960 -> Packet 7 5 32 1 0 0 8355839 := four 2088960

@@ -1,0 +1,12 @@
+def F0 (n : Size) : Type := box (grid 0) n
+def F1 (n : Size) : Type := Product (F0 (mul 2 n)) (F0 (plus (mul 2 n) 1))
+def F2 (n : Size) : Type := Product (F1 (mul 2 n)) (F1 (plus (mul 2 n) 1))
+def F3 (n : Size) : Type := Product (F2 (mul 2 n)) (F2 (plus (mul 2 n) 1))
+def F4 (n : Size) : Type := Product (F3 (mul 2 n)) (F3 (plus (mul 2 n) 1))
+def F5 (n : Size) : Type := Product (F4 (mul 2 n)) (F4 (plus (mul 2 n) 1))
+def F6 (n : Size) : Type := Product (F5 (mul 2 n)) (F5 (plus (mul 2 n) 1))
+def F7 (n : Size) : Type := Product (F6 (mul 2 n)) (F6 (plus (mul 2 n) 1))
+def F8 (n : Size) : Type := Product (F7 (mul 2 n)) (F7 (plus (mul 2 n) 1))
+def F9 (n : Size) : Type := Product (F8 (mul 2 n)) (F8 (plus (mul 2 n) 1))
+def F10 (n : Size) : Type := Product (F9 (mul 2 n)) (F9 (plus (mul 2 n) 1))
+def A : Type := F10 1

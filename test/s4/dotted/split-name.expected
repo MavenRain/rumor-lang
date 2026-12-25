@@ -1,0 +1,1 @@
+{"schema":"rumor-query-v1","ok":true,"form":"name","rows":[{"hash":"679c80ca4635ea5fc12a62bffb8c37223865f2b62097081b4ea041b1d34ef3f3","type_hash":"92e3fa328f3e47beb1084a3f4cd2954a47db3b80addee02a040cfae16df89af7","kind":"def","names":["std.packet.port","std.packet.plain"]}],"diagnostics":[]}

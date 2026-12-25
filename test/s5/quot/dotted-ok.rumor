@@ -1,0 +1,6 @@
+def packet : Fin 2 := 1
+def packet.join : Fin 2 := 0
+law u : Path (Fin 2) packet.join 0 := refl
+def packet.sub.same : Fin 2 -> Fin 2 := fun (packet : Fin 2) => packet
+def y : Fin 2 := packet.sub.same packet.join
+law law.v : Path (Fin 2) y packet.join := refl

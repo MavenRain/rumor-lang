@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet)
+
+-- The hop cap is in the type of a packet, because the cell tag holds it.
+def right : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 := fun (p : Packet 7 5 1 1 1 0 3) => p
+def wrong : Packet 7 5 1 1 1 0 3 -> Packet 7 4 1 1 1 0 3 := fun (p : Packet 7 5 1 1 1 0 3) => p

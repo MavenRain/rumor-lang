@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet, add)
+
+-- The bound of a sum is the sum of the bounds: 3 + 3 = 6.
+def right : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 6 := fun (p : Packet 7 5 1 1 1 0 3) => fun (q : Packet 7 5 1 1 1 0 3) => add 7 5 1 1 1 0 3 3 p q
+def wrong : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 5 := fun (p : Packet 7 5 1 1 1 0 3) => fun (q : Packet 7 5 1 1 1 0 3) => add 7 5 1 1 1 0 3 3 p q

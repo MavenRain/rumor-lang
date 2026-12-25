@@ -1,10 +1,12 @@
-# rumor-lang plan (updated in S5, 2026-12-24)
+# rumor-lang plan (updated in S5, 2026-12-25)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
-seed. S0 to S4 exist. S5 has string literals, grids, powers, boxes and
+seed. S0 to S5 exist. S5 has string literals, grids, powers, boxes and
 scalar box numerals. It checks arithmetic on grids and vectors, vector
 construction and indexing, and proofs by cases on a `Fin n` variable.
-The packet model and the later rows are future work.
+It also has cut quotients, dotted names, size families and the packet
+module `std/packet.rumor`. `add` puts size families into the store, and
+`update` replaces them. The later rows are future work.
 
 ## Rules for each slice and handoff
 
@@ -52,7 +54,7 @@ status, position, code and hint agree.
 | S2 | Kernel core: universes, Pi, normalisation by evaluation, definitional equality, Dedekind interval, Path, PathP, transport and hcomp on the finite fragment. | Check computation and boundary laws, exact `laws_discharged`, type refusals and `CHECK_FUEL`. |
 | S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, built-in finite types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
 | S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
-| S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 and L11 count in `laws_discharged`. Domain checks D1 to D3. |
+| S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 count in `laws_discharged`. L11 is a property of the trusted typing rules: closed laws at the bound count, and fixtures at the bound + 1 must be refused. Domain checks D1 to D3. |
 | S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4 to D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
 | S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
 | S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
@@ -77,8 +79,10 @@ status, position, code and hint agree.
   between nodes.
 - D2: `join p (flip p)` is not a one-node packet, and its class in `Ends`
   is the unit.
-- D3: at the largest inputs, each number reaches its bound W and does not
-  pass it.
+- D3: at the largest inputs (c = 1 with h = 5, and c = 127 with h = 4),
+  a symbol reaches its bound W and does not pass it, and a coefficient
+  reaches c * (r * c)^h. The type for c = 127 and h = 5 is refused with
+  `SIZE_LIMIT`.
 - D4: encode, two recodings and decode give the generation. With one row
   too few the outcome is `NotYet`.
 - D5: one false row gives `Polluted`, never a wrong message.
@@ -92,7 +96,8 @@ status, position, code and hint agree.
 ## Owner decisions
 
 The owner decided DECIDE-1 on 2026-12-23. NAME and DECIDE-2 through
-DECIDE-15 are open. Use the defaults in
+DECIDE-15 are open. DECIDE-16 through DECIDE-20 give the choices that S5
+uses. Use the defaults in
 [DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
 rules. Carry that list, the risks in section 15 and the inputs in
 section 16 into every handoff.

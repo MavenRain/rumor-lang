@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet, raise)
+
+-- A packet with a larger bound has another type. raise makes the step.
+def right : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 4 := fun (p : Packet 7 5 1 1 1 0 3) => raise 7 5 1 1 1 0 3 4 p
+def wrong : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 4 := fun (p : Packet 7 5 1 1 1 0 3) => p

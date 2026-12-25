@@ -1,0 +1,2 @@
+def F (g : Size) : Type := box (grid 0) 3
+def a : F 1 -> F 2 := fun (x : F 1) => x

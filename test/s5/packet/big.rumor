@@ -1,0 +1,36 @@
+import "../../../std/packet.rumor" (Dyadic, Gen, Packet, const, ones, basis_32, native, add, combine, scale)
+
+-- The largest case of the packet model: 32 messages, all symbols 255, degree 4.
+-- After h hops with coefficients up to c, a coefficient of a packet reaches c * (4 * c)^h, and a symbol reaches 255 * 32 times that number.
+-- The bound of the type is the number for a symbol. The laws calculate both numbers: big has c = 1 and h = 5, big_127 has c = 127 and h = 4.
+def G1 : Gen 32 1 := table (fun (i : Fin 32) => table (fun (j : Fin 1) => 255))
+
+-- The sum of the 32 messages, by doubling. The packet s2 h j is the sum of the messages j and j + 1.
+def s1 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 255 := native 7 h 32 1 basis_32 G1 j
+def s2 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 510 := add 7 h 32 1 0 0 255 255 (s1 h j) (s1 h (plus j 1))
+def s4 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 1020 := add 7 h 32 1 0 0 510 510 (s2 h j) (s2 h (plus j 2))
+def s8 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 2040 := add 7 h 32 1 0 0 1020 1020 (s4 h j) (s4 h (plus j 4))
+def s16 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 4080 := add 7 h 32 1 0 0 2040 2040 (s8 h j) (s8 h (plus j 8))
+def s32 (h : Size) (j : Size) : Packet 7 h 32 1 0 0 8160 := add 7 h 32 1 0 0 4080 4080 (s16 h j) (s16 h (plus j 16))
+
+-- One hop with c = 1: four copies of a packet.
+def four (h : Size) (m : Size) : Packet 7 h 32 1 0 0 m -> Packet 7 h 32 1 0 0 (mul 4 m) :=
+  fun (p : Packet 7 h 32 1 0 0 m) => add 7 h 32 1 0 0 (mul 2 m) (mul 2 m) (add 7 h 32 1 0 0 m m p p) (add 7 h 32 1 0 0 m m p p)
+def big : Packet 7 5 32 1 0 0 8355840 := four 5 2088960 (four 5 522240 (four 5 130560 (four 5 32640 (four 5 8160 (s32 5 0)))))
+law D3_symbol : Path (Dyadic 0 8355840) (nth (nth (fold big) 0) 32) 8355840 := refl
+law D3_coeff : Path (Dyadic 0 8355840) (nth (nth (fold big) 0) 0) 1024 := refl
+
+-- One hop with c = 127: four copies of a scaled packet. The first packet is also scaled, before the first hop.
+def by_127 (m : Size) : Packet 7 4 32 1 0 0 m -> Packet 7 4 32 1 0 0 (mul 127 m) :=
+  fun (p : Packet 7 4 32 1 0 0 m) => scale 7 4 32 1 0 0 0 127 m (const 0 0 127 127) p
+def four_127 (m : Size) : Packet 7 4 32 1 0 0 m -> Packet 7 4 32 1 0 0 (mul 508 m) :=
+  fun (p : Packet 7 4 32 1 0 0 m) => four 4 (mul 127 m) (by_127 m p)
+def big_127 : Packet 7 4 32 1 0 0 69015832156446720 :=
+  four_127 135857937315840 (four_127 267436884480 (four_127 526450560 (four_127 1036320 (by_127 8160 (s32 4 0)))))
+law D3_symbol_127 : Path (Dyadic 0 69015832156446720) (nth (nth (fold big_127) 0) 32) 69015832156446720 := refl
+law D3_coeff_127 : Path (Dyadic 0 69015832156446720) (nth (nth (fold big_127) 0) 0) 8457822568192 := refl
+
+-- One row of 1032 numbers: 32 messages of 1000 symbols. With the coefficient 1, combine is the sum.
+law combine_1032 : Path ((p : Packet 7 5 32 1000 0 0 255) -> (q : Packet 7 5 32 1000 0 0 255) -> Packet 7 5 32 1000 0 0 510)
+  (fun (p : Packet 7 5 32 1000 0 0 255) => fun (q : Packet 7 5 32 1000 0 0 255) => combine 7 5 32 1000 0 0 0 1 255 255 (ones 0) p q)
+  (fun (p : Packet 7 5 32 1000 0 0 255) => fun (q : Packet 7 5 32 1000 0 0 255) => add 7 5 32 1000 0 0 255 255 p q) := refl

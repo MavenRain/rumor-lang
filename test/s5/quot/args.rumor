@@ -1,0 +1,2 @@
+def F (n : Size) : Type := box (grid 0) n
+def a : Type := F

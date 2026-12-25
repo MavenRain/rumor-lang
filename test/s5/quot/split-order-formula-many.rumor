@@ -1,0 +1,2 @@
+def a : (i : classes (Bytes 32)) -> Path (Fin 2) 0 0 := fun (i : classes (Bytes 32)) =>
+  select i {refl, refl}

@@ -1,0 +1,1 @@
+def a : Fin 2 := pow2 32

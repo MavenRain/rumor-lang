@@ -1,0 +1,4 @@
+def a.b : Fin 2 := 0
+def a.b.c : Fin 2 := 1
+def b.c : Fin 2 := 0
+law w : Path (Fin 2) a.b.c b.c := refl

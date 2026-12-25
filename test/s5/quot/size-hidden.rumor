@@ -1,0 +1,2 @@
+def F (n : Size) : Type := (n : Fin 3) -> Fin n
+def a : Type := F 1

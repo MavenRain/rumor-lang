@@ -1,0 +1,6 @@
+import "../../../std/packet.rumor" (Node, Row, Packet, row_at)
+
+-- select checks each branch. Row 1 of a packet is not its row 0, so the second branch of wrong is refused.
+def P : Type := Packet 7 5 1 1 1 0 3
+def right : (p : P) -> (i : Node 1) -> Path (Row 1 1 0 3) (row_at 7 5 1 1 1 0 3 p i) (nth (fold p) i) := fun (p : P) => fun (i : Node 1) => select i {refl, refl}
+def wrong : (p : P) -> (i : Node 1) -> Path (Row 1 1 0 3) (row_at 7 5 1 1 1 0 3 p i) (row_at 7 5 1 1 1 0 3 p 0) := fun (p : P) => fun (i : Node 1) => select i {refl, refl}

@@ -1,0 +1,7 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def V : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => table (fun (i : Fin 2) => x)}) by (cut (power 2 (grid 0)) 3)
+def e : P := empty
+def v : V := empty
+law a : Path (box (power 2 (grid 0)) 3) (fold v) (table (fun (i : Fin 2) => 0)) := refl
+law b : Path (Product P Bool -> Product P Bool) (fun (p : Product P Bool) => p) (fun (p : Product P Bool) => pair (first p) (second p)) := refl
+law c : Path (V -> box (power 2 (grid 0)) 3) (fun (h : V) => fold h) (fun (h : V) => table (fun (i : Fin 2) => nth (fold h) i)) := refl

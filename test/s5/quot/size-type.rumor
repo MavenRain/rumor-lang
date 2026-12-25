@@ -1,0 +1,3 @@
+-- The type of a size family must itself be a type. The term grid n is not a type.
+def F (n : Size) : grid n := grid n
+def a : Monoid := F 1

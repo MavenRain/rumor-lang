@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":2,"typed":1,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"CUT_REPEAT","def":"a","line":3,"col":10,"message":"a history repeats only by an integer","hint":"use a number of grid 0"}]}

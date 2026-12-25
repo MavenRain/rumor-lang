@@ -1,0 +1,9 @@
+-- A use of a size family gives no new fuel to the item. The item a needs more fuel than one item has.
+def d : (f : (y : Fin 2) -> Fin 2) -> (x : Fin 2) -> Fin 2 := fun (f : (y : Fin 2) -> Fin 2) => fun (x : Fin 2) => f (f x)
+def i : (x : Fin 2) -> Fin 2 := fun (x : Fin 2) => x
+def p4 : (x : Fin 2) -> Fin 2 := d (d (d (d i)))
+def p8 : (x : Fin 2) -> Fin 2 := d (d (d (d p4)))
+def p : (x : Fin 2) -> Fin 2 := d (d (d p8))
+def A : (x : Fin 2) -> (u : Path (Fin 2) (p x) 0) -> (m : Fin 9) -> Fin 9 := fun (x : Fin 2) => fun (u : Path (Fin 2) (p x) 0) => fun (m : Fin 9) => m
+def F (n : Size) : Fin 9 := 1
+def a : Fin 9 := A 0 refl (A 0 refl (A 0 refl (F 1)))

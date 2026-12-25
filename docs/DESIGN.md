@@ -1,4 +1,4 @@
-# rumor-lang design (draft, updated in S4, 2026-12-23)
+# rumor-lang design (draft, updated in S5, 2026-12-24)
 
 The name is `rumor-lang` (NAME in section 14). A rumor spreads by gossip and
 each teller retells it. Source files use `.rumor`. This draft states the
@@ -47,13 +47,14 @@ program must handle. It is not a run-time error.
 
 ### 3.1 Parts
 
-A presentation has a finite signature and a finite monoid.
+A presentation has a finite signature and a monoid. Section 3.3 says which
+monoids are allowed.
 
 - `cell {c1 : A1, ...}` gives operations with finite arity types. The
   free monad on the signature gives trees of cells (histories).
 - `cocell {o1 : A1 -> B1, ...}` gives observations. The cofree comonad
   gives behaviours that answer them.
-- A finite monoid M and an image map from each cell to M.
+- A monoid M and an image map from each cell to M.
 
 `quot (cell S) by M` makes two trees equal when their images in M are
 equal. `quot (cocell S) by M` makes two behaviours equal when they give
@@ -76,11 +77,15 @@ reduction (DECIDE-2).
 
 ### 3.3 Rule F1 (finiteness)
 
-Each presentation has a finite signature, finite arities and a finite
-monoid. Equality of quotient elements is decidable by images. Class
-counts stay symbolic until a request needs digits. Each capacity (number
-width, symbols, generation size, nodes, recodings, peers) is part of a
-type.
+Each presentation has a finite signature and finite arities. Its monoid
+is a table with at most 16 elements, or the exact dyadic numbers, or
+vectors of them, under addition. With numbers, the type also holds a
+bound (`cut M m`), so each type is finite. Equality of quotient elements
+is decidable by images. Class counts stay symbolic until a request needs
+digits. Each capacity (number width, symbols, generation size, nodes,
+recodings, peers) is part of a type. A size is a numeral: a definition
+with size parameters is checked again for the numerals of each use. So a
+law holds for the sizes that were checked, and not for all sizes.
 
 ### 3.4 Finite data types
 
@@ -91,6 +96,16 @@ to the rule that data types come only from `quot` (DECIDE-1). The reason
 is a limit of the checker: a checked monoid table has at most 16 elements,
 so a quotient cannot give `Bytes 32` or `Fin 1000`. Types that a program
 defines come only from `quot`.
+
+`box M m` holds the exact numbers n / 2^e, or vectors of them, with
+abs(n) at most m. It is the type of the images of a cut quotient. It also
+exists by itself, so in effect it is a second built-in data type
+(DECIDE-18). `Packet` and `Ends` are `quot` types in the module
+`std/packet.rumor`. The checker has no rule for them. The numbers, the
+vectors, the size families, the cut quotient and the dotted names are new
+parts of the trusted checker. A fault in one of them can make a false law
+pass. The rules also refuse each number above the bound of its type (law
+L11).
 
 `Set n A` and `Map n K V` have one element `over` for each result above
 the capacity n. Functions between finite types are kernel Pi terms. An
@@ -200,13 +215,18 @@ symbol has size at most
 W(h) = 255 * k * c * (r * c)^h
 ```
 
-The type of a packet holds this bound, so no number can overflow. For
-k = 32, r = 4 and h = 5:
+This is the bound of a symbol. A coefficient has size at most
+c * (r * c)^h. A row has one bound in its type, so the type holds W, and
+no number can overflow. A bound is at most 2^62 - 1. For k = 32 and
+r = 4:
 
-| c | Bits for each 8-bit symbol, with the sign | Growth |
-| --- | --- | --- |
-| 1 | 24 | 3 times |
-| 127 | 66 | 8.25 times |
+| c | h | W | Bits for each 8-bit symbol, with the sign | Growth |
+| --- | --- | --- | --- | --- |
+| 1 | 5 | 8355840 | 24 | 3 times |
+| 127 | 4 | 69015832156446720 | 57 | 7.125 times |
+| 127 | 5 | about 3.5 * 10^19 | refused with `SIZE_LIMIT` | none |
+
+With c = 127 the hop cap is thus at most 4.
 
 Small coefficients are therefore the default: -1, 0 and 1 (DECIDE-4).
 Reduction modulo 3 maps a uniform choice from these to a uniform choice
@@ -331,7 +351,7 @@ loss.
 | Law | Statement |
 | --- | --- |
 | L1 | Packets of one topic form a module: `add`, `zero` and `scale` obey the module laws, within the width in the type. |
-| L2 | mu of `combine g p q` is mu(p) + g * mu(q) at each node, and at every t when g is constant. |
+| L2 | mu of `combine g p q` is mu(p) + g * mu(q) at each node, and at every t when g is constant. S5 checks it for k = 2. |
 | L3 | `join` is associative and has units. `flip` reverses a join. |
 | L4 | In `Ends`, join, unit and flip obey the groupoid laws. |
 | L5 | `combine` distributes over `join` when the parts have equal node counts. |
@@ -340,7 +360,7 @@ loss.
 | L8 | Each recoded row is in the span of the input rows. |
 | L9 | Decode after encode gives the generation when the rank is k. |
 | L10 | Control operations do not change `Span`. |
-| L11 | Each number is inside the bound W of its type. |
+| L11 | Each number is inside the bound W of its type. This is a property of the trusted typing rules (section 3.4). It is not a law in the language, because no term can state it. Closed laws show that the bound is reached, and fixtures show that the bound + 1 is refused. |
 | L12 | On a connected topology with no loss, forwarding without recoding brings each subscriber to full rank. |
 | L13 | Parse after print gives the same frame, for each frame type. |
 | L14 | Each target gives the same event list as the reference semantics for the same seed and schedule. |
@@ -507,7 +527,7 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
 
 The name, the targets, the WASM hosts, the wire order, the rational
 coefficients and DECIDE-1 are decided. The other items below use the default until the
-owner rules.
+owner rules. DECIDE-16 to DECIDE-20 give the choices that S5 uses.
 
 | Item | Question | Default |
 | --- | --- | --- |
@@ -527,6 +547,11 @@ owner rules.
 | DECIDE-13 | Browser signalling | Copy the offer by hand. No hosted service. |
 | DECIDE-14 | gossipsub version for S16 | v1.1 as baseline, then check the later versions. |
 | DECIDE-15 | Payment rail, prices, AgentFund | No default. Explicit owner approval for each. |
+| DECIDE-16 | Generation in a packet type | A generation number. Known limit: two generations with the same number mix without a refusal. A program can also take the rows with `fold` and push them under another number. |
+| DECIDE-17 | Sizes | Families with size parameters, checked for each use. A law holds for the sizes that were checked, not for all sizes. |
+| DECIDE-18 | `box` as a type of its own | A stated part of the trusted checker (section 3.4). |
+| DECIDE-19 | Number limit 2^62 - 1 | A larger bound gives `SIZE_LIMIT`. This refuses c = 127 with h = 5. |
+| DECIDE-20 | L11 | A property of the typing rules, with counted closed laws at the bound and refusals at the bound + 1. |
 
 ## 15. Risks
 

@@ -1,0 +1,3 @@
+def F (n : Size) : Type := box (grid 0) (plus n 1)
+def plus : Fin 9 := 0
+def a : F 1 := 2

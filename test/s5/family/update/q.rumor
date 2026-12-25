@@ -1,0 +1,2 @@
+import f
+def q : Fin 3 := F

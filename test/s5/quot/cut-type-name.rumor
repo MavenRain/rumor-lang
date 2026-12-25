@@ -1,0 +1,4 @@
+def P : Type := quot (cell {f : Fin 2 := fun (i : Fin 2) => let z : box (grid 0) 3 := 0 in z}) by (cut (grid 0) 3)
+def Q : Type := quot (cell {g : Fin 2 := fun (i : Fin 2) => let z : box (grid 0) 3 := 0 in z}) by (cut (grid 0) 3)
+law c : Path Type P Q :=
+  refl

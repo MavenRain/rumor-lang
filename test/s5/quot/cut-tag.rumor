@@ -1,0 +1,4 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x, tag : Product (box (grid 0) 1) (box (grid 0) 2) := fun (x : Product (box (grid 0) 1) (box (grid 0) 2)) => one (grid 0)}) by (cut (grid 0) 3)
+def Q : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x, tag : Product (box (grid 0) 1) (box (grid 0) 3) := fun (x : Product (box (grid 0) 1) (box (grid 0) 3)) => one (grid 0)}) by (cut (grid 0) 3)
+def a : P -> Q := fun (q : P) =>
+  q

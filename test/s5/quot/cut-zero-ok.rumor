@@ -1,0 +1,5 @@
+def Z : Type := quot (cell {f : box (power 0 (grid 0)) 3 := fun (x : box (power 0 (grid 0)) 3) => x}) by (cut (power 0 (grid 0)) 3)
+def e : Z := empty
+law a : Path ((Bool -> Z) -> (Bool -> Z) -> Bool -> Z) (fun (f : Bool -> Z) => fun (g : Bool -> Z) => f) (fun (f : Bool -> Z) => fun (g : Bool -> Z) => g) := refl
+law b : Path (Product Z Bool -> Product Z Bool) (fun (q : Product Z Bool) => q) (fun (q : Product Z Bool) => pair e (second q)) := refl
+law c : Path (Product Z Bool -> Product Z Bool -> Product Z Bool) (fun (q : Product Z Bool) => fun (r : Product Z Bool) => q) (fun (q : Product Z Bool) => fun (r : Product Z Bool) => pair (first r) (second q)) := refl

@@ -1,0 +1,12 @@
+import "../../../std/packet.rumor" (Packet, Row, src, tgt, packet.join)
+
+-- The packet q in the middle has one node. The last row of the join of p and q is then the last row of p, and not the row of q.
+-- So the outer join needs a path w from the join. The path y from q has another type.
+def P (n : Size) : Type := Packet 7 5 1 1 n 0 3
+def R : Type := Row 1 1 0 3
+def right : (p : P 1) -> (q : P 0) -> (r : P 1) -> (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) -> (w : Path R (tgt 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) -> P 2 :=
+  fun (p : P 1) => fun (q : P 0) => fun (r : P 1) => fun (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => fun (w : Path R (tgt 7 5 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x)) (src 7 5 1 1 1 0 3 r)) =>
+  packet.join 7 5 1 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x) r w
+def wrong : (p : P 1) -> (q : P 0) -> (r : P 1) -> (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) -> (y : Path R (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 r)) -> P 2 :=
+  fun (p : P 1) => fun (q : P 0) => fun (r : P 1) => fun (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 0 0 3 q)) => fun (y : Path R (tgt 7 5 1 1 0 0 3 q) (src 7 5 1 1 1 0 3 r)) =>
+  packet.join 7 5 1 1 1 1 0 3 (packet.join 7 5 1 1 1 0 0 3 p q x) r y

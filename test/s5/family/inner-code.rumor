@@ -1,0 +1,2 @@
+import never
+law u : Path (Fin 2) 0 1 := F 0

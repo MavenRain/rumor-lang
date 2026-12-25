@@ -1,0 +1,2 @@
+def a : (i : Fin 0) -> Path (Fin 2) 0 0 := fun (i : Fin 0) =>
+  select i {refl}

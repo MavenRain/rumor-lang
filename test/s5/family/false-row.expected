@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":1,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":1,"families_unused":1},"diagnostics":[{"code":"STORE_INVALID","def":"","line":1,"col":8,"message":"the file is not a Rumor store or it is damaged","hint":"give the path of an intact rumor.db"}]}

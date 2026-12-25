@@ -1,0 +1,2 @@
+def Z : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => one (power 0 (grid 0))}) by (cut (power 0 (grid 0)) 3)
+law a : Path (Z -> Z -> Z) (fun (h : Z) => fun (k : Z) => h) (fun (h : Z) => fun (k : Z) => k) := refl

@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Coeff, Packet, scale)
+
+-- The bound of a scaled packet is the product of the bounds: 2 * 3 = 6.
+def right : Coeff 1 0 2 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 6 := fun (u : Coeff 1 0 2) => fun (p : Packet 7 5 1 1 1 0 3) => scale 7 5 1 1 1 0 0 2 3 u p
+def wrong : Coeff 1 0 2 -> Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 5 := fun (u : Coeff 1 0 2) => fun (p : Packet 7 5 1 1 1 0 3) => scale 7 5 1 1 1 0 0 2 3 u p

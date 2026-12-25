@@ -31,7 +31,8 @@ static Env *restrict_env(Kernel *k, Scope *s, Tube *a, Tube *b)
     Env *env;
     Value *v;
     unsigned key;
-    if (s == NULL)
+    /* Outside a size there are only sizes, and no face changes a size. */
+    if (s == NULL || is_size_entry(s))
         return NULL;
     enter(k);
     env = restrict_env(k, s->outer, a, b);
@@ -82,7 +83,7 @@ static void check_lift(Kernel *k, Scope *s, Env *face, Code *e, Position at)
 {
     enter(k);
     if (e->op == K_VAR) {
-        for (; s != NULL; s = s->outer, face = face->outer) {
+        for (; s != NULL && !is_size_entry(s); s = s->outer, face = face->outer) {
             Value *type;
             spend(k);
             if (s->env->key != e->key)

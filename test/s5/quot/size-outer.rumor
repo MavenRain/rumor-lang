@@ -1,0 +1,4 @@
+-- F uses G, and the number 2 is too large for G 1. The answer gives the name G, because the error is in the body of G.
+def G (n : Size) : Fin n := 2
+def F (n : Size) : Fin 1 := G 1
+def a : Fin 1 := F 4

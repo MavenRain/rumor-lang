@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":3,"typed":1,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":39,"families_unused":32},"diagnostics":[{"code":"LAW_TYPE","def":"wrong","line":5,"col":13,"message":"expected a path for a law","hint":"give a Path or PathP type"}]}

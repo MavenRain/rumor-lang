@@ -1,1 +1,1 @@
-langc: SIZE_EXPECT: 1:24: expected a size (use a decimal numeral)
+langc: SIZE_EXPECT: 1:24: expected a size (use a number, a Size name, plus, mul or pow2)

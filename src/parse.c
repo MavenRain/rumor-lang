@@ -5,7 +5,7 @@ const Fault limit_size = {"LIMIT_SIZE", "the file has more than 1048576 bytes", 
 const Fault limit_print = {"LIMIT_SIZE", "the canonical text has more than 1048576 bytes", "split the file and import the parts"};
 const Fault limit_parts = {"LIMIT_SIZE", "the file has more than 65536 syntax parts", "split the file and import the parts"};
 
-static const Fault deep = {"PARSE_DEPTH", "the term nests more than 128 levels", "move an inner term to its own def"};
+const Fault limit_depth = {"PARSE_DEPTH", "the term nests more than 128 levels", "move an inner term to its own def"};
 static const Fault late_import = {"IMPORT_ORDER", "an import comes after another item", "move each import above the first def, law or contract"};
 static const Fault topology_later = {"NOT_YET", "topology is a reserved word", "topology arrives in S7; see docs/PLAN.md"};
 static const Fault peer_later = {"NOT_YET", "peer is a reserved word", "peer arrives in S7; see docs/PLAN.md"};
@@ -16,7 +16,9 @@ static const Fault want_source = {"PARSE_EXPECT", "expected an import source", "
 static const Fault want_path = {"PARSE_EXPECT", "the import path is empty", "give the path of a .rumor file"};
 static const Fault want_as = {"PARSE_EXPECT", "expected as", "write import #HASH as name"};
 static const Fault want_name = {"PARSE_EXPECT", "expected a name", "give a name that is not a keyword and has no dot"};
+static const Fault dotted_alias = {"DOTTED_ALIAS", "a dotted name starts with the name after an as", "choose a different name after as"};
 static const Fault want_type = {"PARSE_EXPECT", "expected :", "give a type after the name"};
+static const Fault want_family = {"PARSE_EXPECT", "expected Size", "write each size of a family as (NAME : Size)"};
 static const Fault want_body = {"PARSE_EXPECT", "expected :=", "give a body after the type"};
 static const Fault want_term = {"PARSE_EXPECT", "expected a term", "give a name, a literal or a term in parentheses"};
 static const Fault want_number = {"PARSE_EXPECT", "expected a number", "write a decimal literal after Fin"};
@@ -199,11 +201,17 @@ static Term *universe(Parser *p)
     return take(p, NUMBER, &want_number, &made->as.number) ? made : NULL;
 }
 
+/* The size is a numeral, a name, or a term in parentheses. The checker
+   refuses a name that is not a size. */
 static Term *finite(Parser *p)
 {
     Term *made = new_term(p, FINITE, p->token.at);
-    return made != NULL && advance(p)
-        && take(p, NUMBER, &want_number, &made->as.number) ? made : NULL;
+    if (made == NULL || !advance(p))
+        return NULL;
+    if (p->token.kind != LPAREN && p->token.kind != NAME)
+        return take(p, NUMBER, &want_number, &made->as.number) ? made : NULL;
+    made->form = SIZED_FINITE;
+    return (made->as.size = atom(p)) != NULL ? made : NULL;
 }
 
 static Term *path(Parser *p, Form form)
@@ -305,8 +313,12 @@ static Field *field(Parser *p, Kind kind)
     if (p->token.kind != ASSIGN)
         return &made->field;
     made->field.mapped = 1;
-    return advance(p) && entries(p, kind == CELL ? INDEX_ROW : ANSWER_ROW, &made->field.rows)
-        ? &made->field : NULL;
+    if (!advance(p))
+        return NULL;
+    /* No term starts with "{". */
+    if (kind == CELL && p->token.kind != LBRACE)
+        return (made->field.image = term(p)) != NULL ? &made->field : NULL;
+    return entries(p, kind == CELL ? INDEX_ROW : ANSWER_ROW, &made->field.rows) ? &made->field : NULL;
 }
 
 static int fields(Parser *p, Kind kind, Field **end)
@@ -559,14 +571,44 @@ static Term *term_body(Parser *p)
 static Term *term(Parser *p)
 {
     Term *made;
-    if (p->depth == MAX_DEPTH) {
-        fail_at(p, &deep, p->token.at);
+    if (p->depth >= MAX_DEPTH) {
+        fail_at(p, &limit_depth, p->token.at);
         return NULL;
     }
     p->depth++;
     made = term_body(p);
     p->depth--;
     return made;
+}
+
+/* The first word of the dotted name is the alias. */
+static int starts_with(Text dotted, Text alias)
+{
+    Text first = {dotted.data, alias.len};
+    return dotted.len > alias.len && dotted.data[alias.len] == '.' && same_text(first, alias);
+}
+
+/* The name of an item can have points. An `as` name is an item too, but a
+   later slice can give ALIAS.ITEM a meaning, so one file does not have both.
+   The imports come first in the list of items. */
+static int item_name(Parser *p, Text *name)
+{
+    const Item *each = p->file->items;
+    for (; each != NULL && each->start.kind == IMPORT; each = each->next)
+        if (p->token.kind == QUALIFIED && starts_with(p->token.text, each->name))
+            return fail(p, &dotted_alias);
+    return take(p, p->token.kind == QUALIFIED ? QUALIFIED : NAME, &want_name, name);
+}
+
+static int alias_name(Parser *p, Text *name)
+{
+    const Item *each = p->file->items;
+    const Selection *selected;
+    for (; each != NULL && p->token.kind == NAME; each = each->next)
+        for (selected = each->as.import.names; selected != NULL; selected = selected->next)
+            if (starts_with(selected->name, p->token.text))
+                return fail(p, &dotted_alias);
+    return take(p, NAME, &want_name, name);
 }
 
 static int selection(Parser *p, Selection **end)
@@ -579,7 +621,7 @@ static int selection(Parser *p, Selection **end)
         if (made == NULL)
             return 0;
         made->selection.at = p->token.at;
-        if (!take(p, NAME, &want_name, &made->selection.name))
+        if (!item_name(p, &made->selection.name))
             return 0;
         *end = &made->selection;
         end = &made->selection.next;
@@ -596,7 +638,7 @@ static int import(Parser *p, Item *item)
     case NAME: case QUALIFIED:
         return advance(p);
     case HASH:
-        return advance(p) && expect(p, AS, &want_as) && take(p, NAME, &want_name, &item->name);
+        return advance(p) && expect(p, AS, &want_as) && alias_name(p, &item->name);
     case STRING:
         if (p->token.text.len == 2)
             return fail(p, &want_path);
@@ -606,17 +648,47 @@ static int import(Parser *p, Item *item)
     }
 }
 
+/* The sizes of a family. The printer goes one level down for each of them. */
+static int sizes(Parser *p, Selection **end)
+{
+    static const Text size = {"Size", 4};
+    while (p->token.kind == LPAREN) {
+        Slot *made;
+        if (p->depth >= MAX_DEPTH)
+            return fail(p, &limit_depth);
+        p->depth++;
+        made = slot(p);
+        if (made == NULL || !advance(p))
+            return 0;
+        made->selection.at = p->token.at;
+        if (!take(p, NAME, &want_name, &made->selection.name) || !expect(p, COLON, &want_type))
+            return 0;
+        if (p->token.kind != NAME || !same_text(p->token.text, size))
+            return fail(p, &want_family);
+        if (!advance(p) || !expect(p, RPAREN, &want_close))
+            return 0;
+        *end = &made->selection;
+        end = &made->selection.next;
+    }
+    return 1;
+}
+
 static int declaration(Parser *p, Item *item)
 {
+    unsigned depth = p->depth;
+    int ok;
     if (!advance(p))
         return 0;
-    if (p->token.kind == NAME)
+    if (p->token.kind == NAME || p->token.kind == QUALIFIED)
         p->def = p->token.text;
-    return take(p, NAME, &want_name, &item->name)
+    ok = item_name(p, &item->name)
+        && (item->start.kind == CONTRACT || sizes(p, &item->as.decl.sizes))
         && expect(p, COLON, &want_type)
         && (item->as.decl.type = term(p)) != NULL
         && expect(p, ASSIGN, &want_body)
         && (item->as.decl.body = term(p)) != NULL;
+    p->depth = depth;
+    return ok;
 }
 
 static int item(Parser *p, int *declared, Item **made)

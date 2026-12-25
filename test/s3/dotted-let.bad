@@ -1,0 +1,1 @@
+def f : T := let packet.x : T := y in y

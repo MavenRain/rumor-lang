@@ -1,0 +1,1 @@
+def f : T := fun (packet.x : T) => y

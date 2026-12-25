@@ -1,0 +1,7 @@
+def E : Type := box (power 2 (grid 0)) 3
+def V : Type := Fin 3
+def q : Fin 2 -> Product (Fin 2) E := fun (i : Fin 2) => select i {pair 0 (table (fun (j : Fin 2) => 0)), pair 1 (table (fun (j : Fin 2) => 0))}
+def p : Fin 2 -> Product (Fin 2) V := fun (i : Fin 2) => select i {pair 0 0, pair 1 0}
+def r : Fin 2 -> Product (Fin 2) V := fun (i : Fin 2) => select i {pair 0 1, pair 1 1}
+law bad : Path (Fin 2 -> Product (Fin 2) V) (fun (i : Fin 2) => pair (first (q i)) (second (p i))) (fun (i : Fin 2) => pair (first (q i)) (second (r i))) :=
+  refl

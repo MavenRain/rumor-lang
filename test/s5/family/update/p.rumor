@@ -1,0 +1,2 @@
+import f
+def p : Fin 3 := F 3

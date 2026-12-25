@@ -1,0 +1,9 @@
+import "../../../std/packet.rumor" (Packet, Row, src, tgt, flip, packet.join)
+
+-- The rows in the middle are different: the last row of p on the left side and the first row of q on the right side.
+-- Only the path x joins them, so refl is no proof. The file laws.rumor proves this law with a path along x.
+def P (n : Size) : Type := Packet 7 5 1 1 n 0 3
+def R : Type := Row 1 1 0 3
+law wrong : Path ((p : P 1) -> (q : P 1) -> (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) -> (y : Path R (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) -> P 2)
+  (fun (p : P 1) => fun (q : P 1) => fun (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path R (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) => flip 7 5 1 1 2 0 3 (packet.join 7 5 1 1 1 1 0 3 p q x))
+  (fun (p : P 1) => fun (q : P 1) => fun (x : Path R (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q)) => fun (y : Path R (tgt 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q)) (src 7 5 1 1 1 0 3 (flip 7 5 1 1 1 0 3 p))) => packet.join 7 5 1 1 1 1 0 3 (flip 7 5 1 1 1 0 3 q) (flip 7 5 1 1 1 0 3 p) y) := refl

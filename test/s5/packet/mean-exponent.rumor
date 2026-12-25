@@ -1,0 +1,7 @@
+import "../../../std/packet.rumor" (Node, Coeff, Gen, Packet, combine, mean)
+
+-- The coefficients have exponent 1, so the mean of p needs exponent 1 before the sum. The file laws.rumor does this step with wide.
+def K : Type := Packet 7 5 2 1 1 0 3
+law wrong : Path ((u : Coeff 1 1 2) -> (p : K) -> (q : K) -> (G : Gen 2 1) -> box (power 2 (power 1 (grid 1))) 6120)
+  (fun (u : Coeff 1 1 2) => fun (p : K) => fun (q : K) => fun (G : Gen 2 1) => table (fun (i : Node 1) => mean 7 5 1 1 1 12 (combine 7 5 2 1 1 0 1 2 3 3 u p q) G i))
+  (fun (u : Coeff 1 1 2) => fun (p : K) => fun (q : K) => fun (G : Gen 2 1) => table (fun (i : Node 1) => times (power 1 (grid 1)) (mean 7 5 1 1 0 3 p G i) (repeat (nth u i) (mean 7 5 1 1 0 3 q G i)))) := refl

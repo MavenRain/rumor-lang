@@ -1,0 +1,2 @@
+def A : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x})
+  by (grid 0)

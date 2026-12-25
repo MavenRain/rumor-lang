@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":0,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0},"diagnostics":[{"code":"PARSE_EXPECT","def":"f","line":1,"col":19,"message":"expected a name","hint":"give a name that is not a keyword and has no dot"}]}

@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet)
+
+-- Two messages with three symbols are not three messages with two symbols, although both rows have five numbers.
+def right : Packet 7 5 2 3 1 0 3 -> Packet 7 5 2 3 1 0 3 := fun (p : Packet 7 5 2 3 1 0 3) => p
+def wrong : Packet 7 5 2 3 1 0 3 -> Packet 7 5 3 2 1 0 3 := fun (p : Packet 7 5 2 3 1 0 3) => p

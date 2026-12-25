@@ -1,0 +1,1 @@
+SELECT '{"schema":"rumor-query-v1","ok":true,"form":"history","rows":[{"hash":"4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071"},{"hash":"'||hash||'"}],"diagnostics":[]}' FROM names WHERE module='m' AND name='packet.join' AND hash<>'4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071';

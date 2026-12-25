@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet)
+
+-- With coefficients up to 127 and degree 4, one hop multiplies the bound by 508. Four hops fit into 62 bits. Five hops do not.
+def right : Type := Packet 7 4 32 1 0 0 69015832156446720
+def wrong : Type := Packet 7 5 32 1 0 0 (mul 508 69015832156446720)

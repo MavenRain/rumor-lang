@@ -36,8 +36,9 @@ changes:
 2. The name of the item is `_`. The keyword `def`, `law` or
    `contract` stays.
 3. A bound name is `_vN`. N is the number of binders that are in scope
-   at its binder, so the outermost binder is `_v0`. The binders are
-   `fun`, `line`, `let` and the function type with a name.
+   at its binder, so the outermost binder is `_v0`. The binders are the
+   size parameters of a [size family](SYNTAX.md#size-families), `fun`,
+   `line`, `let` and the function type with a name.
 4. A use of an earlier item is `#` and the content hash of that item.
 5. A built-in name, a number, a string and a field name stay. A string
    keeps its quotes and its escapes.
@@ -58,6 +59,12 @@ scope of its name.
 
 The prefixes are different, so an item and a type never have the same
 hashed bytes.
+
+The size parameters of a family are in the two texts. For
+`def Row (n : Size) (m : Size) : TYPE := VALUE`, the resolved text of the
+item is `def _ (_v0 : Size) (_v1 : Size) : TYPE := VALUE`, and the
+resolved text of its type is `(_v0 : Size) (_v1 : Size) : TYPE`. Thus a new
+name for a size parameter does not change a hash.
 
 The capacity of a set or a map is a number in the text. Thus
 `Set 3 (Fin 5)` and `Set 4 (Fin 5)` have different content hashes. The
@@ -173,7 +180,9 @@ apply:
 
 - A stored text is input, not proof. For each stored item the check
   compares the content hash, checks the text again, and then compares the
-  type hash. It does the same for each item that the text uses.
+  type hash. It does the same for each item that the text uses. It checks
+  the body of a [size family](#size-families) only at the sizes that a use
+  gives.
 - A stored text can use only hashes, its own bound names and the built-in
   names. It cannot use a name of the importing file.
 - The check opens the store at the first import that needs it. It only
@@ -185,7 +194,8 @@ apply:
 - The rules above for two imports of one name apply to files and to the
   store together.
 - The hash can have upper-case digits.
-- The counts of the check do not include stored items.
+- The counts of the check do not include stored items. Only `families` and
+  `families_unused` include the stored size families.
 - One check reads at most 4096 stored definitions and 32 MiB of their
   text. Above that it gives `IMPORT_LIMIT`.
 - Each stored item can use the fuel of one declaration. This fuel counts in
@@ -299,7 +309,72 @@ the same text. The codes of the parser and the checker stay the same.
 | `STORE_CONFLICT` | The store has another definition with this module and name | 1 |
 | `STORE_INVALID` | DB is not a Rumor store, has another version, or is damaged | 1 |
 | `LIMIT_SIZE` | The resolved text of one item has more than 1048576 bytes | 1 |
+| `PARSE_DEPTH` | The parentheses around a resolved hash after `Fin` take the term above 128 levels | 1 |
 | `IO` | The command cannot read FILE or DB, cannot write DB, or DB is not a regular file | 2 |
+
+### Size families
+
+`add` puts a [size family](SYNTAX.md#size-families) into the store as one
+row of `definitions`. The row has the text and the two hashes that
+[Resolved text](#resolved-text) gives. For example, the text of
+`def F (n : Size) : Type := Fin n` is
+`def _ (_v0 : Size) : Type := Fin _v0`.
+
+**`add` does not check a size family for all sizes.** It checks the body
+only at the sizes that the uses in its run give:
+
+- `add` also stores a size family without a use. It then checks the body at
+  no size.
+- Thus a stored law with size parameters is not a proof for all sizes. The
+  store does not show the sizes that were checked.
+- The answer of `add` does not show a size family without a use.
+  `check --json` counts these size families in `families_unused`.
+
+For example, `add` stores this law, but the law is false at each size:
+
+```text
+law wrong (n : Size) : Path (Fin 2) 0 1 := refl
+```
+
+These rules apply to an import of a stored size family:
+
+- The check compares the content hash and the type hash with the row. Then
+  it checks the body at each size that a use gives, as for a size family of
+  a file.
+- `families` in the answer of `check --json` includes the stored size
+  families that the check loads.
+- If the body is wrong at the size of a use in FILE, the check gives the
+  code of the fault in the body. The position is the use in FILE.
+- The part `family` of this diagnostic has the name, the sizes, `line` and
+  `col`. Here `line` and `col` are a place in the stored text, and not in a
+  file. The stored text is one line. For `wrong 3` the part is
+  `"family":{"name":"wrong","sizes":[3],"line":1,"col":42}`.
+- If the fault is in a second size family that the stored text uses, `name`
+  is `#` and the content hash of the second one.
+- If a stored item uses a size family at a size where the body is wrong, the
+  import gives `STORE_INVALID`. A damaged row gives the same code. The
+  position is the import.
+- The limits `CHECK_FUEL`, `FAMILY_LIMIT`, `POLY_LIMIT` and `IMPORT_LIMIT`
+  keep their own codes.
+- The parsed copies of stored size families count in the limit of 32 MiB for
+  stored texts. Above it the code is `IMPORT_LIMIT`.
+
+The other commands do this with a stored size family:
+
+- `rename` changes its name.
+- `export` writes it with the names `_v0`, `_v1` and so on for the size
+  parameters.
+- `update` accepts size families in the checked files and in the store. See
+  [Size families in an update](#size-families-in-an-update).
+- `query` accepts a size family as ITEM and as a row of the answer. The type
+  that the form `type` gives starts with the size parameters, for example
+  `(_v0 : Size) : Path (Fin 2) 0 1`. Thus the type of a stored law shows that
+  the law depends on a size.
+- `query` does not check the body of a size family at any size. An answer does
+  not show that a law with size parameters is correct.
+- The type hash of a size family includes its size parameters. Thus
+  `find-by-signature` with the hash of a type without size parameters never
+  finds a size family.
 
 ## Rename and queries
 
@@ -409,7 +484,7 @@ write command such as `rename` opens the store.
 | `STORE_CONFLICT` | The module has an item with the name NEW | 1 |
 | `STORE_INVALID` | DB is not a Rumor store, or a value in it fails a test | 1 |
 | `QUERY_LIMIT` | The answer is above a limit | 1 |
-| `NOT_YET` | The form is about a network. The command does not open DB | 1 |
+| `NOT_YET` | The form is about a network, and the command does not open DB | 1 |
 | `IO` | The command cannot read DB, or `rename` cannot write it | 2 |
 
 An unknown FORM gives the usage line and exit 2.
@@ -556,7 +631,35 @@ then `export` gives `EXPORT_UNNAMED`.
 - A law with an unchanged type can become false when a definition below it
   changes. For example, `law l : Path Bool b true := refl` is false after a
   change of `b` from `true` to `false`. The type hash of `b` is the same.
-  Thus each affected item is checked again.
+  Thus each affected item is checked again. The next part gives the rule for
+  an affected size family.
+
+### Size families in an update
+
+An affected [size family](#size-families) gets a new text and a new hash, as
+each other affected definition does. `update` checks its body only at the
+sizes that its users give. The users are items of the checked files, stored
+items that these files import, and affected definitions. These rules apply:
+
+- If the body is wrong at the size of a use in an affected definition, the
+  code is `UPDATE_REFUSED`. The field `def` has the definition with the use,
+  and not the size family.
+- A size family without a use gets no check of its body, as with `add`. Thus
+  a stored law with size parameters is not a proof for all sizes, also after
+  an `update`. The list `affected` can have the name of such a law, but it
+  does not show that the body had no check.
+- An item can become a size family, and a size family can become an item
+  without sizes. The number of sizes can also change. The checker must accept
+  the text of each affected user with the new hashes. If it does not, the
+  code is `UPDATE_REFUSED`, and `def` has the refused definition.
+- A contract cannot have size parameters. If a contract becomes a `def` or a
+  `law` with size parameters, the code is `CONTRACT_CHANGED`.
+- Two limits are for the full run: the checked files, the stored items that
+  they import and all affected definitions together. The stored texts and the
+  parsed copies of size families have at most 32 MiB, or the code is
+  `IMPORT_LIMIT`. The run does at most 1024 checks of size families at
+  different lists of sizes, or the code is `FAMILY_LIMIT`. Above a limit the
+  store does not change.
 
 ### Typing reuse
 
@@ -588,7 +691,7 @@ because the store had its name row. These fields follow:
 | `added` | A list of `{"name":"M.N","hash":"H"}` |
 | `changed` | A list of `{"name":"M.N","old":"H","new":"H"}` |
 | `affected` | The same form as `changed`, without the names of the checked files |
-| `checked` | The number of items that the checker typed in the full command: items of the checked files, stored items that they import, and affected definitions |
+| `checked` | The number of items that the checker typed in the full command: items of the checked files, stored items that they import, and affected definitions. A size family counts one time for each list of sizes at which its body is checked |
 | `reused` | The number of items in the full command that got the result of an equal item |
 
 `added` and `changed` are in the order of module and then name. `affected` is
@@ -604,15 +707,16 @@ lists are empty, all numbers are 0, and the five tables stay as they were.
 | `UPDATE_AMBIGUOUS` | Two changed names have one old hash and different new hashes, and an affected definition uses the old one | 1 |
 | `UPDATE_LIMIT` | More than 4096 affected definitions, or more than 32 MiB of their text | 1 |
 | `CHECK_FUEL` | An affected definition or the total reaches a limit of the checker | 1 |
+| `IMPORT_LIMIT`, `FAMILY_LIMIT` | Also, the full run is above a limit for [size families](#size-families-in-an-update) | 1 |
 | `STORE_INVALID` | Also, in the rows that the update uses: a cycle, a row without its definition, a stored text with an incorrect hash, or hashes that differ from `dependencies` | 1 |
 
-For `CONTRACT_CHANGED`, `UPDATE_REFUSED` and `CHECK_FUEL`, the diagnostic of
-an affected definition has its name in the field `def`: `Module.name`, or
-`#HASH` with the old hash if it has no name. The position is that of the first
-changed item that it uses, directly or not. If more than one definition is
-refused, the first one in the order of level and then old hash is in the
-diagnostic. `UPDATE_AMBIGUOUS` has the position of the later one of the two
-changed names.
+For `CONTRACT_CHANGED`, `UPDATE_REFUSED`, `CHECK_FUEL`, `IMPORT_LIMIT` and
+`FAMILY_LIMIT`, the diagnostic of an affected definition has its name in the
+field `def`: `Module.name`, or `#HASH` with the old hash if it has no name.
+The position is that of the first changed item that it uses, directly or not.
+If more than one definition is refused, the first one in the order of level
+and then old hash is in the diagnostic. `UPDATE_AMBIGUOUS` has the position of
+the later one of the two changed names.
 
 ## Not in this version
 

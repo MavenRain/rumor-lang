@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sqlite3.h>
+#include "kernel.h"
 #include "query.h"
 #include "store.h"
 
@@ -89,7 +90,7 @@ static int is_token(Text text, Kind kind)
     return first.kind == kind && same_text(first.text, text);
 }
 
-static int is_module(Text text)
+static int is_name(Text text)
 {
     return is_token(text, NAME) || is_token(text, QUALIFIED);
 }
@@ -198,20 +199,34 @@ static const char *kind_of(Text text)
     }
 }
 
-/* The type is between the first COLON and the ASSIGN of the declaration. The
+/* The sizes of a family start directly after its name and one space. Returns
+   their place, or 0 for an item without sizes. */
+static size_t sizes_at(Text text)
+{
+    Lexer lexer = lexer_of(text);
+    size_t at;
+    lex(&lexer);
+    lex(&lexer);
+    at = lexer.pos + 1;
+    return lex(&lexer).kind == LPAREN ? at : 0;
+}
+
+/* The type is between the first COLON and the ASSIGN of the declaration. A
+   COLON in brackets before it belongs to a parameter and does not count. The
    only other ASSIGN is that of a let. It is in brackets, or it ends a let of
-   the type that is open. Returns no data for a text without a type. */
+   the type that is open. The type of a family starts with its sizes. Returns
+   no data for a text without a type. */
 static Text type_of(Text text)
 {
     Text type = {NULL, 0};
     Lexer lexer = lexer_of(text);
-    size_t from = 0;
+    size_t from = 0, sizes = sizes_at(text);
     int depth = 0, lets = 0;
     for (;;) {
         Kind kind = lex(&lexer).kind;
         if (kind == BAD || kind == END)
             return type;
-        if (kind == COLON && from == 0)
+        if (kind == COLON && from == 0 && depth == 0)
             from = lexer.pos;
         depth += (kind == LPAREN || kind == LBRACE) - (kind == RPAREN || kind == RBRACE);
         if (depth != 0)
@@ -223,8 +238,9 @@ static Text type_of(Text text)
     /* One space is after the COLON, and one is before the ASSIGN. */
     if (from == 0 || lexer.pos < from + 5)
         return type;
-    type.data = text.data + from + 1;
-    type.len = lexer.pos - 3 - (from + 1);
+    from = sizes != 0 ? sizes : from + 1;
+    type.data = text.data + from;
+    type.len = lexer.pos - 3 - from;
     return type;
 }
 
@@ -241,7 +257,7 @@ static int has_hash(const char *hash, const char *prefix, Text text, const char 
 }
 
 /* A row is a claim, so calculate both hashes again. Returns 0 when there is
-   no row. */
+   no row. The body of a family is not checked at any size. */
 static int read_definition(const char *hash, Definition *d)
 {
     Text key = text_of(hash);
@@ -255,10 +271,10 @@ static int read_definition(const char *hash, Definition *d)
     if (d->text.len < 1 || d->text.len > MAX_BYTES || !is_plain(d->text) || d->text.data[d->text.len - 1] != '\n')
         refuse(&store_invalid);
     d->kind = kind_of(d->text);
-    d->type = type_of(d->text);
-    if (d->kind == NULL || d->type.data == NULL)
+    if (d->kind == NULL || !has_hash(hash, "rumor-v1\n", d->text, ""))
         refuse(&store_invalid);
-    if (!has_hash(hash, "rumor-v1\n", d->text, "") || !has_hash(d->type_hash, "rumor-type-v1\n", d->type, "\n"))
+    d->type = type_of(d->text);
+    if (d->type.data == NULL || !has_hash(d->type_hash, "rumor-type-v1\n", d->type, "\n"))
         refuse(&store_invalid);
     return 1;
 }
@@ -270,7 +286,7 @@ static void put_names(const char *hash)
     const char *before = "\"";
     while (step(q)) {
         Text module = text_at(q, 0), name = text_at(q, 1);
-        if (!is_module(module) || !is_token(name, NAME))
+        if (!is_name(module) || !is_name(name))
             refuse(&store_invalid);
         put_word(before);
         put_text(module);
@@ -312,29 +328,32 @@ typedef struct {
     char hash[HASH_LEN + 1];
 } NameRow;
 
-/* Finds the row of MODULE.NAME. The module can have points too. */
+/* Finds the row of MODULE.NAME. The module and the name can have points too,
+   so try each point. The store refuses a second row with the same text. */
 static int find_name(const char *arg, NameRow *row)
 {
-    const char *point = strrchr(arg, '.');
-    Text values[2];
-    sqlite3_stmt *q;
-    int found;
-    if (point == NULL)
-        return 0;
-    values[0].data = arg;
-    values[0].len = (size_t)(point - arg);
-    values[1] = text_of(point + 1);
-    if (!is_module(values[0]) || !is_token(values[1], NAME))
-        return 0;
-    q = prepare("SELECT id,hash FROM names WHERE module=? AND name=?", values, 2);
-    found = step(q);
-    if (found) {
-        row->module = values[0];
-        row->name = values[1];
-        row->id = sqlite3_column_int64(q, 0);
-        hash_at(q, 1, row->hash);
+    const char *point;
+    int found = 0;
+    for (point = strchr(arg, '.'); point != NULL; point = strchr(point + 1, '.')) {
+        Text values[2];
+        sqlite3_stmt *q;
+        values[0].data = arg;
+        values[0].len = (size_t)(point - arg);
+        values[1] = text_of(point + 1);
+        if (!is_name(values[0]) || !is_name(values[1]))
+            continue;
+        q = prepare("SELECT id,hash FROM names WHERE module=? AND name=?", values, 2);
+        if (step(q)) {
+            if (found)
+                refuse(&store_invalid);
+            found = 1;
+            row->module = values[0];
+            row->name = values[1];
+            row->id = sqlite3_column_int64(q, 0);
+            hash_at(q, 1, row->hash);
+        }
+        sqlite3_finalize(q);
     }
-    sqlite3_finalize(q);
     return found;
 }
 

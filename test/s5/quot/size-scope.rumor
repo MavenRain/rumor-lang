@@ -1,0 +1,5 @@
+-- The name k in the body of F is the item k. It is not the variable k at the place where F is used.
+def k : Fin 9 := 1
+def F (n : Size) : Fin 9 := k
+def a : (k : Fin 9) -> Fin 9 := fun (k : Fin 9) => F 0
+law u : Path (Fin 9) (a 2) 1 := refl

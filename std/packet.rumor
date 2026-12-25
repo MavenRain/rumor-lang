@@ -1,0 +1,126 @@
+-- The packet model: rows of exact dyadic numbers on a chain of nodes.
+-- The sizes always have this order: g generation, h hop cap, k messages, s symbols, n segments (n + 1 nodes), e exponent, m bound.
+-- A numeral x in a type with exponent e is the number x / 2^e. The bound m is a bound of the numerals.
+
+-- Numbers, nodes, coefficients and rows. A row has k coefficients and then s symbols, with one bound for all.
+def Dyadic (e : Size) (m : Size) : Type := box (grid e) m
+def Node (n : Size) : Type := Fin (plus n 1)
+def Coeff (n : Size) (a : Size) (c : Size) : Type := box (power (plus n 1) (grid a)) c
+def Row (k : Size) (s : Size) (e : Size) (m : Size) : Type := box (power (plus k s) (grid e)) m
+def Rows (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Type := box (power (plus n 1) (power (plus k s) (grid e))) m
+
+-- A generation is a vector and not a list: a list can be too short, and it has no total read of an item.
+-- The type also has the symbols -255 to -1. The bounds are the same for them.
+def Gen (k : Size) (s : Size) : Type := box (power k (power s (grid 0))) 255
+
+-- The type of a mean for k = 2: two products of a coefficient (at most m) and a symbol (at most 255).
+def Mean (s : Size) (e : Size) (m : Size) : Type := box (power s (grid e)) (mul 510 m)
+
+-- A family is expanded, so a size that is not in the body is not in the type. The cell tag puts g, h and k into the type.
+-- Its image is zero, so it adds no element. Without it, two generations or two hop caps are one type.
+def Tag (g : Size) (h : Size) (k : Size) : Type := Product (box (grid 0) g) (Product (box (grid 0) h) (box (grid 0) k))
+
+-- A packet holds one row for each node. Ends holds the first and the last row: the cell name makes it different from a packet.
+def Packet (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Type :=
+  quot (cell {row : Rows k s n e m := fun (x : Rows k s n e m) => x,
+              tag : Tag g h k := fun (x : Tag g h k) => one (power (plus n 1) (power (plus k s) (grid e)))})
+  by (cut (power (plus n 1) (power (plus k s) (grid e))) m)
+def Ends (g : Size) (h : Size) (k : Size) (s : Size) (e : Size) (m : Size) : Type :=
+  quot (cell {ends : Rows k s 1 e m := fun (x : Rows k s 1 e m) => x,
+              tag : Tag g h k := fun (x : Tag g h k) => one (power 2 (power (plus k s) (grid e)))})
+  by (cut (power 2 (power (plus k s) (grid e))) m)
+
+-- A larger exponent and a larger bound for the same numbers. The bound y must be at least x * 2^d.
+def wide (n : Size) (e : Size) (d : Size) (x : Size) (y : Size) : box (power n (grid e)) x -> box (power n (grid (plus e d))) y :=
+  fun (v : box (power n (grid e)) x) => widen v
+def wide_number (e : Size) (d : Size) (x : Size) (y : Size) : Dyadic e x -> Dyadic (plus e d) y :=
+  fun (v : Dyadic e x) => widen v
+
+-- The first row and the last row of a packet.
+def src (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> Row k s e m :=
+  fun (p : Packet g h k s n e m) => nth (fold p) 0
+def tgt (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> Row k s e m :=
+  fun (p : Packet g h k s n e m) => nth (fold p) n
+
+-- Coefficients with one value on all nodes.
+def const (n : Size) (a : Size) (c : Size) : Dyadic a c -> Coeff n a c :=
+  fun (x : Dyadic a c) => table (fun (i : Node n) => x)
+def ones (n : Size) : Coeff n 0 1 := const n 0 1 1
+
+-- The unit matrix. A family has no recursion, so the matrix comes from doubling: k is a power of 2.
+def Basis (k : Size) : Type := box (power k (power k (grid 0))) 1
+def zeros (n : Size) (m : Size) : box (power n (grid 0)) m := widen (one (power n (grid 0)))
+def basis_1 : Basis 1 := table (fun (i : Fin 1) => table (fun (j : Fin 1) => 1))
+def basis_twice (k : Size) : Basis k -> Basis (plus k k) :=
+  fun (b : Basis k) => concat (table (fun (i : Fin k) => concat (nth b i) (zeros k 1))) (table (fun (i : Fin k) => concat (zeros k 1) (nth b i)))
+def basis_2 : Basis 2 := basis_twice 1 basis_1
+def basis_32 : Basis 32 := basis_twice 16 (basis_twice 8 (basis_twice 4 (basis_twice 2 basis_2)))
+
+-- The packet of message j on one node: row j of the unit matrix b, then the symbols of message j. The argument b is not tested.
+def native (g : Size) (h : Size) (k : Size) (s : Size) : Basis k -> Gen k s -> Fin k -> Packet g h k s 0 0 255 :=
+  fun (b : Basis k) => fun (m : Gen k s) => fun (j : Fin k) => push row (table (fun (i : Fin 1) => concat (wide k 0 0 1 255 (nth b j)) (nth m j))) empty
+
+-- A packet with one node, the same row on n + 1 nodes, the zero packet, and a larger bound for the same packet.
+def one_node (g : Size) (h : Size) (k : Size) (s : Size) (e : Size) (m : Size) : Row k s e m -> Packet g h k s 0 e m :=
+  fun (r : Row k s e m) => push row (table (fun (i : Fin 1) => r)) empty
+def hold (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s 0 e m -> Packet g h k s n e m :=
+  fun (p : Packet g h k s 0 e m) => push row (table (fun (i : Node n) => nth (fold p) 0)) empty
+def zero (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) : Packet g h k s n e 0 := empty
+def raise (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) (y : Size) : Packet g h k s n e m -> Packet g h k s n e y :=
+  fun (p : Packet g h k s n e m) => push row (widen (fold p)) empty
+
+-- The sum, and p + u * q at each node. The bound of the result is in the type, so no number can pass it.
+-- scale is combine with the zero packet, and its bound is c * y because the bound of the zero packet is 0.
+def add (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (x : Size) (y : Size) : Packet g h k s n e x -> Packet g h k s n e y -> Packet g h k s n e (plus x y) :=
+  fun (p : Packet g h k s n e x) => fun (q : Packet g h k s n e y) => push row (times (power (plus n 1) (power (plus k s) (grid e))) (fold p) (fold q)) empty
+def combine (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (a : Size) (c : Size) (x : Size) (y : Size) : Coeff n a c -> Packet g h k s n e x -> Packet g h k s n e y -> Packet g h k s n (plus e a) (plus (mul x (pow2 a)) (mul c y)) :=
+  fun (u : Coeff n a c) => fun (p : Packet g h k s n e x) => fun (q : Packet g h k s n e y) => push row (table (fun (i : Node n) => times (power (plus k s) (grid (plus e a)))
+      (wide (plus k s) e a x (mul x (pow2 a)) (nth (fold p) i)) (repeat (nth u i) (nth (fold q) i)))) empty
+def scale (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (a : Size) (c : Size) (y : Size) : Coeff n a c -> Packet g h k s n e y -> Packet g h k s n (plus e a) (mul c y) :=
+  fun (u : Coeff n a c) => fun (q : Packet g h k s n e y) => combine g h k s n e a c 0 y u (zero g h k s n e) q
+
+-- The packet from the last node to the first node.
+def flip (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> Packet g h k s n e m :=
+  fun (p : Packet g h k s n e m) => push row (pick (fold p) n (minus 1) (plus n 1)) empty
+
+-- The join needs a path from the last row of p to the first row of q. The first row of q is not kept, because it is the same row.
+-- The composition of three packets goes back along u, then along p, then along v.
+def packet.join (g : Size) (h : Size) (k : Size) (s : Size) (a : Size) (b : Size) (e : Size) (m : Size) : (p : Packet g h k s a e m) -> (q : Packet g h k s b e m) -> Path (Row k s e m) (tgt g h k s a e m p) (src g h k s b e m q) -> Packet g h k s (plus a b) e m :=
+  fun (p : Packet g h k s a e m) => fun (q : Packet g h k s b e m) => fun (r : Path (Row k s e m) (tgt g h k s a e m p) (src g h k s b e m q)) =>
+  push row (concat (fold p) (pick (fold q) 1 1 b)) empty
+def packet.hcomp (g : Size) (h : Size) (k : Size) (s : Size) (a : Size) (b : Size) (c : Size) (e : Size) (m : Size) : (u : Packet g h k s a e m) -> (p : Packet g h k s b e m) -> (v : Packet g h k s c e m) -> Path (Row k s e m) (src g h k s a e m u) (src g h k s b e m p) -> Path (Row k s e m) (tgt g h k s b e m p) (src g h k s c e m v) -> Packet g h k s (plus a (plus b c)) e m :=
+  fun (u : Packet g h k s a e m) => fun (p : Packet g h k s b e m) => fun (v : Packet g h k s c e m) =>
+  fun (x : Path (Row k s e m) (src g h k s a e m u) (src g h k s b e m p)) => fun (y : Path (Row k s e m) (tgt g h k s b e m p) (src g h k s c e m v)) =>
+  packet.join g h k s a (plus b c) e m (flip g h k s a e m u) (packet.join g h k s b c e m p v y) x
+
+-- The row at a node, and the mean of a row: coefficient 0 * message 0 + coefficient 1 * message 1.
+-- mean is for k = 2 only, because there is no sum over a vector.
+def row_at (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> Node n -> Row k s e m :=
+  fun (p : Packet g h k s n e m) => fun (i : Node n) => nth (fold p) i
+def mean_row (s : Size) (e : Size) (m : Size) : Row 2 s e m -> Gen 2 s -> Mean s e m :=
+  fun (r : Row 2 s e m) => fun (G : Gen 2 s) => times (power s (grid e)) (repeat (nth r 0) (nth G 0)) (repeat (nth r 1) (nth G 1))
+def mean (g : Size) (h : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h 2 s n e m -> Gen 2 s -> Node n -> Mean s e m :=
+  fun (p : Packet g h 2 s n e m) => fun (G : Gen 2 s) => fun (i : Node n) => mean_row s e m (row_at g h 2 s n e m p i) G
+
+-- The point t of segment i: first + t * (last - first). The two picks take the first node and the last node of each segment,
+-- so i is an index of a segment and no sum of indices is necessary. A point t can be negative: a type for 0 to 1 needs an order.
+def mid (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) (d : Size) : Packet g h k s n e m -> Fin n -> Dyadic d (pow2 d) -> Row k s (plus e d) (mul 3 (mul m (pow2 d))) :=
+  fun (p : Packet g h k s n e m) => fun (i : Fin n) => fun (t : Dyadic d (pow2 d)) => times (power (plus k s) (grid (plus e d)))
+      (wide (plus k s) e d m (mul m (pow2 d)) (nth (pick (fold p) 0 1 n) i))
+      (repeat t (times (power (plus k s) (grid e)) (nth (pick (fold p) 1 1 n) i) (minus (nth (pick (fold p) 0 1 n) i))))
+def mid_coeff (n : Size) (a : Size) (c : Size) (d : Size) : Coeff n a c -> Fin n -> Dyadic d (pow2 d) -> Dyadic (plus a d) (mul 3 (mul c (pow2 d))) :=
+  fun (u : Coeff n a c) => fun (i : Fin n) => fun (t : Dyadic d (pow2 d)) => times (grid (plus a d))
+      (wide_number a d c (mul c (pow2 d)) (nth (pick u 0 1 n) i))
+      (repeat t (times (grid a) (nth (pick u 1 1 n) i) (minus (nth (pick u 0 1 n) i))))
+
+-- The class of a packet is its pair of ends. The classes have a unit, a flip and a join.
+def cls (g : Size) (h : Size) (k : Size) (s : Size) (n : Size) (e : Size) (m : Size) : Packet g h k s n e m -> Ends g h k s e m :=
+  fun (p : Packet g h k s n e m) => push ends
+    (concat (table (fun (i : Fin 1) => nth (fold p) 0)) (table (fun (i : Fin 1) => nth (fold p) n))) empty
+def ends.unit (g : Size) (h : Size) (k : Size) (s : Size) (e : Size) (m : Size) : Row k s e m -> Ends g h k s e m :=
+  fun (r : Row k s e m) => push ends (table (fun (i : Fin 2) => r)) empty
+def ends.flip (g : Size) (h : Size) (k : Size) (s : Size) (e : Size) (m : Size) : Ends g h k s e m -> Ends g h k s e m :=
+  fun (x : Ends g h k s e m) => push ends (pick (fold x) 1 (minus 1) 2) empty
+def ends.join (g : Size) (h : Size) (k : Size) (s : Size) (e : Size) (m : Size) : (x : Ends g h k s e m) -> (y : Ends g h k s e m) -> Path (Row k s e m) (nth (fold x) 1) (nth (fold y) 0) -> Ends g h k s e m :=
+  fun (x : Ends g h k s e m) => fun (y : Ends g h k s e m) => fun (r : Path (Row k s e m) (nth (fold x) 1) (nth (fold y) 0)) =>
+  push ends (concat (pick (fold x) 0 1 1) (pick (fold y) 1 1 1)) empty

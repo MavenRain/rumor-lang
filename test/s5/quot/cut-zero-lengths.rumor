@@ -1,0 +1,4 @@
+def Two : Type := quot (cell {f : box (power 0 (power 2 (grid 0))) 3 := fun (x : box (power 0 (power 2 (grid 0))) 3) => x}) by (cut (power 0 (power 2 (grid 0))) 3)
+def Three : Type := quot (cell {f : box (power 0 (power 3 (grid 0))) 3 := fun (x : box (power 0 (power 3 (grid 0))) 3) => x}) by (cut (power 0 (power 3 (grid 0))) 3)
+law c : Path (Two -> Three -> Fin 0 -> box (grid 0) 3) (fun (h : Two) => fun (k : Three) => fun (i : Fin 0) => nth (nth (fold h) i) 0) (fun (h : Two) => fun (k : Three) => fun (i : Fin 0) => nth (nth (fold k) i) 0) :=
+  refl

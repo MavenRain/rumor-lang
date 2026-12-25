@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":3,"typed":0,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":2,"families_unused":2},"diagnostics":[{"code":"FINITE_INDEX","def":"a","line":4,"col":18,"message":"index outside the finite type","hint":"use a number below the size of the type","family":{"name":"G","sizes":[1],"line":2,"col":29}}]}

@@ -1,0 +1,2 @@
+import pair
+law same : Path Type (F 2) (H 2) := refl

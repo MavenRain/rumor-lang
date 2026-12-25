@@ -1,0 +1,2 @@
+def F (n : Size) (m : Size) : Fin n := 1
+def u : Fin 3 := F 3 4

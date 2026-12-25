@@ -1,1 +1,1 @@
-def a : Type := Fin n
+def a : Type := Fin Type

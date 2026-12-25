@@ -1,0 +1,2 @@
+def S (a : Size) (b : Size) : Type := box (grid a) b
+def x : S 1 := 0

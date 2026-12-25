@@ -1,0 +1,2 @@
+law F (n : Size) : (x : box (grid 0) n) -> Path (box (grid 0) n) x x := fun (x : box (grid 0) n) => refl
+def u : (x : box (grid 0) 1) -> Path (box (grid 0) 1) x x := F 1

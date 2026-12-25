@@ -1,0 +1,3 @@
+import base
+def c : G 1 2 := 2
+def d : Fin 3 := c

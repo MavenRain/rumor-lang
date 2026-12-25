@@ -1,0 +1,3 @@
+def packet.join : Fin 2 := let z : Fin 2 := 0 in z
+
+law u : Path (Fin 2) packet.join 0 := refl

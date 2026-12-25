@@ -1,0 +1,3 @@
+-- The body of a size family must have the type of the family. The body grid n is not a number of Fin 2.
+def F (n : Size) : Fin 2 := grid n
+def a : Fin 2 := F 1

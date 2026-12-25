@@ -62,6 +62,7 @@ Schema *make_schema(Kernel *k, Shape shape, Schema *a, Schema *b, unsigned n)
         p->count = natural(k, !count_equal(k, a->count, natural(k, 0)));
         break;
     case BOX:
+    case CUT:
         p->count = opaque_count(k);
         break;
     }
@@ -82,7 +83,7 @@ unsigned map_count(Kernel *k, unsigned keys, unsigned items, unsigned room)
 }
 
 /* A type that is too large for a table has a width above ALPHABET_BOUND. A
-   BOX always has that width, because its elements have no ranks. */
+   BOX and a CUT always have that width, because their elements have no ranks. */
 unsigned width(Kernel *k, Schema *p)
 {
     unsigned w = ALPHABET_BOUND + 1;
@@ -145,6 +146,7 @@ unsigned width(Kernel *k, Schema *p)
         w = width(k, p->a) > 0;
         break;
     case BOX:
+    case CUT:
         break;
     }
     if (w > ALPHABET_BOUND)
@@ -338,11 +340,10 @@ int same_squash(Kernel *k, Value *a, Value *b)
     return b->a != NULL && equal(k, a, b->a);
 }
 
-static unsigned capacity(Kernel *k, Term *t)
+/* A term that is not a size is a wrong capacity too. */
+static unsigned capacity(Kernel *k, Scope *s, Term *t)
 {
-    unsigned n = CAPACITY_BOUND + 1;
-    if (t->form == ATOM && t->as.atom.kind == NUMBER)
-        n = bounded(k, t->as.atom.text, CAPACITY_BOUND);
+    unsigned n = is_size(k, s, t) ? bounded(k, size_digits(k, s, t), CAPACITY_BOUND) : CAPACITY_BOUND + 1;
     if (n > CAPACITY_BOUND)
         fault(k, t->at, &finite_bound);
     return n;
@@ -350,14 +351,14 @@ static unsigned capacity(Kernel *k, Term *t)
 
 Judgement list_type(Kernel *k, Scope *s, Term *size, Term *item)
 {
-    unsigned n = capacity(k, size);
+    unsigned n = capacity(k, s, size);
     Schema *a = item != NULL ? part(k, s, item) : index_schema(k, natural(k, BYTE_VALUES));
     return known(k, quotient(k, make_schema(k, WORDS, a, NULL, n)), universe_value(k, 0));
 }
 
 Judgement store_type(Kernel *k, Scope *s, Shape shape, Term **args)
 {
-    unsigned n = capacity(k, args[0]);
+    unsigned n = capacity(k, s, args[0]);
     Schema *a = ranked_part(k, s, args[1]);
     Schema *b = ranked_part(k, s, args[2]);
     return known(k, quotient(k, make_schema(k, shape, a, b, n)), universe_value(k, 0));

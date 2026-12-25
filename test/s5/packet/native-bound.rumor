@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Gen, Packet, basis_1, native)
+
+-- A symbol can be 255, so the packet of a message has the bound 255.
+def right : Gen 1 1 -> Packet 7 5 1 1 0 0 255 := fun (G : Gen 1 1) => native 7 5 1 1 basis_1 G 0
+def wrong : Gen 1 1 -> Packet 7 5 1 1 0 0 254 := fun (G : Gen 1 1) => native 7 5 1 1 basis_1 G 0

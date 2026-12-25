@@ -1,0 +1,2 @@
+def a : box (power 3 (grid 0)) 3 -> box (power 1 (grid 0)) 3 := fun (v : box (power 3 (grid 0)) 3) =>
+  pick v (pow2 32) 1 1

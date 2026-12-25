@@ -1,0 +1,5 @@
+import "../../../std/packet.rumor" (Packet, ones, scale)
+
+-- scale takes one coefficient for each node. One number is not such a list of coefficients.
+def right : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 := fun (p : Packet 7 5 1 1 1 0 3) => scale 7 5 1 1 1 0 0 1 3 (minus (ones 1)) p
+def wrong : Packet 7 5 1 1 1 0 3 -> Packet 7 5 1 1 1 0 3 := fun (p : Packet 7 5 1 1 1 0 3) => scale 7 5 1 1 1 0 0 1 3 (minus 1) p

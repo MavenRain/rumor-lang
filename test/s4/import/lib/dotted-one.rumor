@@ -1,0 +1,2 @@
+def packet.join : Fin 2 := 1
+law u : Path (Fin 2) packet.join 0 := refl

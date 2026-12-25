@@ -1,0 +1,2 @@
+def P (a : Size) : Type := Fin a
+law w : Path Type (P (pow2 32)) (P 0) := refl

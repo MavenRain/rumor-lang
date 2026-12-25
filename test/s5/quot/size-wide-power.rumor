@@ -1,0 +1,1 @@
+def M : Monoid := power (pow2 32) (grid 0)

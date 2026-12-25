@@ -1,0 +1,7 @@
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def a : P -> box (grid 0) 6 := fun (q : P) =>
+  fold (push f 1 q)
+def b : P -> P -> box (grid 0) 6 := fun (q : P) => fun (r : P) =>
+  fold (append q r)
+def c : P -> box (grid 0) 6 := fun (q : P) =>
+  fold (repeat 2 q)

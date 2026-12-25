@@ -1,0 +1,1 @@
+def A : Type := Fin (mul 2 (pow2 61))

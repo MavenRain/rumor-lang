@@ -1,0 +1,7 @@
+def F (n : Size) : Type := Product (Fin (Type)) (Fin (I))
+
+def G (n : Size) : Type := Product (Fin (m.n)) (Fin (#4e1e5e5b3af43bcf44ade56d873ae07a6d446744e6bcd81a0eed61f76a7b7071))
+
+def H (n : Size) : Type := Product (Fin n) (Fin 2)
+
+def K (n : Size) : Type := Fin (mul 2 n)

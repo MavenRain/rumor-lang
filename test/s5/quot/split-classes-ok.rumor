@@ -1,0 +1,7 @@
+def P : Type := quot (cell {f : Fin 2 := {0, 1}}) by (monoid 2 0 {0, 1, 1, 1})
+def a : (i : classes (Fin 2)) -> Path (Fin 2) i i := fun (i : classes (Fin 2)) =>
+  select i {refl, refl}
+def b : (i : classes Bool) -> Path (classes Bool) i i := fun (i : classes Bool) =>
+  select i {refl, refl}
+def c : (i : classes P) -> Path (classes P) i i := fun (i : classes P) =>
+  select i {refl, refl}

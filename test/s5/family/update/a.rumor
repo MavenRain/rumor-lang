@@ -1,0 +1,3 @@
+import f
+def v : Fin 3 := F 3
+law lu : Path (Fin 3) u (F 3) := refl

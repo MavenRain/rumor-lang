@@ -1,0 +1,3 @@
+-- A law with a size is a size family. An item can use it, but it is not counted as a law.
+law R (n : Size) : Path (Fin 2) 1 1 := refl
+def a : Path (Fin 2) 1 1 := R 3

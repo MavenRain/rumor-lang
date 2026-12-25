@@ -1,0 +1,1 @@
+langc: SIZE_EXPECT: 1:21: expected a size (use a number, a Size name, plus, mul or pow2)

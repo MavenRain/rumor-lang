@@ -4,11 +4,12 @@
 #include "finite.h"
 
 static const Fault size_limit = {"SIZE_LIMIT", "this size is above 2^62 - 1", "use smaller sizes"};
-static const Fault size_expect = {"SIZE_EXPECT", "expected a size", "use a decimal numeral"};
+static const Fault size_expect = {"SIZE_EXPECT", "expected a size", "use a number, a Size name, plus, mul or pow2"};
 static const Fault grid_limit = {"GRID_LIMIT", "the exponent of a grid is above 61", "use a smaller exponent"};
 static const Fault grid_expect = {"GRID_EXPECT", "expected a grid or a power of a grid", "use grid e or power n M"};
 static const Fault repeat_expect = {"GRID_EXPECT", "repeat expects a number on a grid", "use a numeral or a value of type box (grid e) m"};
-static const Fault box_bound = {"BOX_BOUND", "this number is above the bound of its type", "use a larger bound"};
+static const Fault cut_repeat = {"CUT_REPEAT", "a history repeats only by an integer", "use a number of grid 0"};
+static const Fault box_bound ={"BOX_BOUND", "this number is above the bound of its type", "use a larger bound"};
 static const Fault length_limit = {"VECTOR_LIMIT", "the length of a power is above 4096", "use a shorter row"};
 static const Fault leaf_limit = {"VECTOR_LIMIT", "a vector has more than 16384 positions", "reduce the product of the lengths, counting 0 as 1"};
 static const Fault nest_limit = {"VECTOR_LIMIT", "too many nested powers", "nest at most 4 powers"};
@@ -32,12 +33,136 @@ static int read_size(Kernel *k, Text digits, uint64_t bound, uint64_t *size)
     return 1;
 }
 
-uint64_t size_term(Kernel *k, Term *t)
+/* SIZE_BOUND has 19 digits, and 2^61 is the last power of 2 below it. */
+enum { SIZE_DIGITS = 19, SIZE_EXPONENT = 61 };
+
+/* A computed size is a numeral again, so each place that takes a number
+   compares its digits with the bound of that place. */
+Token size_numeral(Kernel *k, Position at, uint64_t n)
+{
+    char *digits = finite_space(k, SIZE_DIGITS);
+    size_t i = SIZE_DIGITS;
+    Token token = {NUMBER, {0, 0}, {NULL, 0}, NULL};
+    do {
+        digits[--i] = (char)('0' + (int)(n % 10));
+        n /= 10;
+    } while (n != 0);
+    token.at = at;
+    token.text.data = digits + i;
+    token.text.len = SIZE_DIGITS - i;
+    return token;
+}
+
+typedef enum { NO_SIZE, SIZE_PLUS, SIZE_MUL, SIZE_POWER } SizeForm;
+
+static SizeForm size_name(Text name)
+{
+    Text plus = {"plus", 4}, mul = {"mul", 3}, power = {"pow2", 4};
+    if (same_text(name, plus))
+        return SIZE_PLUS;
+    if (same_text(name, mul))
+        return SIZE_MUL;
+    return same_text(name, power) ? SIZE_POWER : NO_SIZE;
+}
+
+int is_size_word(Text name)
+{
+    return size_name(name) != NO_SIZE;
+}
+
+static SizeForm size_form(Text name, const Arg *first)
+{
+    int one = first != NULL && first->next == NULL;
+    int two = first != NULL && first->next != NULL && first->next->next == NULL;
+    SizeForm form = size_name(name);
+    return (form == SIZE_POWER ? one : two) ? form : NO_SIZE;
+}
+
+/* The built-in plus a b, mul a b or pow2 a, as a numeral at the position of
+   the call. The bound is compared before each step, so no step is above it.
+   The caller knows that the program does not declare the name. */
+int size_call(Kernel *k, Scope *s, Position at, Text name, Arg *first, Token *token)
+{
+    SizeForm form = size_form(name, first);
+    uint64_t a, b, size = 0;
+    int fits = 0;
+    if (form == NO_SIZE)
+        return 0;
+    a = size_term(k, s, first->term);
+    b = first->next != NULL ? size_term(k, s, first->next->term) : 0;
+    switch (form) {
+    case NO_SIZE:
+        break;
+    case SIZE_PLUS:
+        fits = b <= SIZE_BOUND - a;
+        size = fits ? a + b : 0;
+        break;
+    case SIZE_MUL:
+        fits = a == 0 || b <= SIZE_BOUND / a;
+        size = fits ? a * b : 0;
+        break;
+    case SIZE_POWER:
+        fits = a <= SIZE_EXPONENT;
+        size = fits ? (uint64_t)1 << a : 0;
+        break;
+    }
+    if (!fits)
+        fault(k, at, &size_limit);
+    *token = size_numeral(k, at, size);
+    return 1;
+}
+
+/* The entry of a size name, or NULL. An inner variable with the same name hides
+   the size. Only an expansion has sizes, so other items use no fuel here. */
+static const Scope *size_entry(Kernel *k, Scope *s, const Term *t)
+{
+    const Scope *entry;
+    if (k->limit == 0 || t->form != ATOM || t->as.atom.kind != NAME)
+        return NULL;
+    entry = local_binding(k, s, t->as.atom.text);
+    return entry != NULL && is_size_entry(entry) ? entry : NULL;
+}
+
+/* A number, a size name, or the built-in plus, mul or pow2 with its arguments.
+   The arguments are not read, so this question has no fault about a size. */
+int is_size(Kernel *k, Scope *s, Term *t)
+{
+    Term *head = t->form == APPLY ? t->as.app.head : NULL;
+    if (head == NULL)
+        return is_numeral(t) || size_entry(k, s, t) != NULL;
+    return head->form == ATOM && head->as.atom.kind == NAME
+        && size_form(head->as.atom.text, t->as.app.first) != NO_SIZE
+        && !is_declared(k, s, head->as.atom.text);
+}
+
+/* Each place that takes a size as a term reads it here. The result is 0 for
+   a term that is not a size. A numeral keeps its digits, and its place
+   compares them with a bound. */
+static int size_token(Kernel *k, Scope *s, Term *t, Token *token)
+{
+    const Scope *entry = size_entry(k, s, t);
+    if (entry != NULL)
+        *token = size_numeral(k, t->at, entry->size);
+    else if (is_numeral(t))
+        *token = t->as.atom;
+    if (entry != NULL || is_numeral(t))
+        return 1;
+    return is_size(k, s, t) && size_call(k, s, t->at, t->as.app.head->as.atom.text, t->as.app.first, token);
+}
+
+/* The digits of a size. Another term is a fault. */
+Text size_digits(Kernel *k, Scope *s, Term *t)
+{
+    Token token;
+    if (!size_token(k, s, t, &token))
+        fault(k, t->at, &size_expect);
+    return token.text;
+}
+
+uint64_t size_term(Kernel *k, Scope *s, Term *t)
 {
     uint64_t size = 0;
-    if (t->form != ATOM || t->as.atom.kind != NUMBER)
-        fault(k, t->at, &size_expect);
-    if (!read_size(k, t->as.atom.text, SIZE_BOUND, &size))
+    if (!read_size(k, size_digits(k, s, t), SIZE_BOUND, &size))
         fault(k, t->at, &size_limit);
     return size;
 }
@@ -50,7 +175,7 @@ static Monoid *rule(Kernel *k, MonoidForm form)
 }
 
 /* An open monoid and the monoid of a table are refused here. */
-static Monoid *rule_monoid(Kernel *k, Scope *s, Term *t)
+Monoid *rule_monoid(Kernel *k, Scope *s, Term *t)
 {
     Value *v = eval(k, check(k, s, t, monoid_type(k)), environment(s));
     if (!is_literal(v, L_MONOID) || !by_rule(v->literal.monoid))
@@ -58,9 +183,9 @@ static Monoid *rule_monoid(Kernel *k, Scope *s, Term *t)
     return v->literal.monoid;
 }
 
-Judgement grid_term(Kernel *k, Term *t)
+Judgement grid_term(Kernel *k, Scope *s, Term *t)
 {
-    uint64_t exponent = size_term(k, t);
+    uint64_t exponent = size_term(k, s, t);
     Monoid *m;
     if (exponent > SCALE_BOUND)
         fault(k, t->at, &grid_limit);
@@ -111,7 +236,7 @@ Monoid *power_of(Kernel *k, Position at, Position part, uint64_t length, Monoid 
 /* The fault of the length comes before a fault of the base. */
 Judgement power_term(Kernel *k, Scope *s, Term **args)
 {
-    unsigned length = row_length(k, args[0]->at, size_term(k, args[0]));
+    unsigned length = row_length(k, args[0]->at, size_term(k, s, args[0]));
     Monoid *base = rule_monoid(k, s, args[1]);
     return known(k, monoid_value(k, power_of(k, args[0]->at, args[1]->at, length, base)), monoid_type(k));
 }
@@ -127,7 +252,7 @@ Value *box_of(Kernel *k, Monoid *m, uint64_t most)
 Judgement box_type(Kernel *k, Scope *s, Term **args)
 {
     Monoid *m = rule_monoid(k, s, args[0]);
-    return known(k, box_of(k, m, size_term(k, args[1])), universe_value(k, 0));
+    return known(k, box_of(k, m, size_term(k, s, args[1])), universe_value(k, 0));
 }
 
 /* Cancel powers of two shared by the numerator and the denominator. */
@@ -176,6 +301,22 @@ int is_numeral(Term *t)
     return t->form == ATOM && t->as.atom.kind == NUMBER;
 }
 
+/* A size as a term with one numeral, or NULL for another term. */
+Term *numeral_term(Kernel *k, Scope *s, Term *t)
+{
+    Term *made;
+    Token token;
+    if (is_numeral(t))
+        return t;
+    if (!size_token(k, s, t, &token))
+        return NULL;
+    made = finite_space(k, sizeof *made);
+    made->form = ATOM;
+    made->at = t->at;
+    made->as.atom = token;
+    return made;
+}
+
 /* A program can declare its own minus, and that name comes first. */
 Term *minus_numeral(Kernel *k, Scope *s, Term *t)
 {
@@ -186,11 +327,11 @@ Term *minus_numeral(Kernel *k, Scope *s, Term *t)
         return NULL;
     head = t->as.app.head;
     arg = t->as.app.first;
-    if (arg == NULL || arg->next != NULL || !is_numeral(arg->term))
+    if (arg == NULL || arg->next != NULL)
         return NULL;
     if (head->form != ATOM || head->as.atom.kind != NAME || !same_text(head->as.atom.text, minus))
         return NULL;
-    return is_declared(k, s, minus) ? NULL : arg->term;
+    return is_declared(k, s, minus) ? NULL : numeral_term(k, s, arg->term);
 }
 
 /* A numeral c has no type of its own. Here it is c / 2^e, and c is its bound.
@@ -199,13 +340,14 @@ static Summand summand(Kernel *k, Scope *s, Monoid *m, Term *t)
 {
     Summand x;
     Term *negative = minus_numeral(k, s, t);
-    if (m->form != M_GRID && (negative != NULL || is_numeral(t)))
+    Term *plain = negative == NULL ? numeral_term(k, s, t) : NULL;
+    if (m->form != M_GRID && (negative != NULL || plain != NULL))
         fault(k, t->at, &type_mismatch);
     if (negative != NULL) {
-        x.most = size_term(k, negative);
+        x.most = size_term(k, s, negative);
         x.code = constant(k, dyadic_value(k, -(int64_t)x.most, m->exponent));
-    } else if (is_numeral(t)) {
-        x.most = size_term(k, t);
+    } else if (plain != NULL) {
+        x.most = size_term(k, s, plain);
         x.code = constant(k, dyadic_value(k, (int64_t)x.most, m->exponent));
     } else {
         Judgement j = infer(k, s, t);
@@ -218,16 +360,26 @@ static Summand summand(Kernel *k, Scope *s, Monoid *m, Term *t)
     return x;
 }
 
+Code *sum_code(Kernel *k, Monoid *m, Code *x, Code *y)
+{
+    return operation(k, F_PLUS, x, y, power_lengths(k, m));
+}
+
 /* Each bound is at most SIZE_BOUND, so the subtraction does not wrap. */
+uint64_t sum_bound(Kernel *k, Position at, uint64_t a, uint64_t b)
+{
+    if (a > SIZE_BOUND - b)
+        fault(k, at, &size_limit);
+    return a + b;
+}
+
 Judgement sum_term(Kernel *k, Scope *s, Position at, Monoid *m, Term **args)
 {
     Summand x = summand(k, s, m, args[0]);
     Summand y = summand(k, s, m, args[1]);
     Judgement j;
-    if (x.most > SIZE_BOUND - y.most)
-        fault(k, at, &size_limit);
-    j.code = operation(k, F_PLUS, x.code, y.code, power_lengths(k, m));
-    j.type = box_of(k, m, x.most + y.most);
+    j.type = box_of(k, m, sum_bound(k, at, x.most, y.most));
+    j.code = sum_code(k, m, x.code, y.code);
     return j;
 }
 
@@ -276,7 +428,8 @@ int same_lengths(Monoid *m, Monoid *n)
 /* On a grid with d more bits, n is n * 2^d, and the number n / 2^e does not
    change. The new bound is divided by 2^d, because the product with the old
    bound can wrap. d is at most SCALE_BOUND. The value does not change, so the
-   two types must have the same lengths. */
+   two types must have the same lengths. A history of a CUT keeps its monoid and
+   its cells, and only its bound can be larger. */
 Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
 {
     Judgement j;
@@ -284,6 +437,14 @@ Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
     unsigned old, new;
     if (expected == NULL)
         fault(k, at, &type_mismatch);
+    to = schema_of(expected);
+    if (to != NULL && to->shape == CUT) {
+        j = infer(k, s, t);
+        if (cut_most(k, t->at, to, j.type) > to->as.most)
+            fault(k, at, &widen_small);
+        j.type = expected;
+        return j;
+    }
     to = rule_box(k, at, expected);
     j = infer(k, s, t);
     from = rule_box(k, t->at, j.type);
@@ -299,12 +460,13 @@ Judgement widen_term(Kernel *k, Scope *s, Position at, Term *t, Value *expected)
 
 /* An operand of `repeat`. A numeral c and the term `minus c` are numbers of the
    grid 0 with the bound c. Another term must have a box type, and `other` is
-   the fault for each other type. */
+   the fault for each other type. With repeat_expect, which is the fault of the
+   second operand, the term can also be a history of a CUT. */
 static Judgement operand(Kernel *k, Scope *s, Term *t, const Fault *other)
 {
     Judgement j;
     Schema *p;
-    if (is_numeral(t) || minus_numeral(k, s, t) != NULL) {
+    if (numeral_term(k, s, t) != NULL || minus_numeral(k, s, t) != NULL) {
         Monoid *m = rule(k, M_GRID);
         Summand c;
         m->exponent = 0;
@@ -315,6 +477,8 @@ static Judgement operand(Kernel *k, Scope *s, Term *t, const Fault *other)
     }
     j = infer(k, s, t);
     p = schema_of(j.type);
+    if (p != NULL && p->shape == CUT && other == &repeat_expect)
+        return j;
     if (p == NULL || p->shape != BOX)
         fault(k, t->at, other);
     return j;
@@ -335,11 +499,13 @@ static Monoid *with_exponent(Kernel *k, Monoid *m, unsigned exponent)
 /* The product of a / 2^e and b / 2^f is a * b / 2^(e + f). Each exponent is at
    most SCALE_BOUND, so their sum does not wrap. The test of the bounds comes
    before their product, so that product is at most SIZE_BOUND. The first
-   operand is one number, and the second one can be a vector. */
+   operand is one number, and the second one can be a vector or a history. A
+   history keeps its monoid, so there the first operand is on the grid 0. */
 Judgement repeat_term(Kernel *k, Scope *s, Position at, Term **args)
 {
     Judgement g, x, j;
     Schema *p, *q;
+    uint64_t most;
     unsigned exponent;
     g = operand(k, s, args[0], &type_mismatch);
     p = schema_of(g.type);
@@ -347,13 +513,22 @@ Judgement repeat_term(Kernel *k, Scope *s, Position at, Term **args)
         fault(k, args[0]->at, &type_mismatch);
     x = operand(k, s, args[1], &repeat_expect);
     q = schema_of(x.type);
+    if (q->shape == CUT && p->monoid->exponent != 0)
+        fault(k, args[0]->at, &cut_repeat);
     exponent = (unsigned)p->monoid->exponent + leaf_grid(q->monoid)->exponent;
     if (exponent > SCALE_BOUND)
         fault(k, at, &grid_limit);
     if (p->as.most != 0 && q->as.most > SIZE_BOUND / p->as.most)
         fault(k, at, &size_limit);
+    most = p->as.most * q->as.most;
+    if (q->shape == CUT)
+        x.code = operation(k, F_OPEN, x.code, NULL, NULL);
     j.code = operation(k, F_MUL, g.code, x.code, power_lengths(k, q->monoid));
-    j.type = box_of(k, with_exponent(k, q->monoid, exponent), p->as.most * q->as.most);
+    if (q->shape == CUT) {
+        j.code = operation(k, F_SEAL, j.code, NULL, NULL);
+        j.type = cut_of(k, q, most);
+    } else
+        j.type = box_of(k, with_exponent(k, q->monoid, exponent), most);
     return j;
 }
 
@@ -367,7 +542,8 @@ typedef struct {
 int is_atom(Value *v)
 {
     return v->op == K_VAR || v->op == K_APP || v->op == K_AT || is_operation(v, F_NTH)
-        || is_operation(v, F_FIRST) || is_operation(v, F_SECOND) || is_operation(v, F_CHOICE);
+        || is_operation(v, F_FIRST) || is_operation(v, F_SECOND) || is_operation(v, F_CHOICE)
+        || is_operation(v, F_OPEN);
 }
 
 int is_number(Value *v)

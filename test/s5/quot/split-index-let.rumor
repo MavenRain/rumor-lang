@@ -1,0 +1,2 @@
+def a : Path (Fin 2) 0 0 := let i : Fin 2 := 1 in
+  select i {refl, refl}

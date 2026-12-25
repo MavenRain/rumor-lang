@@ -1,0 +1,13 @@
+def k : box (grid 0) 3 -> box (grid 0) 3 := fun (x : box (grid 0) 3) => x
+def G : Type := quot (cell {f : box (grid 2) 5 := fun (x : box (grid 2) 5) => x}) by (cut (grid 2) 9)
+def V : Type := quot (cell {f : Fin 2 := fun (i : Fin 2) => table (fun (j : Fin 3) => let z : box (grid 0) 3 := 1 in z)}) by (cut (power 3 (grid 0)) 3)
+def T : Type := quot (cell {f : Fin 2 := fun (i : Fin 2) => let z : box (grid 0) 3 := 1 in z, g : box (grid 0) 3 := fun (x : box (grid 0) 3) => minus x}) by (cut (grid 0) 3)
+def B : Type := quot (cell {f : Product (box (grid 0) 3) Bool := fun (y : Product (box (grid 0) 3) Bool) => let z : box (grid 0) 3 := 2 in z}) by (cut (grid 0) 3)
+def O : Type := quot (cell {f : Option (box (grid 0) 3) := fun (y : Option (box (grid 0) 3)) => let z : box (grid 0) 3 := 2 in z}) by (cut (grid 0) 3)
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def Q : Type := quot (cell {f : box (grid 0) 3 := fun (y : box (grid 0) 3) => minus (minus y)}) by (cut (grid 0) 3)
+def K : Type := quot (cell {f : box (grid 0) 3 := k}) by (cut (grid 0) 3)
+law c : Path Type P Q := refl
+law d : Path Type P K := refl
+def cut : Fin 2 := 1
+def last : Fin 2 := cut

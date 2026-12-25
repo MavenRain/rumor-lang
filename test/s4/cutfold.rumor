@@ -1,0 +1,4 @@
+-- The values of a cut quotient: the empty history and its value in the monoid.
+def P : Type := quot (cell {f : box (grid 0) 3 := fun (x : box (grid 0) 3) => x}) by (cut (grid 0) 3)
+def e : P := empty
+def z : box (grid 0) 3 := fold e

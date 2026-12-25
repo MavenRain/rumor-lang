@@ -396,6 +396,8 @@ static int convert(Kernel *k, Value *a, Value *b)
         return same_squash(k, a, b);
     if (is_operation(a, F_TABLE) || is_operation(b, F_TABLE))
         return same_row(k, a, b);
+    if (is_operation(a, F_SEAL) || is_operation(b, F_SEAL))
+        return same_seal(k, a, b);
     if (is_operation(a, F_PAIR) != is_operation(b, F_PAIR))
         return same_pair(k, a, b);
     if (is_number(a) || is_number(b))

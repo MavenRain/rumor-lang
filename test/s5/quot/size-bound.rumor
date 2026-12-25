@@ -1,0 +1,5 @@
+def n : Fin 2 := 0
+def F (n : Size) : Fin 2 := n
+def G (m : Size) : Fin 2 := n
+law u : Path (Fin 2) (F 1) 1 := refl
+law w : Path (Fin 2) (G 1) 1 := refl

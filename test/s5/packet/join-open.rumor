@@ -1,0 +1,6 @@
+import "../../../std/packet.rumor" (Packet, Row, src, tgt, packet.join)
+
+-- Two packets have a join only with a path from the last row of p to the first row of q.
+def P (n : Size) : Type := Packet 7 5 1 1 n 0 3
+def right : (p : P 1) -> (q : P 1) -> Path (Row 1 1 0 3) (tgt 7 5 1 1 1 0 3 p) (src 7 5 1 1 1 0 3 q) -> P 2 := packet.join 7 5 1 1 1 1 0 3
+def wrong : (p : P 1) -> (q : P 1) -> P 2 := fun (p : P 1) => fun (q : P 1) => packet.join 7 5 1 1 1 1 0 3 p q

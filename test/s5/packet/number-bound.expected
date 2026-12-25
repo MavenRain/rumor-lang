@@ -1,0 +1,1 @@
+{"schema":"rumor-check-v1","ok":false,"counts":{"parsed":3,"typed":1,"laws_discharged":0,"tests_passed":0,"circuit_rows":0,"families":39,"families_unused":35},"diagnostics":[{"code":"BOX_BOUND","def":"wrong","line":5,"col":33,"message":"this number is above the bound of its type","hint":"use a larger bound"}]}

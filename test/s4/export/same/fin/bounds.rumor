@@ -1,0 +1,9 @@
+def x : Fin 2 := 0
+
+def A (_v0 : Size) : Type := Fin x
+
+def m.y : Fin 2 := 1
+
+def B (_v0 : Size) : Fin (m.y) := 0
+
+def C (_v0 : Size) : Type := Fin _v0

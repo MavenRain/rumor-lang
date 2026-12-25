@@ -1,0 +1,6 @@
+import "../../../std/packet.rumor" (Packet, flip, packet.join)
+
+-- p and then p back is a packet with two segments. It is not a packet with one node.
+def p : Packet 7 5 1 1 1 0 3 := push row (table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 2}, select j {0, 3}}))) empty
+def right : Packet 7 5 1 1 2 0 3 := packet.join 7 5 1 1 1 1 0 3 p (flip 7 5 1 1 1 0 3 p) refl
+def wrong : Packet 7 5 1 1 0 0 3 := packet.join 7 5 1 1 1 1 0 3 p (flip 7 5 1 1 1 0 3 p) refl

@@ -1,0 +1,9 @@
+import "../../../std/packet.rumor" (Packet, Ends, src, one_node, hold, flip, packet.join, cls)
+
+-- p and then p back has the row [0 3] in the middle. The other packet has the first row of p on all three nodes.
+-- The two packets have the same class, but they are not equal.
+def p : Packet 7 5 1 1 1 0 3 := push row (table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 2}, select j {0, 3}}))) empty
+def back : Packet 7 5 1 1 2 0 3 := packet.join 7 5 1 1 1 1 0 3 p (flip 7 5 1 1 1 0 3 p) refl
+def held : Packet 7 5 1 1 2 0 3 := hold 7 5 1 1 2 0 3 (one_node 7 5 1 1 0 3 (src 7 5 1 1 1 0 3 p))
+law right : Path (Ends 7 5 1 1 0 3) (cls 7 5 1 1 2 0 3 back) (cls 7 5 1 1 2 0 3 held) := refl
+law wrong : Path (Packet 7 5 1 1 2 0 3) back held := refl
