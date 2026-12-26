@@ -1,0 +1,142 @@
+import "settle.rumor"
+-- Settle for rows of whole numbers, for k = 2 messages of 2 bytes. The rows are solved modulo two primes p and q, so no fraction is calculated.
+-- settle.rumor does the last step for rows modulo 257. The bytes, the digests and the outcome come from there.
+
+-- Arithmetic modulo a prime p, with p as a size. coding.rumor has these definitions for 257 only.
+def Num (p : Size) : Type := carrier (mod p)
+def Line (p : Size) (w : Size) : Type := carrier (power w (mod p))
+def Rect (p : Size) (n : Size) (w : Size) : Type := carrier (power n (power w (mod p)))
+def sub_in (p : Size) : Num p -> Num p -> Num p := fun (a : Num p) => fun (b : Num p) => times (mod p) a (minus b)
+def only_zero (p : Size) : Set 1 (Fin p) := only 0
+def zero_in (p : Size) : Num p -> Bool := fun (x : Num p) => yes (member (index x) (only_zero p))
+
+-- The inverse of x is x to the power p - 2, and the inverse of 0 is 0. The steps are arguments, so no power of an open x is calculated here.
+def Next (p : Size) : Type := Num p -> Num p -> Num p
+def Inverse (p : Size) : Type := Num p -> Num p
+def even_step (p : Size) : Next p := fun (x : Num p) => fun (a : Num p) => repeat a a
+def odd_step (p : Size) : Next p := fun (x : Num p) => fun (a : Num p) => repeat (repeat a a) x
+def chain_255 (p : Size) : Next p -> Inverse p := fun (g : Next p) => fun (x : Num p) => g x (g x (g x (g x (g x (g x (g x x))))))
+def chain_261 (p : Size) : Next p -> Next p -> Inverse p := fun (s : Next p) => fun (g : Next p) => fun (x : Num p) => g x (s x (g x (s x (s x (s x (s x (s x x)))))))
+def chain_4091 (p : Size) : Next p -> Next p -> Inverse p := fun (s : Next p) => fun (g : Next p) => fun (x : Num p) => g x (g x (s x (g x (g x (g x (g x (g x (g x (g x (g x x))))))))))
+def inv_257 : Inverse 257 := chain_255 257 (odd_step 257)
+def inv_263 : Inverse 263 := chain_261 263 (even_step 263) (odd_step 263)
+def inv_4093 : Inverse 4093 := chain_4091 4093 (even_step 4093) (odd_step 4093)
+
+-- The sum of products, and the place of the first flag that is 1.
+def Dot_in (p : Size) (n : Size) : Type := Line p n -> Line p n -> Num p
+def dot_in_1 (p : Size) : Dot_in p 1 := fun (a : Line p 1) => fun (b : Line p 1) => repeat (nth a 0) (nth b 0)
+def dot_in_twice (p : Size) (n : Size) : Dot_in p n -> Dot_in p (plus n n) := fun (dot : Dot_in p n) => fun (a : Line p (plus n n)) => fun (b : Line p (plus n n)) =>
+  times (mod p) (dot (pick a 0 1 n) (pick b 0 1 n)) (dot (pick a n 1 n) (pick b n 1 n))
+def dot_in_2 (p : Size) : Dot_in p 2 := dot_in_twice p 1 (dot_in_1 p)
+def Lead_in (p : Size) (m : Size) : Type := Line p m -> Line p (plus m 1)
+def lead_in_1 (p : Size) : Lead_in p 1 := fun (z : Line p 1) => concat z (table (fun (i : Fin 1) => sub_in p 1 (nth z 0)))
+def lead_in_twice (p : Size) (n : Size) : Lead_in p n -> Lead_in p (plus n n) := fun (lead : Lead_in p n) => fun (z : Line p (plus n n)) =>
+  let x : Line p (plus n 1) := lead (pick z 0 1 n) in
+  let y : Line p (plus n 1) := lead (pick z n 1 n) in
+  concat (pick x 0 1 n) (table (fun (j : Fin (plus n 1)) => repeat (nth x n) (nth y j)))
+def lead_in_2 (p : Size) : Lead_in p 2 := lead_in_twice p 1 (lead_in_1 p)
+
+-- The reduced form with m pivot columns and t symbol columns, and one insertion, as in coding.rumor.
+def Reduced (p : Size) (m : Size) (t : Size) : Type := Rect p m (plus m t)
+def rest_in (p : Size) (m : Size) (t : Size) : Dot_in p m -> Reduced p m t -> Line p (plus m t) -> Line p (plus m t) :=
+  fun (dot : Dot_in p m) => fun (S : Reduced p m t) => fun (v : Line p (plus m t)) =>
+  table (fun (j : Fin (plus m t)) => sub_in p (nth v j) (dot (pick v 0 1 m) (table (fun (i : Fin m) => nth (nth S i) j))))
+def Put (p : Size) (m : Size) (t : Size) : Type := Reduced p m t -> Line p (plus m t) -> Reduced p m t
+def put_with (p : Size) (m : Size) (t : Size) : Inverse p -> Dot_in p m -> Lead_in p m -> Put p m t :=
+  fun (inverse : Inverse p) => fun (dot : Dot_in p m) => fun (lead : Lead_in p m) => fun (S : Reduced p m t) => fun (v : Line p (plus m t)) =>
+  let r : Line p (plus m t) := rest_in p m t dot S v in
+  let h : Line p m := pick r 0 1 m in
+  let u : Line p m := table (fun (c : Fin m) => inverse (nth h c)) in
+  let f : Line p (plus m 1) := lead (table (fun (c : Fin m) => repeat (nth h c) (nth u c))) in
+  let q : Line p m := pick f 0 1 m in
+  let w : Line p (plus m t) := table (fun (j : Fin (plus m t)) => repeat (dot q u) (nth r j)) in
+  let a : Line p m := table (fun (j : Fin m) => sub_in p (nth q j) (dot q (pick (nth S j) 0 1 m))) in
+  table (fun (j : Fin m) => table (fun (i : Fin (plus m t)) => times (mod p) (nth (nth S j) i) (repeat (nth a j) (nth w i))))
+def put_2 (p : Size) (t : Size) : Inverse p -> Put p 2 t := fun (inverse : Inverse p) => put_with p 2 t inverse (dot_in_2 p) (lead_in_2 p)
+-- The form of 2 and of 3 rows, from the empty form.
+def Formed (p : Size) (n : Size) (m : Size) (t : Size) : Type := Rect p n (plus m t) -> Reduced p m t
+def blank (p : Size) (m : Size) (t : Size) : Reduced p m t := one (power m (power (plus m t) (mod p)))
+def formed_2 (p : Size) (m : Size) (t : Size) : Put p m t -> Formed p 2 m t := fun (put : Put p m t) => fun (M : Rect p 2 (plus m t)) => put (put (blank p m t) (nth M 0)) (nth M 1)
+def formed_3 (p : Size) (m : Size) (t : Size) : Put p m t -> Formed p 3 m t := fun (put : Put p m t) => fun (M : Rect p 3 (plus m t)) => put (put (put (blank p m t) (nth M 0)) (nth M 1)) (nth M 2)
+
+-- A received row: two coefficients with the bound b and two symbols with the bound c, all whole numbers. n rows are a function, one row for each place.
+def Whole (b : Size) : Type := box (grid 0) b
+def WholeRow (b : Size) (c : Size) : Type := Product (box (power 2 (grid 0)) b) (box (power 2 (grid 0)) c)
+def WholeRows (n : Size) (b : Size) (c : Size) : Type := Fin n -> WholeRow b c
+def whole_row (b : Size) (c : Size) : Whole b -> Whole b -> Whole c -> Whole c -> WholeRow b c := fun (x : Whole b) => fun (y : Whole b) => fun (u : Whole c) => fun (v : Whole c) =>
+  pair (table (fun (j : Fin 2) => select j {x, y})) (table (fun (j : Fin 2) => select j {u, v}))
+-- modulo: the rows as one prime sees them.
+def modulo (p : Size) (n : Size) (b : Size) (c : Size) : WholeRows n b c -> Rect p n 4 := fun (X : WholeRows n b c) => table (fun (i : Fin n) => concat (residue p (first (X i))) (residue p (second (X i))))
+
+-- A byte is read by its two digits with base 16, as in settle.rumor. The digit 16 marks a number that is not a byte, and hex reads it as 0.
+def no_digits (n : Size) : Digits n := table (fun (i : Fin n) => 16)
+def low_256 : Digits 256 := pick low 0 1 256
+def high_256 : Digits 256 := pick high 0 1 256
+def low_263 : Digits 263 := concat low_256 (no_digits 7)
+def high_263 : Digits 263 := concat high_256 (no_digits 7)
+def low_4093 : Digits 4093 := concat low_256 (no_digits 3837)
+def high_4093 : Digits 4093 := concat high_256 (no_digits 3837)
+def byte_in (p : Size) : Digits p -> Digits p -> Num p -> Byte := fun (hi : Digits p) => fun (lo : Digits p) => fun (x : Num p) => hex (index (nth hi (index x))) (index (nth lo (index x)))
+-- symbol_in: the number of a byte modulo p.
+def grow_in (p : Size) (n : Size) : Num p -> Line p n -> Line p (plus n n) := fun (c : Num p) => fun (v : Line p n) => concat v (table (fun (i : Fin n) => times (mod p) c (nth v i)))
+def sixteen_in (p : Size) : Line p 16 := table (fun (i : Fin 16) => select i {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15})
+def numbers_in (p : Size) : Line p 256 := grow_in p 128 128 (grow_in p 64 64 (grow_in p 32 32 (grow_in p 16 16 (sixteen_in p))))
+def symbol_in (p : Size) : Byte -> Num p := fun (b : Byte) => nth (numbers_in p) b
+
+-- Seen: what one prime sees. The rows agree, the rank, and the messages of the form.
+-- The first test reads all 4 columns of the rest of a row, as settle.rumor does. The 2 coefficients are always 0 there, because the form is made from the same rows. So only the 2 symbols decide.
+def Seen : Type := Product Bool (Product (Count 2) Messages)
+def Look (p : Size) (n : Size) : Type := Rect p n 4 -> Seen
+def left_part (p : Size) : Line p 4 -> Line p 2 := fun (v : Line p 4) => pick v 0 1 2
+def right_part (p : Size) : Line p 4 -> Line p 2 := fun (v : Line p 4) => pick v 2 1 2
+def look_with (p : Size) (n : Size) : All n -> Formed p n 2 2 -> Digits p -> Digits p -> Look p n :=
+  fun (rows : All n) => fun (form : Formed p n 2 2) => fun (hi : Digits p) => fun (lo : Digits p) => fun (M : Rect p n 4) =>
+  let S : Reduced p 2 2 := form M in
+  let entry : Fin 2 -> Fin 2 -> Byte := fun (i : Fin 2) => fun (j : Fin 2) => byte_in p hi lo (nth (right_part p (nth S i)) j) in
+  pair (rows (fun (i : Fin n) => all_4 (fun (j : Fin 4) => zero_in p (nth (rest_in p 2 2 (dot_in_2 p) S (nth M i)) j))))
+    (pair (count_2 (fun (c : Fin 2) => zero_in p (nth (left_part p (nth S c)) c)))
+      (pair (pair (entry 0 0) (entry 0 1)) (pair (entry 1 0) (entry 1 1))))
+-- explains: each row is its coefficients times the messages, modulo p. With the full rank modulo p the solution is unique, so this also refuses a symbol that is not a byte.
+def explains (p : Size) (n : Size) : All n -> Rect p n 4 -> Messages -> Bool := fun (rows : All n) => fun (M : Rect p n 4) => fun (m : Messages) =>
+  rows (fun (i : Fin n) => all_2 (fun (j : Fin 2) => zero_in p (sub_in p (nth (right_part p (nth M i)) j) (dot_in_2 p (left_part p (nth M i)) (table (fun (l : Fin 2) => symbol_in p (item m l j)))))))
+def larger : Count 2 -> Count 2 -> Count 2 := fun (x : Count 2) => fun (y : Count 2) => select x {y, select y {1, 1, 2}, 2}
+
+-- The size condition, for two different primes p and q. It has two parts.
+-- 1. For coefficients with the bound b, a minor of two rows is at most 2 * b * b. If this is not below p * q, both primes can miss the rank.
+-- 2. For symbols with the bound c, a row minus its messages is at most c + 2 * 255 * b. If this is not below p * q, both primes can miss a changed symbol.
+-- Room m n is a map from the numbers with the bound m to those with the bound n. Kept says that the map keeps each number, so the bound m is at most n. A map to 0 has the type Room, but it has no path Kept.
+def Room (m : Size) (n : Size) : Type := box (grid 0) m -> box (grid 0) n
+def Kept (m : Size) (n : Size) : Room m n -> Type := fun (r : Room m n) => Path (box (grid 0) m -> box (grid 0) (plus m n)) (fun (x : box (grid 0) m) => widen (r x)) (fun (x : box (grid 0) m) => widen x)
+
+-- settle_two: the rank is the larger of the two ranks. The messages are those of p if its rank is 2, else those of q, and they must explain the rows modulo both primes.
+-- Its type refuses a size that does not fit. It does not test that p and q are different, and it takes the row tests and the two looks from the caller. So a program uses only the closed names below.
+-- For rows with a rank below 2, both primes can miss that the rows disagree, because the size condition does not cover this. Then the outcome is not_yet and not polluted. A decoded outcome explains each row exactly.
+-- For such a rank the outcome can also be polluted for rows that agree over the rationals. The rows (257, 0 | 1, 0) and (514, 0 | 2, 0) agree and have the rank 1, but 257 reads them as 0 = 1 and 0 = 2. Then no whole number messages explain the rows.
+def Settled (n : Size) (b : Size) (c : Size) : Type := Hash -> Signed -> WholeRows n b c -> Outcome
+def settle_two (p : Size) (q : Size) (n : Size) (b : Size) (c : Size) : All n -> Look p n -> Look q n ->
+  (r : Room (plus (mul 2 (mul b b)) 1) (mul p q)) -> Kept (plus (mul 2 (mul b b)) 1) (mul p q) r ->
+  (s : Room (plus (plus c (mul 510 b)) 1) (mul p q)) -> Kept (plus (plus c (mul 510 b)) 1) (mul p q) s -> Settled n b c :=
+  fun (rows : All n) => fun (f : Look p n) => fun (g : Look q n) =>
+  fun (r : Room (plus (mul 2 (mul b b)) 1) (mul p q)) => fun (minors : Kept (plus (mul 2 (mul b b)) 1) (mul p q) r) =>
+  fun (s : Room (plus (plus c (mul 510 b)) 1) (mul p q)) => fun (symbols : Kept (plus (plus c (mul 510 b)) 1) (mul p q) s) =>
+  fun (h : Hash) => fun (d : Signed) => fun (X : WholeRows n b c) =>
+  let A : Rect p n 4 := modulo p n b c X in
+  let B : Rect q n 4 := modulo q n b c X in
+  let x : Seen := f A in
+  let y : Seen := g B in
+  let m : Messages := select (full (first (second x))) {second (second y), second (second x)} in
+  judge (evidence 2 (both (first x) (first y)) (larger (first (second x)) (first (second y))) (both (explains p n rows A m) (explains q n rows B m)) (matches h m d)) m
+def look_257_2 : Look 257 2 := look_with 257 2 all_2 (formed_2 257 2 2 (put_2 257 2 inv_257)) high low
+def look_263_2 : Look 263 2 := look_with 263 2 all_2 (formed_2 263 2 2 (put_2 263 2 inv_263)) high_263 low_263
+def look_4093_2 : Look 4093 2 := look_with 4093 2 all_2 (formed_2 4093 2 2 (put_2 4093 2 inv_4093)) high_4093 low_4093
+def look_257_3 : Look 257 3 := look_with 257 3 all_3 (formed_3 257 2 2 (put_2 257 2 inv_257)) high low
+def look_263_3 : Look 263 3 := look_with 263 3 all_3 (formed_3 263 2 2 (put_2 263 2 inv_263)) high_263 low_263
+def look_4093_3 : Look 4093 3 := look_with 4093 3 all_3 (formed_3 4093 2 2 (put_2 4093 2 inv_4093)) high_4093 low_4093
+
+-- The closed names, for 2 and for 3 rows. The first number is the bound b of the coefficients, and c is 510 * b.
+-- 257 and 263, b = 66, c = 33660: the two sizes are 8713 and 67321, and 257 * 263 = 67591.
+def settle_bound_66_2 : Settled 2 66 33660 := settle_two 257 263 2 66 33660 all_2 look_257_2 look_263_2 (fun (x : box (grid 0) 8713) => widen x) refl (fun (x : box (grid 0) 67321) => widen x) refl
+def settle_bound_66_3 : Settled 3 66 33660 := settle_two 257 263 3 66 33660 all_3 look_257_3 look_263_3 (fun (x : box (grid 0) 8713) => widen x) refl (fun (x : box (grid 0) 67321) => widen x) refl
+-- 257 and 4093, b = 725, c = 369750: the two sizes are 1051251 and 739501, and 257 * 4093 = 1051901.
+def settle_bound_725_2 : Settled 2 725 369750 := settle_two 257 4093 2 725 369750 all_2 look_257_2 look_4093_2 (fun (x : box (grid 0) 1051251) => widen x) refl (fun (x : box (grid 0) 739501) => widen x) refl
+def settle_bound_725_3 : Settled 3 725 369750 := settle_two 257 4093 3 725 369750 all_3 look_257_3 look_4093_3 (fun (x : box (grid 0) 1051251) => widen x) refl (fun (x : box (grid 0) 739501) => widen x) refl

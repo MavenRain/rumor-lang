@@ -1,0 +1,43 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_primes.rumor"
+import "settle_primes_rows.rumor"
+-- The outcome of rows of whole numbers, for the closed names of std/settle_primes.rumor.
+
+-- Decoded, for each digest function. One prime sees only the rank 1 in det_257, wide_257 and wide_both (it is 257), and in det_263 (it is 263). In three and in wide_three each prime sees the rank 2. settle_primes_ranks.rumor has 3 rows where one prime sees only the rank 1.
+law decoded_257 : Path (Hash -> Outcome) (each_hash 2 66 33660 settle_bound_66_2 det_257) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_263 : Path (Hash -> Outcome) (each_hash 2 66 33660 settle_bound_66_2 det_263) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_three : Path (Hash -> Outcome) (each_hash 3 66 33660 settle_bound_66_3 three) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_wide_257 : Path (Hash -> Outcome) (each_hash 2 725 369750 settle_bound_725_2 wide_257) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_wide_both : Path (Hash -> Outcome) (each_hash 2 725 369750 settle_bound_725_2 wide_both) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_wide_three : Path (Hash -> Outcome) (each_hash 3 725 369750 settle_bound_725_3 wide_three) (fun (h : Hash) => decoded sent_messages) := refl
+law ranks : Path (Product (Count 2) (Count 2)) (pair (first (second (look_257_2 (modulo 257 2 66 33660 det_257)))) (first (second (look_263_2 (modulo 263 2 66 33660 det_257))))) (pair 1 2) := refl
+
+-- The rational rank is below 2, for each digest.
+law none_yet : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 zero_rank) (fun (w : Word) => not_yet 0) := refl
+law one_yet : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 one_rank) (fun (w : Word) => not_yet 1) := refl
+law late_yet : Path (Word -> Outcome) (each_word 2 725 369750 settle_bound_725_2 late_rank) (fun (w : Word) => not_yet 1) := refl
+-- The limit of two primes: these rows of rank 1 disagree, and the outcome is not_yet and not polluted.
+law missed_yet : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 missed) (fun (w : Word) => not_yet 1) := refl
+
+-- Rows that no messages of bytes explain.
+law agree_apart : Path (Product Bool Bool) (pair (first (look_257_3 (modulo 257 3 66 33660 changed))) (first (look_263_3 (modulo 263 3 66 33660 changed)))) (pair true false) := refl
+law polluted_changed : Path (Word -> Outcome) (each_word 3 66 33660 settle_bound_66_3 changed) (fun (w : Word) => polluted) := refl
+law polluted_263 : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 apart_263) (fun (w : Word) => polluted) := refl
+law polluted_257 : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 apart_257) (fun (w : Word) => polluted) := refl
+law polluted_half : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 half) (fun (w : Word) => polluted) := refl
+law polluted_large : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 large) (fun (w : Word) => polluted) := refl
+law polluted_far : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 far) (fun (w : Word) => polluted) := refl
+law polluted_far_message : Path (Word -> Outcome) (each_word 2 66 33660 settle_bound_66_2 far_message) (fun (w : Word) => polluted) := refl
+
+-- Closed digests.
+law digests_right : Path Outcome (settle_bound_66_2 first_hash right_digests det_257) (decoded sent_messages) := refl
+law digests_wrong : Path Outcome (settle_bound_66_2 first_hash wrong_digests det_257) polluted := refl
+law digests_early : Path Outcome (settle_bound_66_2 first_hash wrong_digests one_rank) (not_yet 1) := refl
+
+-- Three rows, where only the third row is wrong, and the wide bounds.
+law polluted_far_three : Path (Word -> Outcome) (each_word 3 66 33660 settle_bound_66_3 far_three) (fun (w : Word) => polluted) := refl
+law agree_apart_257 : Path (Product Bool Bool) (pair (first (look_257_3 (modulo 257 3 66 33660 changed_257))) (first (look_263_3 (modulo 263 3 66 33660 changed_257)))) (pair false true) := refl
+law agree_apart_wide : Path (Product Bool Bool) (pair (first (look_257_3 (modulo 257 3 725 369750 wide_changed))) (first (look_4093_3 (modulo 4093 3 725 369750 wide_changed)))) (pair true false) := refl
+law polluted_wide_three : Path (Word -> Outcome) (each_word 3 725 369750 settle_bound_725_3 wide_far_three) (fun (w : Word) => polluted) := refl
+law polluted_wide_far : Path (Word -> Outcome) (each_word 2 725 369750 settle_bound_725_2 wide_far) (fun (w : Word) => polluted) := refl
+law polluted_wide_apart : Path (Word -> Outcome) (each_word 2 725 369750 settle_bound_725_2 wide_apart) (fun (w : Word) => polluted) := refl

@@ -1,0 +1,11 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+import "settle_primes_4_rows.rumor"
+-- Rows with a rank below 4 that agree over the rationals, where one prime sees that they disagree. The outcome is polluted_4 and not not_yet_4, for each digest function and all digests.
+-- Each law is a constant line and not refl, because of the fuel.
+law early_polluted_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 no_whole_4) always_polluted := line (t : I) => always_polluted
+law wide_early_polluted_4 : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_no_whole_4) always_polluted := line (t : I) => always_polluted
+-- 263 sees that the first rows agree and have the rank 3, but 257 sees that they disagree.
+law early_agreed_4 : Path (Product Agreed_4 Agreed_4) (pair (agreed_4 257 look_257_4 (modulo_4 257 8 8160 no_whole_4)) (agreed_4 263 look_263_4 (modulo_4 263 8 8160 no_whole_4))) (pair (pair false 2) (pair true 3)) := line (t : I) => pair (pair false 2) (pair true 3)

@@ -1,0 +1,25 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+-- The parts of std/settle_primes_4.rumor that have no part in settle_primes.rumor: the last step and the larger rank.
+
+-- forty_cases: the outcome for each rank and each value of the three tests, for all messages.
+def Two_cases : Type := Product Outcome_4 Outcome_4
+def Eight_cases : Type := Product (Product Two_cases Two_cases) (Product Two_cases Two_cases)
+def Forty_cases : Type := Messages_4 -> Product (Product Eight_cases Eight_cases) (Product Eight_cases (Product Eight_cases Eight_cases))
+def two_cases : Judge_4 -> Count 4 -> Bool -> Bool -> Messages_4 -> Two_cases := fun (j : Judge_4) => fun (r : Count 4) => fun (a : Bool) => fun (g : Bool) => fun (m : Messages_4) => pair (j a r g false m) (j a r g true m)
+def eight_cases : Judge_4 -> Count 4 -> Messages_4 -> Eight_cases := fun (j : Judge_4) => fun (r : Count 4) => fun (m : Messages_4) =>
+  pair (pair (two_cases j r false false m) (two_cases j r false true m)) (pair (two_cases j r true false m) (two_cases j r true true m))
+def forty_cases : Judge_4 -> Forty_cases := fun (j : Judge_4) => fun (m : Messages_4) =>
+  pair (pair (eight_cases j 0 m) (eight_cases j 1 m)) (pair (eight_cases j 2 m) (pair (eight_cases j 3 m) (eight_cases j 4 m)))
+def judge_first_4 : Judge_4 := fun (a : Bool) => fun (r : Count 4) => fun (g : Bool) => fun (w : Bool) => fun (m : Messages_4) => judge_4 (evidence 4 a r g w) m
+law same_judge : Path Forty_cases (forty_cases judge_late_4) (forty_cases judge_first_4) := refl
+
+-- The larger rank, for each pair of ranks.
+def Five_ranks : Type := Product (Product (Count 4) (Count 4)) (Product (Count 4) (Product (Count 4) (Count 4)))
+def five_ranks : Count 4 -> Count 4 -> Count 4 -> Count 4 -> Count 4 -> Five_ranks := fun (a : Count 4) => fun (b : Count 4) => fun (c : Count 4) => fun (d : Count 4) => fun (e : Count 4) => pair (pair a b) (pair c (pair d e))
+def Rank_table : Type := Product (Product Five_ranks Five_ranks) (Product Five_ranks (Product Five_ranks Five_ranks))
+def larger_than : Count 4 -> Five_ranks := fun (x : Count 4) => five_ranks (larger_4 x 0) (larger_4 x 1) (larger_4 x 2) (larger_4 x 3) (larger_4 x 4)
+def larger_table : Rank_table := pair (pair (larger_than 0) (larger_than 1)) (pair (larger_than 2) (pair (larger_than 3) (larger_than 4)))
+law larger_ranks : Path Rank_table larger_table (pair (pair (five_ranks 0 1 2 3 4) (five_ranks 1 1 2 3 4)) (pair (five_ranks 2 2 2 3 4) (pair (five_ranks 3 3 3 3 4) (five_ranks 4 4 4 4 4)))) := refl

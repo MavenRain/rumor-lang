@@ -1214,6 +1214,35 @@ in `std`:
   bytes and 1 to 3 rows. `settle_4.rumor` does this for 4 messages of 1
   byte and 3 or 5 rows, with `not_yet_4`, `polluted_4` and `decoded_4`.
   `settle_bytes.rumor` has lemmas for them.
+- `settle_primes.rumor`: the same outcome type for 2 messages of 2 bytes,
+  from 2 or 3 rows of whole numbers. It solves the rows modulo two primes and
+  calculates no fraction. `settle_bound_66_2` and `settle_bound_66_3` take
+  coefficients from -66 to 66 and symbols from -33660 to 33660, with the
+  primes 257 and 263. `settle_bound_725_2` and `settle_bound_725_3` take
+  coefficients from -725 to 725 and symbols from -369750 to 369750, with
+  the primes 257 and 4093. The code for a number above its bound is
+  `BOX_BOUND`. The bounds are so small that decoded messages explain each
+  row exactly. The module gives the reason in a comment, and the laws check
+  it for closed rows only. If the rank is below 2, both primes can miss
+  that the rows disagree. Then the outcome is `not_yet` and not `polluted`.
+  For such a rank the outcome can also be `polluted` for rows that agree
+  over the rationals. Then no whole number messages explain the rows.
+  Do not use `settle_two`: it takes the row tests and the two looks from
+  the caller, and it does not test that the primes are different.
+- `settle_primes_4.rumor`: the same for 4 messages of 1 byte, from 4 rows
+  of whole numbers, with `not_yet_4`, `polluted_4` and `decoded_4`.
+  `settle_4_bound_8` takes coefficients from -8 to 8 and symbols from -8160
+  to 8160, with the primes 257 and 263. `settle_4_bound_16` takes
+  coefficients from -16 to 16 and symbols from -16320 to 16320, with the
+  primes 257 and 4093. If the rank is below 4, both primes can miss that
+  the rows disagree. Then the outcome is `not_yet_4` and not `polluted_4`.
+  For such a rank the outcome can also be `polluted_4` for rows that agree
+  over the rationals. Then no whole number messages explain the rows.
+  Use the two named functions above. The helper `settle_two_4` takes both
+  looks from the caller and does not check that the primes differ.
+  No module settles 8 messages this way. The laws for 8 rows that were
+  tried did not fit the limits of the checker. It is not proved that no
+  such law fits.
 - `decode_program.rumor`: `DProgram`, a program that gets only this
   outcome, and `drun_1`, `drun_2` and `drun_3`, which settle the received
   rows and run the program. `decode_program_4.rumor` does this for 4

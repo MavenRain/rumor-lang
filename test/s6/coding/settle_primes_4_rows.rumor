@@ -1,0 +1,67 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+import "settle_primes_rows.rumor" (word_of)
+-- Rows for the laws of std/settle_primes_4.rumor. The messages are 7, 200, 13 and 255.
+def sent_4 : Messages_4 := pair (pair 7 200) (pair 13 255)
+def other_4 : Messages_4 := pair (pair 7 200) (pair 13 254)
+def signed_by_4 : Hash_4 -> Signed_4 := fun (h : Hash_4) => pair (pair (h 7) (h 200)) (pair (h 13) (h 255))
+-- each_any_4: the outcome for each digest function and all digests. each_hash_4: for each digest function, with the digests of the messages. each_word_4: a constant digest function, so each digest test is true.
+def Any_4 : Type := Hash_4 -> Signed_4 -> Outcome_4
+def each_any_4 (b : Size) (c : Size) : Settled_4 b c -> WholeRows_4 b c -> Any_4 := fun (s : Settled_4 b c) => fun (X : WholeRows_4 b c) => fun (h : Hash_4) => fun (d : Signed_4) => s h d X
+def each_hash_4 (b : Size) (c : Size) : Settled_4 b c -> WholeRows_4 b c -> Hash_4 -> Outcome_4 := fun (s : Settled_4 b c) => fun (X : WholeRows_4 b c) => fun (h : Hash_4) => s h (signed_by_4 h) X
+def each_word_4 (b : Size) (c : Size) : Settled_4 b c -> WholeRows_4 b c -> Word -> Outcome_4 := fun (s : Settled_4 b c) => fun (X : WholeRows_4 b c) => fun (w : Word) => s (fun (m : Byte) => w) (pair (pair w w) (pair w w)) X
+def always_not_yet : Rank 4 -> Any_4 := fun (r : Rank 4) => fun (h : Hash_4) => fun (d : Signed_4) => not_yet_4 r
+def always_polluted : Any_4 := fun (h : Hash_4) => fun (d : Signed_4) => polluted_4
+def always_decoded : Messages_4 -> Hash_4 -> Outcome_4 := fun (m : Messages_4) => fun (h : Hash_4) => decoded_4 m
+-- always_given: only for the false claims in refused-primes_4.cases.
+def always_given : Messages_4 -> Any_4 := fun (m : Messages_4) => fun (h : Hash_4) => fun (d : Signed_4) => decoded_4 m
+def small_4 : Whole 8 -> Whole 8 -> Whole 8 -> Whole 8 -> Whole 8160 -> WholeRow_4 8 8160 := whole_row_4 8 8160
+def wide_4 : Whole 16 -> Whole 16 -> Whole 16 -> Whole 16 -> Whole 16320 -> WholeRow_4 16 16320 := whole_row_4 16 16320
+
+-- The determinant is 4 * 4 * 4 * 4 + 1 = 257 (rank 3 modulo 257), 4 * 4 * 4 * 4 + 7 = 263 (rank 3 modulo 263) or 8 * 8 * 8 * 8 - 3 = 4093 (rank 3 modulo 4093).
+def det_257_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 1 0 0 4 1027}
+def det_263_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 7 0 0 4 1069}
+def wide_257_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 4 (minus 1) 0 0 (minus 172), wide_4 0 4 (minus 1) 0 787, wide_4 0 0 4 (minus 1) (minus 203), wide_4 1 0 0 4 1027}
+def wide_4093_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 8 (minus 1) 0 0 (minus 144), wide_4 0 8 (minus 1) 0 1587, wide_4 0 0 8 (minus 1) (minus 151), wide_4 (minus 3) 0 0 8 2019}
+-- No coefficient is 0, and the determinant is the largest one for the bound: 65536 and 1048576.
+def dense_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 8 8 8 8 3800, small_4 8 (minus 8) 8 (minus 8) (minus 3480), small_4 8 8 (minus 8) (minus 8) (minus 488), small_4 8 (minus 8) (minus 8) 8 392}
+def wide_dense_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 16 16 16 16 7600, wide_4 16 (minus 16) 16 (minus 16) (minus 6960), wide_4 16 16 (minus 16) (minus 16) (minus 976), wide_4 16 (minus 16) (minus 16) 16 784}
+
+-- The rational rank is 0, 1, 2 and 3. In late_rank_4 it is 3, and 257 sees 2.
+def zero_rank_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => small_4 0 0 0 0 0
+def one_rank_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => small_4 4 (minus 1) 0 0 (minus 172)
+def two_rank_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 4 3 (minus 1) 0 615, small_4 4 (minus 5) 1 0 (minus 959)}
+def three_rank_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 4 3 (minus 1) 0 615}
+def late_rank_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 8 (minus 1) 0 0 (minus 144), small_4 0 8 (minus 1) 0 1587, small_4 1 0 4 0 59, small_4 0 0 0 0 0}
+def wide_three_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 16 16 16 16 7600, wide_4 16 (minus 16) 16 (minus 16) (minus 6960), wide_4 16 16 (minus 16) (minus 16) (minus 976), wide_4 16 16 16 16 7600}
+-- Rank 1, and the rows disagree: 8 * 8154 + 7 * 337 = 257 * 263, so both primes miss it.
+def missed_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 8 0 0 0 (minus 337), small_4 7 0 0 0 8154, small_4 0 0 0 0 0, small_4 0 0 0 0 0}
+-- The ranks are 3 and 2. Both coefficient matrices have determinant 0.
+-- The leading 3 by 3 minor of the first is 6 * 6 * 7 + 5 = 257. The leading 2 by 2 minor of the second is 16 * 16 + 1 = 257.
+-- The rows agree over the rationals but disagree modulo 257. So no whole number messages explain them.
+def no_whole_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 6 1 0 0 1, small_4 0 6 1 0 0, small_4 5 0 7 0 0, small_4 0 0 0 0 0}
+def wide_no_whole_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 16 1 0 0 1, wide_4 (minus 1) 16 0 0 0, wide_4 0 0 0 0 0, wide_4 0 0 0 0 0}
+-- Agreed_4: what one prime sees without the messages, that is, if the rows agree, and the rank.
+def Agreed_4 : Type := Product Bool (Count 4)
+def agreed_4 (p : Size) : Look_4 p -> Rect p 4 5 -> Agreed_4 := fun (look : Look_4 p) => fun (M : Rect p 4 5) => let s : Seen_4 := look M in pair (first s) (first (second s))
+
+-- Rank 3, and the last symbol is changed by one prime, so only the other prime sees that the rows disagree.
+def apart_263_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 4 3 (minus 1) 0 872}
+def apart_257_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 4 3 (minus 1) 0 878}
+def wide_apart_4093 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 16 16 16 16 7600, wide_4 16 (minus 16) 16 (minus 16) (minus 6960), wide_4 16 16 (minus 16) (minus 16) (minus 976), wide_4 16 16 16 16 7857}
+def wide_apart_257 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 16 16 16 16 7600, wide_4 16 (minus 16) 16 (minus 16) (minus 6960), wide_4 16 16 (minus 16) (minus 16) (minus 976), wide_4 16 16 16 16 11693}
+-- Rank 4, the determinant is 257, and the rows agree modulo each prime. The rational solution is 8, 204, 29, 319 in changed_4 and 7, 200, 13, 255 - 4093 in wide_changed_4.
+-- The other prime reads 319 as 56 and 255 - 4093 as 255, and these bytes explain the rows modulo that prime. Only 257 sees that they do not explain the rows.
+def changed_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 4 (minus 1) 0 0 (minus 172), small_4 0 4 (minus 1) 0 787, small_4 0 0 4 (minus 1) (minus 203), small_4 1 0 0 4 1284}
+def wide_changed_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 4 (minus 1) 0 0 (minus 172), wide_4 0 4 (minus 1) 0 787, wide_4 0 0 4 (minus 1) 3890, wide_4 1 0 0 4 (minus 15345)}
+-- One coefficient in each row. The symbol 255 + 257, which 257 reads as 255, so only the other prime sees it. Then the symbol 7 / 2, and the symbol 256.
+def far_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 1 0 0 0 7, small_4 0 1 0 0 200, small_4 0 0 1 0 13, small_4 0 0 0 1 512}
+def wide_far_4 : WholeRows_4 16 16320 := fun (i : Fin 4) => select i {wide_4 1 0 0 0 7, wide_4 0 1 0 0 200, wide_4 0 0 1 0 13, wide_4 0 0 0 1 512}
+def half_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 2 0 0 0 7, small_4 0 1 0 0 200, small_4 0 0 1 0 13, small_4 0 0 0 1 255}
+def large_4 : WholeRows_4 8 8160 := fun (i : Fin 4) => select i {small_4 1 0 0 0 256, small_4 0 1 0 0 200, small_4 0 0 1 0 13, small_4 0 0 0 1 255}
+
+-- Closed digests for the digest function word_of. In the second one the last digest is wrong.
+def right_digests_4 : Signed_4 := pair (pair (word_of 7) (word_of 200)) (pair (word_of 13) (word_of 255))
+def wrong_digests_4 : Signed_4 := pair (pair (word_of 7) (word_of 200)) (pair (word_of 13) (word_of 254))

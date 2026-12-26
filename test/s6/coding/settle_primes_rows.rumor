@@ -1,0 +1,77 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_primes.rumor"
+-- Rows for the laws of std/settle_primes.rumor. The messages are (7, 200) and (13, 255).
+def sent_messages : Messages := pair (pair 7 200) (pair 13 255)
+def other_messages : Messages := pair (pair 7 201) (pair 13 255)
+def signed_by : Hash -> Signed := fun (h : Hash) => pair (h (first sent_messages)) (h (second sent_messages))
+-- each_hash: the outcome for each digest function, with the digests of the messages. each_word: a constant digest function, so each digest test is true.
+def each_hash (n : Size) (b : Size) (c : Size) : Settled n b c -> WholeRows n b c -> Hash -> Outcome := fun (s : Settled n b c) => fun (X : WholeRows n b c) => fun (h : Hash) => s h (signed_by h) X
+def each_word (n : Size) (b : Size) (c : Size) : Settled n b c -> WholeRows n b c -> Word -> Outcome := fun (s : Settled n b c) => fun (X : WholeRows n b c) => fun (w : Word) => s (fun (m : Message) => w) (pair w w) X
+def small : Whole 66 -> Whole 66 -> Whole 33660 -> Whole 33660 -> WholeRow 66 33660 := whole_row 66 33660
+def wide : Whole 725 -> Whole 725 -> Whole 369750 -> Whole 369750 -> WholeRow 725 369750 := whole_row 725 369750
+
+-- The determinant is 257 (rank 1 modulo 257) or 263 (rank 1 modulo 263). In wide_both it is 257 * 263, and 4093 sees the rank 2.
+def det_257 : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 16 1 125 3455, small (minus 1) 16 201 3880}
+def det_263 : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 16 (minus 7) 21 1415, small 1 16 215 4280}
+def three : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 16 1 125 3455, small (minus 1) 16 201 3880, small 17 3 158 4165}
+def wide_257 : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 1 0 7 200, wide 0 257 3341 65535}
+def wide_both : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 257 0 1799 51400, wide 0 263 3419 67065}
+def wide_three : WholeRows 3 725 369750 := fun (i : Fin 3) => select i {wide 257 0 1799 51400, wide 0 263 3419 67065, wide 1 0 7 200}
+-- The third row is the sum of the first two rows, so one prime sees only the rank 1 in 3 rows: 257 in three_257 and in wide_three_257, and 263 in three_263.
+def three_257 : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 16 1 125 3455, small (minus 1) 16 201 3880, small 15 17 326 7335}
+def three_263 : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 16 (minus 7) 21 1415, small 1 16 215 4280, small 17 9 236 5695}
+def wide_three_257 : WholeRows 3 725 369750 := fun (i : Fin 3) => select i {wide 1 0 7 200, wide 0 257 3341 65535, wide 1 257 3348 65735}
+-- The rational rank is 0, 1 and 1. The row (257, 514) has the rank 0 modulo 257.
+def zero_rank : WholeRows 2 66 33660 := fun (i : Fin 2) => small 0 0 0 0
+def one_rank : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 17 3 158 4165, small 34 6 316 8330}
+def late_rank : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 257 514 8481 182470, wide 0 0 0 0}
+-- Rank 1, and the rows disagree: 2 * 33660 + 271 = 257 * 263, so both primes miss it.
+def missed : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 2 0 (minus 271) 0, small 1 0 33660 0}
+-- The second row is two times the first one, so the rows agree over the rationals. But no whole number is 1 / 257, and 257 reads the rows as 0 = 1 and 0 = 2.
+def no_whole : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 257 0 1 0, wide 514 0 2 0}
+-- Rank 1, and one symbol is changed by 257 or by 263, so only the other prime sees that the rows disagree.
+def apart_263 : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 17 3 158 4165, small 34 6 573 8330}
+def apart_257 : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 17 3 158 4165, small 34 6 316 8593}
+-- The third row has the symbol 7 + 257: only 263 sees it. Then the symbol 7 / 2, the symbol 256, and the symbol 200 + 130 * 257.
+def changed : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 17 3 158 4165, small 5 16 243 5080, small 1 0 264 200}
+def half : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 2 0 7 0, small 0 1 0 0}
+def large : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 1 0 256 0, small 0 1 0 0}
+def far : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 0 1 13 255, small 1 0 7 33610}
+-- The determinant is 257, and the rational solution has the symbol 263, which 263 reads as 0.
+def far_message : WholeRows 2 66 33660 := fun (i : Fin 2) => select i {small 16 1 4237 3455, small (minus 1) 16 201 3880}
+def read_as_zero : Messages := pair (pair 0 200) (pair 29 255)
+
+-- A closed digest function: the first byte of the message and 31 zeros.
+def word_of : Byte -> Word := fun (b : Byte) => pair b (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 (pair 0 0))))))))))))))))))))))))))))))
+def first_hash : Hash := fun (m : Message) => word_of (first m)
+def right_digests : Signed := pair (word_of 7) (word_of 13)
+def wrong_digests : Signed := pair (word_of 7) (word_of 14)
+-- The far symbol is in the third row, and the rows 1 and 2 are equal, so the rank needs the third row.
+def far_three : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 0 1 13 255, small 0 1 13 255, small 1 0 7 33610}
+-- The third row has the symbol 7 + 263, and the first two rows have the determinant 263: only 257 sees that the rows disagree. Then the symbol 7 + 257 with the wide bounds: only 4093 sees it.
+def changed_257 : WholeRows 3 66 33660 := fun (i : Fin 3) => select i {small 16 (minus 7) 21 1415, small 1 16 215 4280, small 1 0 270 200}
+def wide_changed : WholeRows 3 725 369750 := fun (i : Fin 3) => select i {wide 17 3 158 4165, wide 5 16 243 5080, wide 1 0 264 200}
+-- The wide bounds: a symbol 200 + 1000 * 257 or 255 + 1000 * 257, and rows of rank 1 with a symbol that is changed by 257.
+def wide_far_three : WholeRows 3 725 369750 := fun (i : Fin 3) => select i {wide 0 1 13 255, wide 0 1 13 255, wide 1 0 7 257200}
+def wide_far : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 1 0 7 200, wide 0 1 13 257255}
+def wide_apart : WholeRows 2 725 369750 := fun (i : Fin 2) => select i {wide 17 3 158 4165, wide 34 6 573 8330}
+
+-- Agreed: what one prime sees without the messages, that is, if the rows agree, and the rank. Two_ranks: the rank that 257 sees, and the rank that the other prime q sees.
+def Agreed : Type := Product Bool (Count 2)
+def agreed (p : Size) (n : Size) : Look p n -> Rect p n 4 -> Agreed := fun (look : Look p n) => fun (M : Rect p n 4) => let s : Seen := look M in pair (first s) (first (second s))
+def Two_ranks : Type := Product (Count 2) (Count 2)
+def ranks_3 (q : Size) (b : Size) (c : Size) : Look 257 3 -> Look q 3 -> WholeRows 3 b c -> Two_ranks := fun (f : Look 257 3) => fun (g : Look q 3) => fun (X : WholeRows 3 b c) =>
+  pair (second (agreed 257 3 f (modulo 257 3 b c X))) (second (agreed q 3 g (modulo q 3 b c X)))
+
+-- Each number from 1 to 255 times its inverse.
+def inverses (p : Size) : Inverse p -> Line p 255 := fun (inverse : Inverse p) =>
+  let v : Line p 255 := pick (numbers_in p) 1 1 255 in table (fun (i : Fin 255) => repeat (nth v i) (inverse (nth v i)))
+def all_one (p : Size) : Line p 255 := table (fun (i : Fin 255) => 1)
+-- counted: the number of the byte 0, and the step from the number of each byte to the next one.
+def counted (p : Size) : Product (Num p) (Line p 255) :=
+  let v : Line p 256 := numbers_in p in pair (nth v 0) (table (fun (i : Fin 255) => sub_in p (nth (pick v 1 1 255) i) (nth (pick v 0 1 255) i)))
+-- The numbers of the bytes 0 to 127, and of the bytes 128 to 255.
+def low_half (p : Size) : Line p 128 := pick (numbers_in p) 0 1 128
+def high_half (p : Size) : Line p 128 := pick (numbers_in p) 128 1 128
+-- bytes_again: each number of v is read as a byte, and the result is the number of that byte.
+def bytes_again (p : Size) (n : Size) : Line p 256 -> Digits p -> Digits p -> Line p n -> Line p n := fun (numbers : Line p 256) => fun (hi : Digits p) => fun (lo : Digits p) => fun (v : Line p n) => table (fun (i : Fin n) => nth numbers (byte_in p hi lo (nth v i)))

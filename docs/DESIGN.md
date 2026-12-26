@@ -259,8 +259,15 @@ keeps `combine`, `join` and the ends.
 Decode uses it. For p larger than 255, solve the system in F_p. Each
 recovered symbol is exact, because a symbol is between 0 and 255. If the
 rank in F_p is too small, exact elimination over the rationals decides.
-The library of S6 does not have this last step. If the rows agree, the
-outcome there is `NotYet`. Rows that disagree give `Polluted`.
+The S6 functions for rows modulo 257 stop at this prime. At low rank
+they give `NotYet` if the rows agree and `Polluted` if they disagree.
+
+For bounded rows of whole numbers, `settle_primes` and `settle_primes_4`
+solve the rows modulo two primes. If one prime gives full rank, the
+candidate messages must explain the rows modulo both primes and match
+the signed digests. The bounds make the row check exact. At low rank
+the two primes can disagree with elimination over the rationals in
+either direction (DECIDE-22).
 
 A topic names its observation, and this sets the cost of the wire:
 
@@ -588,7 +595,7 @@ DECIDE-21 to DECIDE-25 give those of S6.
 | DECIDE-19 | Number limit 2^62 - 1 | A larger bound gives `SIZE_LIMIT`. This refuses c = 127 with h = 5. |
 | DECIDE-20 | L11 | A property of the typing rules, with counted closed laws at the bound and refusals at the bound + 1. |
 | DECIDE-21 | Numbers modulo p | Decided. Owner answers of 2026-12-25: a built-in type with sum, product, `residue` and `index`, as a stated exception. p is an odd prime, and the first p is 257. Default of S6, not an owner answer: p is at most 65535. |
-| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. Second owner answer of 2026-12-25: exact elimination over the rationals is part of S6, and solving modulo several primes is accepted as the final method. This part is not built yet, and S6 is not complete before it. |
+| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. Second owner answer of 2026-12-25: exact elimination over the rationals is part of S6, and solving modulo several primes is accepted as the final method. State of this part: `std/settle_primes.rumor` settles 2 or 3 rows of whole numbers for 2 messages of 2 bytes. It uses the primes 257 and 263 for coefficients up to 66 and symbols up to 33660, and the primes 257 and 4093 for coefficients up to 725 and symbols up to 369750. `std/settle_primes_4.rumor` settles 4 rows of whole numbers for 4 messages of 1 byte. It uses the primes 257 and 263 for coefficients up to 8 and symbols up to 8160, and the primes 257 and 4093 for coefficients up to 16 and symbols up to 16320. The types of the two general functions refuse bounds that are too large for the two primes. The laws are for closed rows. For 8 messages there is no module, because the laws for 8 rows that were tried did not fit the limits of the checker. It is not proved that no such law fits. If the rank is below the number of messages, both primes can miss that the rows disagree, and the outcome is `not_yet` and not `polluted`. For such a rank the outcome can also be `polluted` for rows that agree over the rationals, if no whole number messages explain them. In these two cases it is not equal to elimination over the rationals. S6 is not complete. |
 | DECIDE-23 | What `Span` observes | Decided. For `decode`: the reduced echelon form over F_p. Owner answers of 2026-12-25: `Span m` allows only reduced forms, and for `exact` it is the echelon forms modulo several primes, with laws for the witnesses. State of S6: these two answers are not built yet. The type of `decode` still allows tables that are not reduced, and there is no `Span` for `exact`. |
 | DECIDE-24 | Digests in decode | Decided. Owner answer of 2026-12-25: the digest function and the signed digests are inputs. The real hash comes with S8. |
 | DECIDE-25 | Mode of a packet | Decided. The mode is in the type. An `exact` packet is the `Packet` of S5. Owner answer of 2026-12-25: in S6 a program on a `decode` topic gets only the outcome (`DProgram` or `DProgram_4`). A type whose content only its own module can read is a separate later slice, S21. Until then a program that imports the packet module can read a row. |

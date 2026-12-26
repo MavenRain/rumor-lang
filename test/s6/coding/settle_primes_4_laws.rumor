@@ -1,0 +1,23 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+import "settle_primes_rows.rumor" (word_of)
+import "settle_primes_4_rows.rumor"
+-- The outcome of 4 rows of whole numbers for 4 messages, for the closed names of std/settle_primes_4.rumor.
+-- Each law is a constant line and not refl, because refl calculates both sides again and does not fit the fuel.
+
+-- Decoded, for each digest function. One prime sees only the rank 3 in the first two laws and in the first two wide laws.
+law decoded_4_257 : Path (Hash_4 -> Outcome_4) (each_hash_4 8 8160 settle_4_bound_8 det_257_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law decoded_4_263 : Path (Hash_4 -> Outcome_4) (each_hash_4 8 8160 settle_4_bound_8 det_263_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law decoded_4_dense : Path (Hash_4 -> Outcome_4) (each_hash_4 8 8160 settle_4_bound_8 dense_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law decoded_4_wide_257 : Path (Hash_4 -> Outcome_4) (each_hash_4 16 16320 settle_4_bound_16 wide_257_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law decoded_4_wide_4093 : Path (Hash_4 -> Outcome_4) (each_hash_4 16 16320 settle_4_bound_16 wide_4093_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law decoded_4_wide_dense : Path (Hash_4 -> Outcome_4) (each_hash_4 16 16320 settle_4_bound_16 wide_dense_4) (always_decoded sent_4) := line (t : I) => always_decoded sent_4
+law ranks_4 : Path (Product (Count 4) (Count 4)) (pair (first (second (look_257_4 (modulo_4 257 8 8160 det_257_4)))) (first (second (look_263_4 (modulo_4 263 8 8160 det_257_4))))) (pair 3 4) := line (t : I) => pair 3 4
+
+-- Closed digests.
+law digests_4_right : Path Outcome_4 (settle_4_bound_8 word_of right_digests_4 det_257_4) (decoded_4 sent_4) := line (t : I) => decoded_4 sent_4
+law digests_4_wrong : Path Outcome_4 (settle_4_bound_8 word_of wrong_digests_4 det_257_4) polluted_4 := line (t : I) => polluted_4
+law digests_4_wide_right : Path Outcome_4 (settle_4_bound_16 word_of right_digests_4 wide_dense_4) (decoded_4 sent_4) := line (t : I) => decoded_4 sent_4
+law digests_4_wide_wrong : Path Outcome_4 (settle_4_bound_16 word_of wrong_digests_4 wide_dense_4) polluted_4 := line (t : I) => polluted_4

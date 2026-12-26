@@ -59,9 +59,11 @@ Rumor targets gossip networks that send coded packets. See the
   MODULE.OLD NEW`, `query FORM ARG` and `export DIR` also take `--db DB`.
   A typing result is used again only in the same run.
 - The coding modules are `coding`, `received`, `settle`, `settle_4`,
-  `settle_bytes`, `decode_program`, `decode_program_4`, `packet_mode`,
-  `packet_residue` and `span_type` in `std/`. They work with numbers modulo
-  257. Import each one by its path.
+  `settle_bytes`, `settle_primes`, `settle_primes_4`, `decode_program`,
+  `decode_program_4`, `packet_mode`, `packet_residue` and `span_type` in
+  `std/`. They work with numbers modulo 257. Only `settle_primes` and
+  `settle_primes_4` take rows of whole numbers, and they work modulo 257
+  and a second prime, 263 or 4093. Import each one by its path.
 - There is no network yet.
 
 ## Gate

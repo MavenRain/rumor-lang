@@ -139,8 +139,12 @@ with `dpacket`, recodes it with `drecode_2` and reads no row.
 The owner decided DECIDE-1 on 2026-12-23. NAME and DECIDE-2 through
 DECIDE-15 are open. DECIDE-16 through DECIDE-20 give the choices that S5
 uses. The owner decided DECIDE-21 through DECIDE-25 on 2026-12-25. S6 does
-not have two parts of them yet: a `Span` with only reduced forms, and the
-mode `exact` modulo several primes. For the open ones, use the defaults in
+not have two parts of them yet: a `Span` with only reduced forms, and a
+`Span` for the mode `exact` modulo several primes. The settle functions
+modulo two primes are built for 2 messages and for 4 messages. For 8
+messages there is no module, because the laws for 8 rows that were tried
+did not fit the limits of the checker. For the open decisions, use the
+defaults in
 [DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
 rules. Carry that list, the risks in section 15 and the inputs in
 section 16 into every handoff.

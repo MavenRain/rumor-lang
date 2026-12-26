@@ -1,0 +1,24 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_primes.rumor"
+import "settle_primes_rows.rumor"
+-- The parts of std/settle_primes.rumor: the inverses, the bytes, and the last step.
+
+-- The power p - 2 gives the inverse, for each number from 1 to 255.
+law inverses_257 : Path (Line 257 255) (inverses 257 inv_257) (all_one 257) := refl
+law inverses_263 : Path (Line 263 255) (inverses 263 inv_263) (all_one 263) := refl
+law inverses_4093 : Path (Line 4093 255) (inverses 4093 inv_4093) (all_one 4093) := refl
+
+-- Each byte is read again from its number modulo p. The laws compare the numbers of the bytes and not the bytes, because the checker does not see by calculation that an open byte comes back. Two laws for each prime, because of the fuel.
+law low_bytes_257 : Path (Line 257 128) (bytes_again 257 128 (numbers_in 257) high low (low_half 257)) (low_half 257) := refl
+law high_bytes_257 : Path (Line 257 128) (bytes_again 257 128 (numbers_in 257) high low (high_half 257)) (high_half 257) := refl
+law low_bytes_263 : Path (Line 263 128) (bytes_again 263 128 (numbers_in 263) high_263 low_263 (low_half 263)) (low_half 263) := refl
+law high_bytes_263 : Path (Line 263 128) (bytes_again 263 128 (numbers_in 263) high_263 low_263 (high_half 263)) (high_half 263) := refl
+law low_bytes_4093 : Path (Line 4093 128) (bytes_again 4093 128 (numbers_in 4093) high_4093 low_4093 (low_half 4093)) (low_half 4093) := refl
+law high_bytes_4093 : Path (Line 4093 128) (bytes_again 4093 128 (numbers_in 4093) high_4093 low_4093 (high_half 4093)) (high_half 4093) := refl
+-- The number of the byte 0 is 0, and each step to the next byte is 1. So the numbers are 0 to 255, two bytes have two numbers, and the byte that is read again is the same byte.
+law numbers_257 : Path (Product (Num 257) (Line 257 255)) (counted 257) (pair 0 (all_one 257)) := refl
+law numbers_263 : Path (Product (Num 263) (Line 263 255)) (counted 263) (pair 0 (all_one 263)) := refl
+law numbers_4093 : Path (Product (Num 4093) (Line 4093 255)) (counted 4093) (pair 0 (all_one 4093)) := refl
+
+-- If the digests do not match, there are no messages, for each result of the other tests.
+law unmatched : Path (Bool -> Count 2 -> Bool -> Messages -> Outcome) (fun (a : Bool) => fun (r : Count 2) => fun (b : Bool) => fun (m : Messages) => judge (evidence 2 a r b false) m) (fun (a : Bool) => fun (r : Count 2) => fun (b : Bool) => fun (m : Messages) => refuse (why a r)) := refl

@@ -547,13 +547,16 @@ These rules apply:
   exported. If an item uses it, the export is refused.
 
 Before the command writes a file, it reads the text of each file again. It
-compares each name, content hash and type hash with the store. An `add` of
-all the files to a new store thus gives the same modules, names, hashes and
-texts.
+compares each name, content hash and type hash with the store. If adding
+all the exported files to a new store succeeds, the new store has the
+same modules, names, hashes and texts. A store written by another
+program can hold an item with the right hashes that the checker
+refuses. `check` and `add` refuse such an item, but `export` does not.
 
-The export does not run the checker. It does not test that a check of a
-file stays below the total of fuel. It does not use the rows of
-`dependencies` as evidence. An export and a new `add` do not keep the columns
+The export does not run the checker. Even if each item fits its own fuel
+limit, the whole file with its imports can exceed the total fuel limit.
+The export does not use the rows of `dependencies` as evidence. An export
+and a new `add` do not keep the columns
 `names.id` and `history.seq`.
 
 If a write fails, the command removes the files that it made. It also

@@ -1,0 +1,18 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_primes.rumor"
+import "settle_primes_rows.rumor"
+-- Rows where the two primes do not see the same rank, for the closed names of std/settle_primes.rumor. These laws have their own program because of the fuel.
+
+-- Three rows, and one prime sees only the rank 1. So the messages come from the other prime.
+law ranks_three_257 : Path Two_ranks (ranks_3 263 66 33660 look_257_3 look_263_3 three_257) (pair 1 2) := refl
+law ranks_three_263 : Path Two_ranks (ranks_3 263 66 33660 look_257_3 look_263_3 three_263) (pair 2 1) := refl
+law ranks_wide_three_257 : Path Two_ranks (ranks_3 4093 725 369750 look_257_3 look_4093_3 wide_three_257) (pair 1 2) := refl
+law decoded_three_257 : Path (Hash -> Outcome) (each_hash 3 66 33660 settle_bound_66_3 three_257) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_three_263 : Path (Hash -> Outcome) (each_hash 3 66 33660 settle_bound_66_3 three_263) (fun (h : Hash) => decoded sent_messages) := refl
+law decoded_wide_three_257 : Path (Hash -> Outcome) (each_hash 3 725 369750 settle_bound_725_3 wide_three_257) (fun (h : Hash) => decoded sent_messages) := refl
+-- In the other rows of 3, each prime sees the rank 2.
+law ranks_full : Path (Product Two_ranks Two_ranks) (pair (ranks_3 263 66 33660 look_257_3 look_263_3 three) (ranks_3 4093 725 369750 look_257_3 look_4093_3 wide_three)) (pair (pair 2 2) (pair 2 2)) := refl
+
+-- These rows of rank 1 agree over the rationals, and the outcome is polluted and not not_yet 1. 4093 sees that they agree and have the rank 1, but 257 sees that they disagree.
+law early_polluted : Path (Word -> Outcome) (each_word 2 725 369750 settle_bound_725_2 no_whole) (fun (w : Word) => polluted) := refl
+law early_agreed : Path (Product Agreed Agreed) (pair (agreed 257 2 look_257_2 (modulo 257 2 725 369750 no_whole)) (agreed 4093 2 look_4093_2 (modulo 4093 2 725 369750 no_whole))) (pair (pair false 0) (pair true 1)) := refl

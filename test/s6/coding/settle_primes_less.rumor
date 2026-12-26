@@ -1,0 +1,30 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_primes.rumor"
+import "settle_primes_rows.rumor"
+-- A copy of settle_two in which each test can be removed. With all tests it gives the outcomes below. Without one of them, one of these laws is false (refused-primes.cases).
+-- The five switches remove: agreement modulo 257, agreement modulo 263, explains modulo 257, explains modulo 263, the digests. The last two arguments join the ranks and choose the messages of 257.
+def skip : Bool -> Bool -> Bool := fun (s : Bool) => fun (t : Bool) => select s {t, true}
+def Joined : Type := Count 2 -> Count 2 -> Count 2
+def Chosen : Type := Count 2 -> Bool
+def Switched (n : Size) (b : Size) (c : Size) : Type := Bool -> Bool -> Bool -> Bool -> Bool -> Joined -> Chosen -> Settled n b c
+-- The looks are arguments, because the checker calculates x^255 for open rows in the body of a definition (POLY_LIMIT).
+def copy_with (p : Size) (q : Size) (n : Size) (b : Size) (c : Size) : All n -> Look p n -> Look q n -> Switched n b c :=
+  fun (rows : All n) => fun (f : Look p n) => fun (g : Look q n) => fun (sx : Bool) => fun (sy : Bool) => fun (sp : Bool) => fun (sq : Bool) => fun (sd : Bool) => fun (join_ranks : Joined) => fun (choose : Chosen) =>
+  fun (h : Hash) => fun (d : Signed) => fun (X : WholeRows n b c) =>
+  let A : Rect p n 4 := modulo p n b c X in
+  let B : Rect q n 4 := modulo q n b c X in
+  let x : Seen := f A in
+  let y : Seen := g B in
+  let m : Messages := select (choose (first (second x))) {second (second y), second (second x)} in
+  judge (evidence 2 (both (skip sx (first x)) (skip sy (first y))) (join_ranks (first (second x)) (first (second y)))
+    (both (skip sp (explains p n rows A m)) (skip sq (explains q n rows B m))) (skip sd (matches h m d))) m
+def copy_2 : Switched 2 66 33660 := copy_with 257 263 2 66 33660 all_2 look_257_2 look_263_2
+def full_copy : Settled 2 66 33660 := copy_2 false false false false false larger full
+
+law copy_agree_257 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy apart_257) (fun (w : Word) => polluted) := refl
+law copy_agree_263 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy apart_263) (fun (w : Word) => polluted) := refl
+law copy_explains_257 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy far_message) (fun (w : Word) => polluted) := refl
+law copy_explains_263 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy far) (fun (w : Word) => polluted) := refl
+law copy_digests : Path Outcome (full_copy first_hash wrong_digests det_257) polluted := refl
+law copy_det_257 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy det_257) (fun (w : Word) => decoded sent_messages) := refl
+law copy_det_263 : Path (Word -> Outcome) (each_word 2 66 33660 full_copy det_263) (fun (w : Word) => decoded sent_messages) := refl

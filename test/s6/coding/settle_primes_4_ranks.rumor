@@ -1,0 +1,17 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+import "settle_primes_4_rows.rumor"
+-- The outcome of 4 rows of whole numbers for 4 messages, for the closed names of std/settle_primes_4.rumor.
+-- Each law is a constant line and not refl, because refl calculates both sides again and does not fit the fuel.
+
+-- The rational rank is below 4, for each digest function and all digests.
+law none_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 zero_rank_4) (always_not_yet 0) := line (t : I) => always_not_yet 0
+law one_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 one_rank_4) (always_not_yet 1) := line (t : I) => always_not_yet 1
+law two_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 two_rank_4) (always_not_yet 2) := line (t : I) => always_not_yet 2
+law three_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 three_rank_4) (always_not_yet 3) := line (t : I) => always_not_yet 3
+law late_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 late_rank_4) (always_not_yet 3) := line (t : I) => always_not_yet 3
+law wide_yet_4 : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_three_4) (always_not_yet 3) := line (t : I) => always_not_yet 3
+-- The limit of two primes: these rows of rank 1 disagree, and the outcome is not_yet and not polluted.
+law missed_yet_4 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 missed_4) (always_not_yet 1) := line (t : I) => always_not_yet 1

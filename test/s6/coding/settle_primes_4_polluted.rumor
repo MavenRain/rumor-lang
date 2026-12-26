@@ -1,0 +1,20 @@
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/settle_primes.rumor"
+import "../../../std/settle_primes_4.rumor"
+import "settle_primes_4_rows.rumor"
+-- The outcome of 4 rows of whole numbers for 4 messages, for the closed names of std/settle_primes_4.rumor.
+-- Each law is a constant line and not refl, because refl calculates both sides again and does not fit the fuel.
+
+-- Rows that no messages of bytes explain, for each digest function and all digests.
+law agree_apart_4 : Path (Product Bool Bool) (pair (first (look_257_4 (modulo_4 257 8 8160 apart_263_4))) (first (look_263_4 (modulo_4 263 8 8160 apart_263_4)))) (pair true false) := line (t : I) => pair true false
+law polluted_4_263 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 apart_263_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_257 : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 apart_257_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_changed : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 changed_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_far : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 far_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_half : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 half_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_large : Path Any_4 (each_any_4 8 8160 settle_4_bound_8 large_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_wide_4093 : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_apart_4093) always_polluted := line (t : I) => always_polluted
+law polluted_4_wide_257 : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_apart_257) always_polluted := line (t : I) => always_polluted
+law polluted_4_wide_changed : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_changed_4) always_polluted := line (t : I) => always_polluted
+law polluted_4_wide_far : Path Any_4 (each_any_4 16 16320 settle_4_bound_16 wide_far_4) always_polluted := line (t : I) => always_polluted

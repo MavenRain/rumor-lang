@@ -1,0 +1,74 @@
+import "settle.rumor"
+import "settle_4.rumor"
+import "settle_primes.rumor"
+-- Settle for 4 rows of whole numbers, for k = 4 messages of 1 byte. The rows are solved modulo two primes p and q, so no fraction is calculated.
+-- The arithmetic modulo a prime, the bytes and the types of the size condition come from settle_primes.rumor. The digests and the outcome come from settle_4.rumor.
+
+-- The insertion of settle_primes.rumor for 4 pivot columns and 1 symbol column, and the form of 4 rows.
+def dot_in_4 (p : Size) : Dot_in p 4 := dot_in_twice p 2 (dot_in_2 p)
+def lead_in_4 (p : Size) : Lead_in p 4 := lead_in_twice p 2 (lead_in_2 p)
+def put_4 (p : Size) : Inverse p -> Put p 4 1 := fun (inverse : Inverse p) => put_with p 4 1 inverse (dot_in_4 p) (lead_in_4 p)
+def formed_4 (p : Size) : Put p 4 1 -> Formed p 4 4 1 := fun (put : Put p 4 1) => fun (M : Rect p 4 5) => put (put (put (put (blank p 4 1) (nth M 0)) (nth M 1)) (nth M 2)) (nth M 3)
+
+-- A received row: four coefficients with the bound b and one symbol with the bound c, all whole numbers. The 4 rows are a function, one row for each place.
+def WholeRow_4 (b : Size) (c : Size) : Type := Product (box (power 4 (grid 0)) b) (box (power 1 (grid 0)) c)
+def WholeRows_4 (b : Size) (c : Size) : Type := Fin 4 -> WholeRow_4 b c
+def whole_row_4 (b : Size) (c : Size) : Whole b -> Whole b -> Whole b -> Whole b -> Whole c -> WholeRow_4 b c :=
+  fun (x : Whole b) => fun (y : Whole b) => fun (z : Whole b) => fun (w : Whole b) => fun (u : Whole c) =>
+  pair (table (fun (j : Fin 4) => select j {x, y, z, w})) (table (fun (j : Fin 1) => u))
+-- modulo_4: the rows as one prime sees them.
+def modulo_4 (p : Size) (b : Size) (c : Size) : WholeRows_4 b c -> Rect p 4 5 := fun (X : WholeRows_4 b c) => table (fun (i : Fin 4) => concat (residue p (first (X i))) (residue p (second (X i))))
+
+-- Seen_4: what one prime sees. The rows agree, the rank, and the messages of the form.
+-- The first test reads all 5 columns of the rest of a row. The 4 coefficients are always 0 there, because the form is made from the same rows. So only the symbol decides.
+def Seen_4 : Type := Product Bool (Product (Count 4) Messages_4)
+def Look_4 (p : Size) : Type := Rect p 4 5 -> Seen_4
+def left_part_4 (p : Size) : Line p 5 -> Line p 4 := fun (v : Line p 5) => pick v 0 1 4
+def look_with_4 (p : Size) : Formed p 4 4 1 -> Digits p -> Digits p -> Look_4 p :=
+  fun (form : Formed p 4 4 1) => fun (hi : Digits p) => fun (lo : Digits p) => fun (M : Rect p 4 5) =>
+  let S : Reduced p 4 1 := form M in
+  pair (all_4 (fun (i : Fin 4) => all_5 (fun (j : Fin 5) => zero_in p (nth (rest_in p 4 1 (dot_in_4 p) S (nth M i)) j))))
+    (pair (count_4 (fun (c : Fin 4) => zero_in p (nth (left_part_4 p (nth S c)) c)))
+      (four_of (fun (i : Fin 4) => byte_in p hi lo (nth (nth S i) 4))))
+-- explains_4: each row is its coefficients times the messages, modulo p. With the full rank modulo p the solution is unique, so this also refuses a symbol that is not a byte. So settle_two_4 has no test of its own for bytes.
+def explains_4 (p : Size) : Rect p 4 5 -> Messages_4 -> Bool := fun (M : Rect p 4 5) => fun (m : Messages_4) =>
+  all_4 (fun (i : Fin 4) => zero_in p (sub_in p (nth (nth M i) 4) (dot_in_4 p (left_part_4 p (nth M i)) (table (fun (l : Fin 4) => symbol_in p (item_4 m l))))))
+def larger_4 : Count 4 -> Count 4 -> Count 4 := fun (x : Count 4) => fun (y : Count 4) => select x {y, select y {1, 1, 2, 3, 4}, select y {2, 2, 2, 3, 4}, select y {3, 3, 3, 3, 4}, 4}
+
+-- judge_late_4: the outcome from four values: the rows agree, the rank, the messages explain the rows, the digests are right.
+-- judge_4 of settle_4.rumor reads the digests first. Here they are last, because they are the most work and most refused rows do not need them. A law compares the two for each rank and each value of the tests.
+def Judge_4 : Type := Bool -> Count 4 -> Bool -> Bool -> Messages_4 -> Outcome_4
+def judge_late_4 : Judge_4 := fun (a : Bool) => fun (r : Count 4) => fun (g : Bool) => fun (w : Bool) => fun (m : Messages_4) =>
+  select (is_full_4 r) {refuse_4 (why_4 a r), select (both (both a g) w) {polluted_4, decoded_4 m}}
+
+-- The size condition, for two different primes p and q, with Room and Kept of settle_primes.rumor. It has two parts.
+-- 1. For coefficients with the bound b, the length of a row is at most 2 * b, so a minor of 4 rows is at most 16 * b * b * b * b. If this is not below p * q, both primes can miss the rank.
+-- 2. For symbols with the bound c, a row minus its messages is at most c + 4 * 255 * b. If this is not below p * q, both primes can miss a changed symbol.
+
+-- settle_two_4: the rank is the larger of the two ranks. The messages are those of p if its rank is 4, else those of q, and they must explain the rows modulo both primes.
+-- Its type refuses a size that does not fit. It does not test that p and q are different, and it takes the two looks from the caller. So a program uses only the closed names below.
+-- For rows with a rank below 4, both primes can miss that the rows disagree, because the size condition does not cover this. Then the outcome is not_yet_4 and not polluted_4. A decoded outcome explains each row exactly.
+-- For such a rank the outcome can also be polluted_4 for rows that agree over the rationals, because the rows can disagree modulo one of the primes. Then no whole number messages explain the rows.
+def Settled_4 (b : Size) (c : Size) : Type := Hash_4 -> Signed_4 -> WholeRows_4 b c -> Outcome_4
+def settle_two_4 (p : Size) (q : Size) (b : Size) (c : Size) : Look_4 p -> Look_4 q ->
+  (r : Room (plus (mul 16 (mul (mul b b) (mul b b))) 1) (mul p q)) -> Kept (plus (mul 16 (mul (mul b b) (mul b b))) 1) (mul p q) r ->
+  (s : Room (plus (plus c (mul 1020 b)) 1) (mul p q)) -> Kept (plus (plus c (mul 1020 b)) 1) (mul p q) s -> Settled_4 b c :=
+  fun (f : Look_4 p) => fun (g : Look_4 q) =>
+  fun (r : Room (plus (mul 16 (mul (mul b b) (mul b b))) 1) (mul p q)) => fun (minors : Kept (plus (mul 16 (mul (mul b b) (mul b b))) 1) (mul p q) r) =>
+  fun (s : Room (plus (plus c (mul 1020 b)) 1) (mul p q)) => fun (symbols : Kept (plus (plus c (mul 1020 b)) 1) (mul p q) s) =>
+  fun (h : Hash_4) => fun (d : Signed_4) => fun (X : WholeRows_4 b c) =>
+  let A : Rect p 4 5 := modulo_4 p b c X in
+  let B : Rect q 4 5 := modulo_4 q b c X in
+  let x : Seen_4 := f A in
+  let y : Seen_4 := g B in
+  let m : Messages_4 := select (is_full_4 (first (second x))) {second (second y), second (second x)} in
+  judge_late_4 (both (first x) (first y)) (larger_4 (first (second x)) (first (second y))) (both (explains_4 p A m) (explains_4 q B m)) (matches_4 h m d) m
+def look_257_4 : Look_4 257 := look_with_4 257 (formed_4 257 (put_4 257 inv_257)) high low
+def look_263_4 : Look_4 263 := look_with_4 263 (formed_4 263 (put_4 263 inv_263)) high_263 low_263
+def look_4093_4 : Look_4 4093 := look_with_4 4093 (formed_4 4093 (put_4 4093 inv_4093)) high_4093 low_4093
+
+-- The closed names, for 4 rows. The number in a name is the bound b of the coefficients, and c is 1020 * b.
+-- 257 and 263, b = 8, c = 8160: the two sizes are 65537 and 16321, and 257 * 263 = 67591.
+def settle_4_bound_8 : Settled_4 8 8160 := settle_two_4 257 263 8 8160 look_257_4 look_263_4 (fun (x : box (grid 0) 65537) => widen x) refl (fun (x : box (grid 0) 16321) => widen x) refl
+-- 257 and 4093, b = 16, c = 16320: the two sizes are 1048577 and 32641, and 257 * 4093 = 1051901.
+def settle_4_bound_16 : Settled_4 16 16320 := settle_two_4 257 4093 16 16320 look_257_4 look_4093_4 (fun (x : box (grid 0) 1048577) => widen x) refl (fun (x : box (grid 0) 32641) => widen x) refl
