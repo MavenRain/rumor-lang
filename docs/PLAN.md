@@ -73,7 +73,37 @@ status, position, code and hint agree.
 | S18 | `docs/TOKENS.md`: equal programs in Rumor, Python and Rust. | Each program passes the same T1 cases. Count with one fixed tokenizer and record its version. |
 | S19 | Full Glue and univalence, local truncation, square packets with `fill` and the proposed primitive Tw(2). The exact row form and the wire row form equal by univalence. | Inverse and transport laws. Corner and edge laws of `fill`. Transport L6 across the two row forms. Compare reduction with defined Tw(2). Keep K1 open without a model argument. |
 | S20 | Publication: funding files, llms.txt, OpenAPI, a priced x402 route, MCP registry entry, AgentFund milestones and measurement. | Validate metadata locally. Test the 402 price and paid response with fixtures. Record approval per outward action. Measure actual calls and payments only after approved deployment. |
-| S21 | Closed content: a type whose content only its own module can read. `DPacket` becomes such a type. This is new trusted code, so it needs an owner approval first. | An attack of its own on the new rule: `first`, `nth`, `index`, a path, a transport, an import with a selection, the store and the text of an error must not give the content. A program that imports the packet module and reads a row is refused, and `test/s6/coding/packet_mode_index.rumor` moves to the refused programs. The library still relays, recodes and settles. This completes D6. |
+| S21 | Only the defining module can read closed content. Close `DPacket` and the rows of a `DReception`. Get owner approval before adding trusted code. | Refuse row reads outside the library. The library still relays, recodes and settles. The [S21 checks](#s21-checks-for-closed-content) complete D6. |
+
+## S21 checks for closed content
+
+Closing `DPacket` alone leaves two ways to read rows. In S6 a
+`DReception` is a plain product. Also, `drun_with` and `drun_4_with` pass
+its rows to a settle function supplied by the caller. S21 must hide the
+rows in both places. How to do this is open.
+
+Check that `first`, `nth`, `index`, a path, a transport, an import with a
+selection, the store and the text of an error do not reveal closed
+content. Check that the library can still relay, recode and settle.
+
+Move these accepted S6 programs in `test/s6/coding` to the refused cases.
+Check that each fails on the row read it tests.
+
+- `packet_mode_index.rumor` reads a packet row with `drow_at` and `index`.
+- `decode_program_leak.rumor` reads a row through `drun_with`.
+- `decode_program_4_leak.rumor` reads part of a row through `drun_4_with`.
+
+Move or change every other test outside the library that reads a row.
+Keep what each test checks. For example, `decode_program_laws.rumor` has
+the law `received_rows`. Check files without laws too. In
+`packet_mode_control.rumor`, both `field_path` and `field_symbol` use
+`dsrc` to read a row.
+
+**Open for the owner.** Should S21 also enforce the rule in
+[design section 5.6](DESIGN.md#56-the-classical-case) that only the
+library relays and recodes? If so, change `decode_program_closed.rumor`
+too. Otherwise, keep it accepted with the same law. It makes a packet
+with `dpacket`, recodes it with `drecode_2` and reads no row.
 
 ## Domain checks for S5 to S16
 

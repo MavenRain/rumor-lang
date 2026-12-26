@@ -1,0 +1,21 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/settle_4.rumor"
+import "../../../std/decode_program.rumor"
+import "../../../std/decode_program_4.rumor"
+import "settle_false.rumor" (toy, words)
+import "settle_4_decode.rumor" (bytes_as_4)
+import "decode_program_4_laws.rumor" (Seen_by_4, gives_4, hash_4, signed_4)
+-- The limit of drun_4_with. It is the limit of drun_with in decode_program_leak.rumor, here for four messages of 1 byte.
+-- The checker accepts this read. The slice S21 of docs/PLAN.md must refuse it.
+-- Each digest is the same, so the digests refuse no messages.
+def mark_any : Signed := pair (toy (first words)) (toy (first words))
+def any_4 : Hash_4 := fun (b : Byte) => toy (first words)
+def mark_any_4 : Signed_4 := pair mark_any mark_any
+-- The caller solves a system of its own. Its solution is the first four numbers of the first row.
+def copy_row_4 : Settle_4 3 := fun (h : Hash_4) => fun (d : Signed_4) => fun (r : Rows 3 4 1) => settle_4_5 any_4 mark_any_4 (table (fun (i : Fin 5) => table (fun (j : Fin 5) => select i {select j {1, 0, 0, 0, nth (nth r 0) 0}, select j {0, 1, 0, 0, nth (nth r 0) 1}, select j {0, 0, 1, 0, nth (nth r 0) 2}, select j {0, 0, 0, 1, nth (nth r 0) 3}, select j {1, 0, 0, 0, nth (nth r 0) 0}})))
+def coded_4 : DReception 5 4 1 3 := dreceive 5 4 1 2 (dpacket 5 4 1 2 (table (fun (i : Fin 3) => table (fun (j : Fin 5) => select i {select j {33, 5, 7, 9, 11}, 0, 0}))))
+law row_seen_4 : Path Seen_by_4 (drun_4_with 5 3 copy_row_4 hash_4 signed_4 coded_4) (gives_4 (decoded_4 (bytes_as_4 33 5 7 9))) := refl
+-- The settle function of the library gives only the rank of the same rows.
+law row_not_seen_4 : Path Seen_by_4 (drun_4_3 5 hash_4 signed_4 coded_4) (gives_4 (not_yet_4 1)) := refl

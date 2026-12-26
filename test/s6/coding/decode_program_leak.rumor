@@ -1,0 +1,17 @@
+import "../../../std/coding.rumor"
+import "../../../std/packet_mode.rumor"
+import "../../../std/settle.rumor"
+import "../../../std/decode_program.rumor"
+import "settle_false.rumor" (toy, words, signed_words)
+import "decode_program_laws.rumor" (Seen, gives)
+-- The limit of drun_with: it takes the settle function from the caller, and this function gets the received rows. It can put a row into the messages of an outcome, and then each program sees the row.
+-- The checker accepts this read. The slice S21 of docs/PLAN.md must refuse it.
+-- Each digest is the same, so the digests refuse no messages.
+def any : Hash := fun (w : Product Byte Byte) => toy (first words)
+def mark_any : Signed := pair (toy (first words)) (toy (first words))
+-- The caller solves a system of its own. Its solution is the received row.
+def copy_row : Settle 1 := fun (h : Hash) => fun (d : Signed) => fun (r : Rows 1 2 2) => settle_2 any mark_any (table (fun (i : Fin 2) => table (fun (j : Fin 4) => select i {select j {1, 0, nth (nth r 0) 0, nth (nth r 0) 1}, select j {0, 1, nth (nth r 0) 2, nth (nth r 0) 3}})))
+def coded : DReception 5 2 2 1 := dreceive 5 2 2 0 (dpacket 5 2 2 0 (table (fun (i : Fin 1) => table (fun (j : Fin 4) => select j {33, 5, 7, 9}))))
+law row_seen : Path Seen (drun_with 5 1 copy_row toy signed_words coded) (gives (decoded (pair (pair 33 5) (pair 7 9)))) := refl
+-- The settle function of the library gives only the rank of the same row.
+law row_not_seen : Path Seen (drun_1 5 toy signed_words coded) (gives (not_yet 1)) := refl
