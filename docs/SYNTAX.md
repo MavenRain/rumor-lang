@@ -149,6 +149,11 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   with a path load a file. See [imports](STORE.md#imports). The forms with
   a module or a hash load items from the store. See
   [imports from the store](STORE.md#imports-from-the-store).
+- An import list may repeat a name. Both `import "m.rumor" (a, a)` and
+  `import "m.rumor" (a)` bind `a` once. If two imports give the same name
+  different definitions, the code is `IMPORT_AMBIGUOUS`. A local
+  declaration with an imported name gives `NAME_DUPLICATE`, even when
+  the two definitions are equal.
 
 ## Canonical form
 
@@ -646,7 +651,8 @@ value of the type `Presentation`. `quot P` is its quotient. Two
 signatures are equal when the monoids, the names, the types and the
 tables of the fields are equal, in the same order. A variable `P` is
 permitted in `quot P`, but then `push`, `empty`, `append` and `fold` are
-refused, because the fields are not known.
+refused, because the fields are not known. `classes (quot P)` is also
+refused for a variable `P`, with `TYPE_MISMATCH`.
 
 `quot (cocell {f : A -> B := {rows}}) by M` is the type of the behaviours
 of the observations `f`. The states are the elements of `M`. `A` and `B`
@@ -1242,7 +1248,7 @@ in `std`:
   looks from the caller and does not check that the primes differ.
   No module settles 8 messages this way. The laws for 8 rows that were
   tried did not fit the limits of the checker. It is not proved that no
-  such law fits.
+  such law fits. Rows for 5 to 7 messages were not tried.
 - `decode_program.rumor`: `DProgram`, a program that gets only this
   outcome, and `drun_1`, `drun_2` and `drun_3`, which settle the received
   rows and run the program. `decode_program_4.rumor` does this for 4
@@ -1255,7 +1261,10 @@ in `std`:
 - `packet_mode.rumor`: `DPacket`, a packet of the mode `decode`.
   `packet_residue.rumor` maps an exact packet to it.
 - `span_type.rumor`: `Span m` for the mode `decode`, with `learn_2`,
-  `inside_2`, `sum_2` and the same for 4 and 8 columns.
+  `inside_2`, `sum_2` and the same for 4 and 8 columns. The type also has
+  tables that are not reduced, so make each span from `nothing`. No module
+  has `Span` for the mode `exact` yet. See
+  [DESIGN.md section 3.5](DESIGN.md#35-network-values-as-quotients).
 
 A name that a later slice adds is not in scope yet, so it gives
 `NAME_UNKNOWN`. An example is `Topology` (S7). The names of the packet

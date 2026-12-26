@@ -1,4 +1,4 @@
-# rumor-lang plan (updated in S6, 2026-12-25)
+# rumor-lang plan (updated in S6, 2026-12-26)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
 seed. S0 to S5 exist. S5 has string literals, grids, powers, boxes and
@@ -58,7 +58,7 @@ status, position, code and hint agree.
 | S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, built-in finite types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
 | S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
 | S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 count in `laws_discharged`. L11 is a property of the trusted typing rules: closed laws at the bound count, and fixtures at the bound + 1 must be refused. Domain checks D1 to D3. |
-| S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. | Laws L6 to L9. Domain checks D4, D5 and the S6 part of D6. S21 completes D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
+| S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. `Span` for `exact` is the span modulo each of 14 primes ([design section 3.5](DESIGN.md#35-network-values-as-quotients)). | Laws L6 to L9. For `Span` in the mode `exact`: L7 and L8 on given rows, and witness laws for open rows (this part is not met yet). The stronger law for each row is planned for S22. Domain checks D4, D5 and the S6 part of D6. S21 completes D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
 | S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
 | S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
 | S9 | Own wire format and target T2 (WASI runtime, one process for each peer, loopback TCP). | Law L13 and altered frames. The S7 programs reach the T1 results for a run without loss. A stopped peer gives `PeerGone`. |
@@ -73,9 +73,34 @@ status, position, code and hint agree.
 | S18 | `docs/TOKENS.md`: equal programs in Rumor, Python and Rust. | Each program passes the same T1 cases. Count with one fixed tokenizer and record its version. |
 | S19 | Full Glue and univalence, local truncation, square packets with `fill` and the proposed primitive Tw(2). The exact row form and the wire row form equal by univalence. | Inverse and transport laws. Corner and edge laws of `fill`. Transport L6 across the two row forms. Compare reduction with defined Tw(2). Keep K1 open without a model argument. |
 | S20 | Publication: funding files, llms.txt, OpenAPI, a priced x402 route, MCP registry entry, AgentFund milestones and measurement. | Validate metadata locally. Test the 402 price and paid response with fixtures. Record approval per outward action. Measure actual calls and payments only after approved deployment. |
-| S21 | Only the defining module can read closed content. Close `DPacket` and the rows of a `DReception`. Get owner approval before adding trusted code. | Refuse row reads outside the library. The library still relays, recodes and settles. The [S21 checks](#s21-checks-for-closed-content) complete D6. |
+| S21 | Only the defining module can read closed content. Close `DPacket` and the rows of a `DReception`. On a `decode` topic only the library makes a reception, relays, recodes and starts a run. Require reduced forms for `Span`. New trusted code needs the approval of the owner before S21 begins. | Refuse row reads and library-only operations outside the library. Check both program types, the source of the digests and the forms of `Span`. The [S21 checks](#s21-checks-for-closed-content) complete D6. |
+| S22 | The span law for each row: L7 and L8 as equal values of `Span` for the mode `exact`, and not only on given rows. Begin with an open row of one column, which goes over the limit for polynomials in S6. Get owner approval before adding trusted code or raising a limit. | Laws for order, a repeated row, one more row and a recoded row, for each row of 8 columns with numbers from -32768 to 32768. Each law has a false partner that the checker refuses. |
 
 ## S21 checks for closed content
+
+Decided on 2026-12-26: the owner delegated the choice. This is the scope
+of S21:
+
+- On a `decode` topic only the library makes a reception, relays, recodes
+  and starts a run.
+- The digest function and the signed digests come from the topic.
+- The caller supplies source messages and a `DProgram` for two messages
+  or a `DProgram_4` for four. Each program gets only the decode outcome.
+- `Span` has only reduced forms.
+
+This decides the scope only. New trusted code for S21 needs the approval
+of the owner before S21 begins.
+
+Closed rows alone are not enough. In S6 the checker accepts a program
+that reads no row and still learns one. The program holds a packet with
+the row (1, 5, 25, 40): two coefficients and two symbols. With `dreceive`
+and `dreceive_next` it puts a packet of its own beside this packet. Then
+it starts a run with `drun_2` and a digest function of its own, which
+gives one digest for all messages. It does this for two packets of its
+own. The first `decoded` outcome gives the symbols 25 and 40. The second
+gives 20 in place of 25, and the difference is the coefficient 5. The
+program thus learns the row up to a factor, and here the first
+coefficient is 1. Add such a program to the refused cases.
 
 Closing `DPacket` alone leaves two ways to read rows. In S6 a
 `DReception` is a plain product. Also, `drun_with` and `drun_4_with` pass
@@ -85,9 +110,14 @@ rows in both places. How to do this is open.
 Check that `first`, `nth`, `index`, a path, a transport, an import with a
 selection, the store and the text of an error do not reveal closed
 content. Check that the library can still relay, recode and settle.
+For both program types, check that the program receives the decoded
+messages, `NotYet` with the rank or `Polluted`. Refuse a caller that
+replaces either the digest function or the signed digests of the topic.
 
 Move these accepted S6 programs in `test/s6/coding` to the refused cases.
-Check that each fails on the row read it tests.
+Check that each fails on the row read it tests. Change the setup if
+needed so that a refusal to make a reception or start a run does not
+mask the row read. Test those refusals separately.
 
 - `packet_mode_index.rumor` reads a packet row with `drow_at` and `index`.
 - `decode_program_leak.rumor` reads a row through `drun_with`.
@@ -99,11 +129,19 @@ the law `received_rows`. Check files without laws too. In
 `packet_mode_control.rumor`, both `field_path` and `field_symbol` use
 `dsrc` to read a row.
 
-**Open for the owner.** Should S21 also enforce the rule in
-[design section 5.6](DESIGN.md#56-the-classical-case) that only the
-library relays and recodes? If so, change `decode_program_closed.rumor`
-too. Otherwise, keep it accepted with the same law. It makes a packet
-with `dpacket`, recodes it with `drecode_2` and reads no row.
+Change `decode_program_closed.rumor` too, or move it to the refused
+cases. It makes a packet with `dpacket`, recodes it with `drecode_2`,
+makes a reception and starts a run. It reads no row, but the rule in
+[design section 5.6](DESIGN.md#56-the-classical-case) does not permit
+these steps in a program.
+
+The type `Span m` of S6 also has tables that are not reduced. The idea
+for S21 is a type that only its own module can make. Then each span comes
+from `nothing`, `learn` and `sum`. This idea is not tested. In S21, check
+that the library can still build spans with these operations and that
+the checker refuses a table that is not reduced where it expects a
+`Span`. Until then, make each span from `nothing`
+([design section 3.5](DESIGN.md#35-network-values-as-quotients)).
 
 ## Domain checks for S5 to S16
 
@@ -136,15 +174,32 @@ with `dpacket`, recodes it with `drecode_2` and reads no row.
 
 ## Owner decisions
 
-The owner decided DECIDE-1 on 2026-12-23. NAME and DECIDE-2 through
-DECIDE-15 are open. DECIDE-16 through DECIDE-20 give the choices that S5
-uses. The owner decided DECIDE-21 through DECIDE-25 on 2026-12-25. S6 does
-not have two parts of them yet: a `Span` with only reduced forms, and a
-`Span` for the mode `exact` modulo several primes. The settle functions
-modulo two primes are built for 2 messages and for 4 messages. For 8
-messages there is no module, because the laws for 8 rows that were tried
-did not fit the limits of the checker. For the open decisions, use the
-defaults in
+The owner decided DECIDE-1 on 2026-12-23. The name is `rumor-lang`.
+DECIDE-2 through DECIDE-15 are open. DECIDE-16 through DECIDE-20 give the choices that S5
+uses. The owner decided DECIDE-21 through DECIDE-25 on 2026-12-25.
+
+Four more points of DECIDE-22, DECIDE-23 and DECIDE-25 were decided on
+2026-12-26: the owner delegated the choice.
+
+- `Span` for the mode `exact` is the span modulo each of the 14 primes in
+  [design section 3.5](DESIGN.md#35-network-values-as-quotients). S6 needs
+  L7 and L8 on given rows, and witness laws for open rows. The stronger
+  law for each row is planned for S22. The library does not have
+  this module yet, and the laws are only in trial programs that are not
+  in this repository. So this part of the S6 gate is not met.
+- Several primes for `settle`: S6 stops at 2 and 4 messages. For 8
+  messages there is no module, because the laws for 8 rows that were
+  tried did not fit the limits of the checker. No proof excludes 8, and 5
+  to 7 were not tried.
+- S21 enforces more than closed rows. The section
+  [S21 checks](#s21-checks-for-closed-content) gives the scope. New
+  trusted code needs the approval of the owner before S21 begins.
+- `Span` with only reduced forms is not in S6. It moved to S21.
+
+The check against the integer coding paper of design section 16 is also
+still open in S6.
+
+For the open decisions, use the defaults in
 [DESIGN.md section 14](DESIGN.md#14-owner-decisions) until the owner
 rules. Carry that list, the risks in section 15 and the inputs in
 section 16 into every handoff.

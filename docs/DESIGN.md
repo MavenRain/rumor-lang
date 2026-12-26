@@ -1,4 +1,4 @@
-# rumor-lang design (draft, updated in S6, 2026-12-25)
+# rumor-lang design (draft, updated in S6, 2026-12-26)
 
 The name is `rumor-lang` (NAME in section 14). A rumor spreads by gossip and
 each teller retells it. Source files use `.rumor`. This draft states the
@@ -123,16 +123,82 @@ h-proposition is `trunc -1 A`.
 - `Span`: cell `learn : Row` over the monoid of subspaces under sum. The
   order and repetition of received packets do not matter. This is the
   answer to the question: which histories can no later decode tell apart?
+  The proof for each row is planned for S22.
   In S6, for the mode `decode`, `Span m` of `std/span_type.rumor` is a named
   type and not this quotient. Its value is the reduced form over F_p, with
   `learn_2`, `sum_2`, `inside_2` and the same for 4 and 8 columns. The type
   also has tables that are not reduced, and the checker does not refuse
   them. On those tables L7 is false and a row can be lost, so make each
-  span from `nothing`. DECIDE-23 gives the rule: only reduced forms, and
-  for the mode `exact` the reduced forms modulo several primes. S6 does not
-  have these two parts yet.
+  span from `nothing`. S21 will require reduced forms (DECIDE-23).
 - `Mesh`: cells `graft` and `prune` over a monoid in which the last cell
   for each edge wins.
+
+For the mode `exact`, `Span` has one form of the rows modulo each prime
+of a list (DECIDE-23). The list has 14 primes: 727, 733, 739, 743, 751,
+757, 761, 769, 773, 787, 797, 809, 811 and 821. The rows have 8 columns
+with whole numbers from -32768 to 32768. The library does not have this
+module yet. The laws and the example below come from trial programs that
+are not in this repository.
+
+The product of the 14 primes is
+25423979597611148149079982279430339248433. This is larger than 2^132, the
+largest size of a minor of such rows. A minor with n rows and n columns
+has size at most (2^15)^n * n^(n/2) (the Hadamard bound). For n up to 8
+this is at most 2^120 * 2^12 = 2^132. A Hadamard matrix with 8 rows,
+times 2^15, has this size.
+
+A product above this bound is sufficient for rows in this range. Take two
+lists of such rows with equal values, and a row of one list that is
+outside the rational span of the other. Add this row to the other list. The rational rank becomes
+larger by one, so a minor with that number of rows is not 0. At a prime
+that does not divide the minor, the rank also becomes larger, so the two
+values differ there. The values are equal, so each of the 14 primes
+divides the minor, and their product divides it too. But the minor is not
+0, and its size is smaller than the product. So there is no such row, and
+equal values give equal rational spans. This argument is on paper. No law
+in the language states it. It does not cover recoded rows: a combination
+of 8 rows can have numbers up to 2^33, and then the bound is larger than
+the product.
+
+The converse is false: the value is finer than the rational span. The
+rows (727, 0, ..., 0) and (1, 0, ..., 0) have the same rational span.
+Modulo 727 the first row is 0 and its form is empty, but the form of the
+second row is not empty. So the two values differ. Modulo 733 the two
+forms are equal.
+
+The checker accepts these laws for 8 given rows, as paths between values
+for all 14 primes. For each law it refuses a false partner.
+
+- L7, order: the given order and the full reverse order give the same
+  value. Order is shown for this one pair only.
+- L7, repetition: one of the 8 rows, repeated, does not change the value.
+  Repetition is shown for this one row only.
+- L7, monotone: a combination of the 8 rows does not change the value of
+  the span that has one more row. The new row is fixed:
+  (0, 0, 0, 0, 1, 0, 0, 0).
+- L8: a combination of the 8 rows does not change the value of their span.
+
+The last two laws are for each combination of the 8 rows with 8
+coefficients from -32768 to 32768.
+
+Calculated by hand, the 8 rows have rank 5 modulo each of the 14 primes.
+So these laws do not test a prime of the list at which the rank becomes
+smaller. Only the example with the one row (727, 0, ..., 0) does.
+
+Other trial laws are for open rows. They are the witness laws
+`den * A = X B` for the lists of rows A and B: each row of A, times the
+number `den`, is a combination of the rows of B with the coefficients X.
+The number `den` is given and is not 0: it is 2 in one law and 1 in the
+others. With `den` = 0 the equation would say nothing. The laws cover
+order, a repeated row, one more row and recoding, for 2 rows
+with 3 columns and for 4 rows with 4 columns, with numbers from -255 to
+255. They state an inclusion of rational spans, and not that two values
+of `Span` are equal.
+
+All this is weaker than L7 and L8 for each row. An open row of one column
+already goes over the limit for polynomials: a trial of the law for a
+repeated row, modulo 257, gave `POLY_LIMIT`. S6 does not permit a higher
+limit or new trusted code. The full statement is a goal for S22.
 
 ## 4. Kernel (R4)
 
@@ -267,13 +333,14 @@ solve the rows modulo two primes. If one prime gives full rank, the
 candidate messages must explain the rows modulo both primes and match
 the signed digests. The bounds make the row check exact. At low rank
 the two primes can disagree with elimination over the rationals in
-either direction (DECIDE-22).
+either direction (DECIDE-22). For this method S6 stops at 2 and 4
+messages. No proof excludes 8 messages, and 5 to 7 were not tried.
 
 A topic names its observation, and this sets the cost of the wire:
 
 - `exact` (default): programs can observe rational rows. The numbers grow
-  and the recoding cap applies.
-- `decode`: programs can observe only the decoded messages, and rank means
+  and the recoding cap applies. Section 3.5 gives `Span` for this mode.
+- `decode`: the intended observation is the decode outcome. Rank means
   rank in F_p. The decoded messages never tell a packet from its residue,
   so the runtime may send residues. The `NotYet` outcome can differ: the
   rational rank of the same rows can be larger than their rank in F_p.
@@ -290,14 +357,22 @@ A topic names its observation, and this sets the cost of the wire:
   the outcome to the program. This is `NotYet` with the rank, `Polluted`,
   or the decoded messages. S6 has both types and their laws. The topics
   come in a later slice.
-  The intended rule is that only the library relays and recodes. S6 does
-  not check this rule.
+  The rule is that only the library makes a reception, relays, recodes and
+  starts a run. S6 does not check this rule. S21 must enforce it
+  (DECIDE-25).
   Limit: a program that imports `std/packet_mode.rumor` can still take a
   packet and read a row. It can also recode a packet with `drecode_2` and
   make a packet from its own rows with `dpacket`. A program that is made
   from a packet can hold it. S21 adds a type whose content only its own
-  module can read. It completes the requirement that programs observe only
-  the messages.
+  module can read.
+  Closed rows alone are not enough. A program that reads no row can put a
+  packet of its own beside a packet that it holds, settle with a digest
+  function of its own, and learn the hidden row up to a common factor
+  from two `decoded` outcomes. In S21 the topic will supply the digest
+  function and the signed digests. The caller will supply source messages
+  and a `DProgram` for two messages or a `DProgram_4` for four. In either
+  case the program will see only the decode outcome.
+  See the [S21 checks](PLAN.md#s21-checks-for-closed-content).
 
 ### 5.7 What this coding costs
 
@@ -595,10 +670,10 @@ DECIDE-21 to DECIDE-25 give those of S6.
 | DECIDE-19 | Number limit 2^62 - 1 | A larger bound gives `SIZE_LIMIT`. This refuses c = 127 with h = 5. |
 | DECIDE-20 | L11 | A property of the typing rules, with counted closed laws at the bound and refusals at the bound + 1. |
 | DECIDE-21 | Numbers modulo p | Decided. Owner answers of 2026-12-25: a built-in type with sum, product, `residue` and `index`, as a stated exception. p is an odd prime, and the first p is 257. Default of S6, not an owner answer: p is at most 65535. |
-| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. Second owner answer of 2026-12-25: exact elimination over the rationals is part of S6, and solving modulo several primes is accepted as the final method. State of this part: `std/settle_primes.rumor` settles 2 or 3 rows of whole numbers for 2 messages of 2 bytes. It uses the primes 257 and 263 for coefficients up to 66 and symbols up to 33660, and the primes 257 and 4093 for coefficients up to 725 and symbols up to 369750. `std/settle_primes_4.rumor` settles 4 rows of whole numbers for 4 messages of 1 byte. It uses the primes 257 and 263 for coefficients up to 8 and symbols up to 8160, and the primes 257 and 4093 for coefficients up to 16 and symbols up to 16320. The types of the two general functions refuse bounds that are too large for the two primes. The laws are for closed rows. For 8 messages there is no module, because the laws for 8 rows that were tried did not fit the limits of the checker. It is not proved that no such law fits. If the rank is below the number of messages, both primes can miss that the rows disagree, and the outcome is `not_yet` and not `polluted`. For such a rank the outcome can also be `polluted` for rows that agree over the rationals, if no whole number messages explain them. In these two cases it is not equal to elimination over the rationals. S6 is not complete. |
-| DECIDE-23 | What `Span` observes | Decided. For `decode`: the reduced echelon form over F_p. Owner answers of 2026-12-25: `Span m` allows only reduced forms, and for `exact` it is the echelon forms modulo several primes, with laws for the witnesses. State of S6: these two answers are not built yet. The type of `decode` still allows tables that are not reduced, and there is no `Span` for `exact`. |
+| DECIDE-22 | Elimination | Decided. Owner answer of 2026-12-25: written in Rumor, with no new trusted code. If k = 8 does not fit the fuel, the laws cover the largest k that fits. State of S6, for closed coefficient matrices: one law gives decode after encode for k = 2 and for k = 4. For k = 8 there are five laws, one after the other, and no law joins them. The library has no decoder for other k, so it is not known if a k from 5 to 7 fits in one law. Second owner answer of 2026-12-25: exact elimination over the rationals is part of S6, and solving modulo several primes is accepted as the final method. State of this part: `std/settle_primes.rumor` settles 2 or 3 rows of whole numbers for 2 messages of 2 bytes. It uses the primes 257 and 263 for coefficients up to 66 and symbols up to 33660, and the primes 257 and 4093 for coefficients up to 725 and symbols up to 369750. `std/settle_primes_4.rumor` settles 4 rows of whole numbers for 4 messages of 1 byte. It uses the primes 257 and 263 for coefficients up to 8 and symbols up to 8160, and the primes 257 and 4093 for coefficients up to 16 and symbols up to 16320. The types of the two general functions refuse bounds that are too large for the two primes. The laws are for closed rows. For 8 messages there is no module, because the laws for 8 rows that were tried did not fit the limits of the checker. Decided on 2026-12-26: the owner delegated the choice. For this method S6 stops at 2 and 4 messages. No proof excludes 8, and 5 to 7 were not tried. If the rank is below the number of messages, both primes can miss that the rows disagree, and the outcome is `not_yet` and not `polluted`. For such a rank the outcome can also be `polluted` for rows that agree over the rationals, if no whole number messages explain them. In these two cases it is not equal to elimination over the rationals. S6 is not complete. |
+| DECIDE-23 | What `Span` observes | Decided. For `decode`: the reduced echelon form over F_p. Owner answers of 2026-12-25: `Span m` allows only reduced forms, and for `exact` it is the echelon forms modulo several primes, with laws for the witnesses. Decided on 2026-12-26: the owner delegated the choice. For `exact` the list is the 14 primes from 727 to 821 in section 3.5. S6 needs L7 and L8 on given rows, and witness laws for open rows. The stronger law for each row is planned for S22. `Span` with only reduced forms is not in S6. It moved to S21. The idea there is a type that only its own module can make, and this idea is not tested. State of S6: the library has neither part yet. The type of `decode` still allows tables that are not reduced, so make each span from `nothing`. There is no `Span` for `exact` in the library. |
 | DECIDE-24 | Digests in decode | Decided. Owner answer of 2026-12-25: the digest function and the signed digests are inputs. The real hash comes with S8. |
-| DECIDE-25 | Mode of a packet | Decided. The mode is in the type. An `exact` packet is the `Packet` of S5. Owner answer of 2026-12-25: in S6 a program on a `decode` topic gets only the outcome (`DProgram` or `DProgram_4`). A type whose content only its own module can read is a separate later slice, S21. Until then a program that imports the packet module can read a row. |
+| DECIDE-25 | Mode of a packet | Decided. The mode is in the type. An `exact` packet is the `Packet` of S5. Owner answer of 2026-12-25: in S6 a program on a `decode` topic gets only the outcome (`DProgram` or `DProgram_4`). A type whose content only its own module can read is a separate later slice, S21. Until then a program that imports the packet module can read a row. Decided on 2026-12-26: the owner delegated the choice. In S21 only the library makes a reception, relays, recodes and starts a run on a `decode` topic. The digest function and the signed digests come from the topic. The caller supplies source messages and either a `DProgram` or a `DProgram_4`. Closed rows alone are not enough (section 5.6). New trusted code for S21 needs the approval of the owner before S21 begins. |
 
 ## 15. Risks
 

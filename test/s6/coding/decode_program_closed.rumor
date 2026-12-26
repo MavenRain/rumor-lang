@@ -4,7 +4,7 @@ import "../../../std/settle.rumor"
 import "../../../std/decode_program.rumor"
 import "settle_false.rumor" (toy, words, signed_words, sent)
 -- This program makes a packet, recodes it, settles both packets and reads no row of them. It imports no file outside std that reads a row of a packet.
--- It must stay accepted after the slice S21 of docs/PLAN.md, if the owner still lets a program make and recode a packet. That question is open.
+-- The slice S21 of docs/PLAN.md does not permit these steps in a program. Then change this program or move it to the refused cases.
 def source : DPacket 5 2 2 1 := dpacket 5 2 2 1 (encode_2 2 2 sent (symbols_of words))
 def relay : DPacket 5 2 2 0 := drecode_2 5 2 2 0 (table (fun (i : Fin 1) => table (fun (j : Fin 2) => select j {3, 5}))) source
 def received : DReception 5 2 2 3 := dreceive_next 5 2 2 2 0 (dreceive 5 2 2 1 source) relay
