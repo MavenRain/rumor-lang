@@ -1,0 +1,10 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "scene.rumor"
+import "scene_8.rumor"
+-- 8 peers. Without loss, two steps give the peers of S7.
+law ring_8_calm : Path (Eight 8 1 2) (first (two_8 learn_2 draws_2 calm (along 8 0) (along 8 1) outset_8)) (eight 8 1 2 (old_two_8 learn_2 draws_2 (along 8 0) (along 8 1) crew_8)) := refl
+-- A lost frame changes no span and no other peer.
+law ring_8_lost : Path (Rest_8 8 1 2) (one_8 learn_2 draws_2 loss_5 (along 8 0) outset_8) (rest_8_of 8 1 2 (crew_from (two_draws (pair 1 1))) still_8 (two_draws (pair 1 12))) := refl

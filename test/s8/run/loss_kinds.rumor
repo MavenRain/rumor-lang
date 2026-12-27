@@ -1,0 +1,13 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "scene.rumor"
+-- Four steps with a loss in the first step, for 13 and for 51 marks of 257. The other frames arrive.
+law loss_in_4 : Path Kinds (four_2 Kind Kinds four_kinds kind_only learn_2 draws_2 loss_5 (pair 1 12)) (four_kinds gone came came came) := refl
+law loss_20_in_4 : Path Kinds (four_2 Kind Kinds four_kinds kind_only learn_2 draws_2 loss_20 (pair 2 3)) (four_kinds gone came came came) := refl
+-- A loss in the third step: each step takes the seed of the schedule from the step before it.
+law loss_in_step_3 : Path Kinds (four_2 Kind Kinds four_kinds kind_only learn_2 draws_2 loss_5 (pair 1284 3643)) (four_kinds came came gone came) := refl
+-- A lost frame gives no event.
+law lost_event : Path (Event 4) (event_of 4 (pair none (pair none none)) gone (pair shot 1)) none := refl

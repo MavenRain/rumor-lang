@@ -1,0 +1,8 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "scene.rumor"
+import "scene_8.rumor"
+-- The four steps of loss_ring_8_4 with 51 marks and another seed of the schedule. Here too only the first frame is lost.
+law ring_8_loss_20 : Path (Eight 8 1 2) (first (two_8 learn_2 draws_2 loss_20 (along 8 1) (along 8 2) (two_8 learn_2 draws_2 loss_20 (along 8 0) (along 8 0) (rest_8_of 8 1 2 crew_8 still_8 (pair 2 3))))) (eight 8 1 2 (old_two_8 learn_2 draws_2 (along 8 1) (along 8 2) (old_one_8 learn_2 draws_2 (along 8 0) (crew_from (two_draws (pair 1 1)))))) := refl

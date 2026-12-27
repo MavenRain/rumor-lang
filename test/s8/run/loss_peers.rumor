@@ -1,0 +1,25 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Learn, nothing, learn_2)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- All four peers, the frames that wait and the seed of the schedule after one step on edge 0.
+def rest_after : Learn 2 -> Draws 2 -> Weather -> Crowd 4 4 1 -> Seed -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (C : Crowd 4 4 1) => fun (z : Seed) =>
+  turn_2 (Rest 4 1 2) learn draw sky (along 4 0) C still_2 z (fun (E : Crowd 4 4 1) => fun (F : Flight 4 2) => fun (y : Seed) => fun (l : Landings 4 2) => fun (c : Kind) => fun (a : Arrival 4 2) => rest_of 4 1 2 E F y)
+def reseeded : Seed -> Peer 4 1 2 -> Peer 4 1 2 := fun (z : Seed) => fun (p : Peer 4 1 2) => pair (first p) (pair (first (second p)) (pair (first (second (second p))) z))
+def sender_moved : Crowd 4 4 1 -> Crowd 4 4 1 := fun (C : Crowd 4 4 1) => fun (i : Vertex 4) => select i {reseeded (two_draws (pair 1 1)) (C 0), C 1, C 2, C 3}
+-- A lost frame changes no span, no mesh and no other peer. Only the seed of the sender and the seed of the schedule move.
+law lost_peers : Path (Rest 4 1 2) (rest_after learn_2 draws_2 loss_5 scene_1 (pair 1 12)) (rest_of 4 1 2 (sender_moved scene_1) still_2 (two_draws (pair 1 12))) := refl
+-- A closed way changes no peer.
+law closed_peers : Path (Rest 4 1 2) (rest_after learn_2 draws_2 calm scene_cut (pair 1 12)) (rest_of 4 1 2 scene_cut still_2 (two_draws (pair 1 12))) := refl
+-- A frame that arrives: the seed of the sender moves, the receiver has the row, no other peer changes, and no frame waits.
+def came_crowd : Crowd 4 4 1 := fun (i : Vertex 4) => select i {reseeded (two_draws (pair 1 1)) (scene_1 0), pair (pair (first (first (scene_1 1))) (learn_2 (nothing 2) (second shot))) (second (scene_1 1)), scene_1 2, scene_1 3}
+law came_peers : Path (Rest 4 1 2) (rest_after learn_2 draws_2 loss_5 scene_1 (pair 2 3)) (rest_of 4 1 2 came_crowd still_2 (two_draws (pair 2 3))) := refl

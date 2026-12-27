@@ -1,0 +1,21 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "scene.rumor"
+import "scene_8.rumor"
+-- Each of the 8 places of a state holds its own peer. The 8 peers have 8 seeds.
+def many : Crew 8 8 1 2 := fun (i : Vertex 8) => rows_with (select i {pair 1 1, pair 1 2, pair 1 3, pair 1 4, pair 1 5, pair 1 6, pair 1 7, pair 1 8})
+def listed : Crew 8 8 1 2 -> List 8 (Peer 8 1 2) := fun (C : Crew 8 8 1 2) => cons (C 0) (cons (C 1) (cons (C 2) (cons (C 3) (cons (C 4) (cons (C 5) (cons (C 6) (cons (C 7) nil)))))))
+def places : List 8 (Peer 8 1 2) := listed (held_8 8 1 2 many)
+law places_8 : Path (List 8 (Peer 8 1 2)) places (cons (rows_with (pair 1 1)) (cons (rows_with (pair 1 2)) (cons (rows_with (pair 1 3)) (cons (rows_with (pair 1 4)) (cons (rows_with (pair 1 5)) (cons (rows_with (pair 1 6)) (cons (rows_with (pair 1 7)) (cons (rows_with (pair 1 8)) nil)))))))) := refl
+-- One step on edge 6: peer 6 sends the row of `shot`, and it arrives at peer 7. The peers 0 to 5 do not change.
+def far_crew : Peer 8 1 2 -> Peer 8 1 2 -> Crew 8 8 1 2 := fun (p : Peer 8 1 2) => fun (q : Peer 8 1 2) => let r : Peer 8 1 2 := ready_8 in fun (i : Vertex 8) => select i {r, r, r, r, r, r, p, q}
+def far_sender : Seed -> Peer 8 1 2 := fun (z : Seed) => act 8 1 2 (graft 8 6) (rows_with z)
+def far_quiet : Peer 8 1 2 := act 8 1 2 (graft 8 6) ready_8
+def far_heard : Peer 8 1 2 := let q : Peer 8 1 2 := far_quiet in pair (pair (first (first q)) (learn_2 (knowledge 8 1 2 q) (second shot))) (second q)
+law ring_8_far : Path (Rest_8 8 1 2) (one_8 learn_2 draws_2 loss_5 (along 8 6) (rest_8_of 8 1 2 (far_crew (far_sender (pair 1 1)) far_quiet) still_8 (pair 2 3))) (rest_8_of 8 1 2 (far_crew (far_sender (two_draws (pair 1 1))) far_heard) still_8 (two_draws (pair 2 3))) := refl

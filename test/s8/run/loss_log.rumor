@@ -1,0 +1,9 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- Without loss, four steps give the log of S7. The reader makes the event of S7 from each step.
+law calm_log : Path Log (four_2 (Event 4) Log four_events (event_of 4) learn_2 draws_2 calm (pair 1 12)) (log_by 1 learn_2 draws_2 (ring_4 plain) plan scene_1) := refl

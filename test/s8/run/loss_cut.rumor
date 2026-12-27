@@ -1,0 +1,9 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/moment.rumor"
+import "scene.rumor"
+-- Equal seeds give equal logs, because a run depends only on its state: two steps, the state as data, and two steps give the log of four steps.
+-- Both sides run the library. What one step does, and the seed that each step uses, are in loss_frame and loss_kinds.
+law cut_run : Path Moments (cut_4 learn_2 draws_2 loss_5 kept (pair 2 3)) (four_2 (Moment 4 2) Moments four_moments (moment_of 4 2) learn_2 draws_2 loss_5 (pair 2 3)) := refl
+-- The same with a loss after the cut, in the third step.
+law cut_late : Path Moments (cut_4 learn_2 draws_2 loss_5 kept (pair 1284 3643)) (four_2 (Moment 4 2) Moments four_moments (moment_of 4 2) learn_2 draws_2 loss_5 (pair 1284 3643)) := refl

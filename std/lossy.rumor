@@ -1,0 +1,54 @@
+import "coding.rumor"
+import "span_type.rumor" (Span, Word, Learn)
+import "settle.rumor" (both, Count)
+import "draw.rumor" (Seed, Draws)
+import "each.rumor"
+import "graph.rumor"
+import "peers.rumor"
+import "run.rumor"
+import "fate.rumor"
+import "moment.rumor"
+import "queue.rumor"
+-- One step of a run with loss, delay and queues, for n peers, e edges and k messages.
+
+-- The peers, and what one peer does: it is ready on an edge, it sends a row, it hears a row.
+def Crew (n : Size) (e : Size) (g : Size) (k : Size) : Type := Vertex n -> Peer e g k
+def Mix (k : Size) : Type := Vec k -> Span k -> Word k
+def ready_at (e : Size) (g : Size) (k : Size) : Edge e -> Peer e g k -> Bool := fun (x : Edge e) => fun (p : Peer e g k) => both (live e (mesh_of e g k p) x) (subscribed e g k p)
+def says (e : Size) (g : Size) (k : Size) : Draws k -> Mix k -> Peer e g k -> Product (Word k) (Peer e g k) := fun (draw : Draws k) => fun (mix : Mix k) => fun (p : Peer e g k) =>
+  let d : Product (Vec k) Seed := draw (seed_of e g k p) in pair (mix (first d) (knowledge e g k p)) (pair (first p) (pair (first (second p)) (pair (first (second (second p))) (second d))))
+def hears (e : Size) (g : Size) (k : Size) : Learn k -> Later k -> Word k -> Peer e g k -> Product (Count k) (Peer e g k) := fun (learn : Learn k) => fun (rank : Later k) => fun (r : Word k) => fun (q : Peer e g k) =>
+  let T : Span k := learn (knowledge e g k q) r in pair (rank T) (pair (pair (first (first q)) T) (second q))
+def with_peer (n : Size) (e : Size) (g : Size) (k : Size) : Vertex n -> Peer e g k -> Crew n e g k -> Crew n e g k := fun (i : Vertex n) => fun (p : Peer e g k) => fun (C : Crew n e g k) => fun (j : Vertex n) => select (same_number n j i) {C j, p}
+
+-- A step gives its results to `go`, because a Product cannot hold the peers. `vacant` fills the places that say nothing.
+-- `hold` reads each peer one time. If `b` is true, the frame lands at the receiver of its way.
+def Go (n : Size) (e : Size) (g : Size) (k : Size) : Type -> Type := fun (R : Type) => Crew n e g k -> Flight e k -> Seed -> Landings e k -> Kind -> Arrival e k -> R
+def land (n : Size) (e : Size) (g : Size) (k : Size) : (R : Type) -> Arrival e k -> (Crew n e g k -> Crew n e g k) -> Learn k -> Later k -> Topology n e -> Bool -> Frame e k -> Crew n e g k -> (Crew n e g k -> Landing e k -> Count k -> R) -> R := fun (R : Type) => fun (vacant : Arrival e k) => fun (hold : Crew n e g k -> Crew n e g k) => fun (learn : Learn k) => fun (rank : Later k) => fun (net : Topology n e) => fun (b : Bool) => fun (f : Frame e k) => fun (C : Crew n e g k) => fun (go : Crew n e g k -> Landing e k -> Count k -> R) =>
+  let j : Vertex n := receiver n e net (first f) in
+  let h : Product (Count k) (Peer e g k) := select b {pair (second vacant) (C j), hears e g k learn rank (second f) (C j)} in
+  go (hold (with_peer n e g k j (second h) C)) (select b {none, some (pair f (first h))}) (first h)
+
+-- The rule of one step: the way is open, the queue is full, the fate, and the steps until the frame ahead arrives.
+def sent : Bool -> Late -> Kind := fun (full_up : Bool) => fun (d : Late) => select d {inr (inl unit), select full_up {inr (inr (inr (inl 0))), inr (inr (inr (inr unit)))}, select full_up {inr (inr (inr (inl 1))), inr (inr (inr (inr unit)))}, select full_up {inr (inr (inr (inl 2))), inr (inr (inr (inr unit)))}}
+def kind_of : Bool -> Bool -> Fate -> Late -> Kind := fun (on : Bool) => fun (full_up : Bool) => fun (x : Fate) => fun (q : Late) => select on {inl unit, select x {inr (inr (inl unit)), sent full_up (later 0 q), sent full_up (later 1 q), sent full_up (later 2 q), sent full_up (later 3 q)}}
+
+-- One step: the frames that are due land, the oldest first. Then the fate is drawn, also for a closed way. An open way sends a row, and the rule gives its act.
+def step (n : Size) (e : Size) (g : Size) (k : Size) : (R : Type) -> Arrival e k -> (Crew n e g k -> Crew n e g k) -> Learn k -> Later k -> Draws k -> Mix k -> Topology n e -> Weather -> Way e -> Crew n e g k -> Flight e k -> Seed -> Go n e g k R -> R := fun (R : Type) => fun (vacant : Arrival e k) => fun (hold : Crew n e g k -> Crew n e g k) => fun (learn : Learn k) => fun (rank : Later k) => fun (draw : Draws k) => fun (mix : Mix k) => fun (net : Topology n e) => fun (sky : Weather) => fun (w : Way e) => fun (C : Crew n e g k) => fun (F : Flight e k) => fun (z : Seed) => fun (go : Go n e g k R) =>
+  let s_1 : Slot e k 1 := first F in let s_2 : Slot e k 2 := first (second F) in let s_3 : Slot e k 3 := second (second F) in
+  land n e g k R vacant hold learn rank net (select (first s_1) {false, true}) (second s_1) C (fun (C_1 : Crew n e g k) => fun (a_1 : Landing e k) => fun (c_1 : Count k) =>
+  land n e g k R vacant hold learn rank net (select (first s_2) {false, true, false}) (second s_2) C_1 (fun (C_2 : Crew n e g k) => fun (a_2 : Landing e k) => fun (c_2 : Count k) =>
+  land n e g k R vacant hold learn rank net (select (first s_3) {false, true, false, false}) (second s_3) C_2 (fun (C_3 : Crew n e g k) => fun (a_3 : Landing e k) => fun (c_3 : Count k) =>
+  let l : Landings e k := pair a_1 (pair a_2 a_3) in
+  let t_1 : Slot e k 1 := moved_2 e k (first vacant) s_2 in let t_2 : Slot e k 2 := moved_3 e k (first vacant) s_3 in
+  let x : Product Fate Seed := sky z in
+  let i : Vertex n := sender n e net w in
+  let on : Bool := both (ready_at e g k (first w) (C_3 i)) (ready_at e g k (first w) (C_3 (receiver n e net w))) in
+  let s : Product (Word k) (Peer e g k) := select on {pair (second (first vacant)) (C_3 i), says e g k draw mix (C_3 i)} in
+  let f : Frame e k := pair w (first s) in
+  let u : Late := ahead_1 e k w t_1 in let v : Late := ahead_2 e k w t_2 in
+  let c : Kind := kind_of on (filled (second (second (second (net (first w))))) (held u v)) (first x) (later u v) in
+  let o : Slot e k 3 := free e k 3 (first vacant) in
+  let t_3 : Slot e k 3 := select c {o, o, o, pair (some 0) f, pair (some 1) f, pair (some 2) f, o} in
+  land n e g k R vacant hold learn rank net (select c {false, true, false, false, false, false, false}) f (hold (with_peer n e g k i (second s) C_3)) (fun (E : Crew n e g k) => fun (a : Landing e k) => fun (m : Count k) =>
+  go E (pair t_1 (pair t_2 t_3)) (second x) l c (pair f m)))))

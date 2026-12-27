@@ -1,0 +1,40 @@
+import "coding.rumor"
+import "span_type.rumor" (Learn)
+import "draw.rumor" (Seed, Draws)
+import "graph.rumor"
+import "peers.rumor"
+import "run.rumor"
+import "fate.rumor"
+import "moment.rumor"
+import "queue.rumor"
+import "lossy.rumor"
+-- Runs with loss, for 4 and for 8 peers. The state of a run is data: the peers, the frames that wait, the seed of the schedule.
+
+-- 4 peers.
+def Duo (e : Size) (g : Size) (k : Size) : Type := Product (Peer e g k) (Peer e g k)
+def Quad (e : Size) (g : Size) (k : Size) : Type := Product (Duo e g k) (Duo e g k)
+def quad (e : Size) (g : Size) (k : Size) : Crew 4 e g k -> Quad e g k := fun (C : Crew 4 e g k) => pair (pair (C 0) (C 1)) (pair (C 2) (C 3))
+def quad_in (e : Size) (g : Size) (k : Size) : Quad e g k -> Crew 4 e g k := fun (s : Quad e g k) => fun (i : Vertex 4) => select i {first (first s), second (first s), first (second s), second (second s)}
+def held_4 (e : Size) (g : Size) (k : Size) : Crew 4 e g k -> Crew 4 e g k := fun (C : Crew 4 e g k) => let s : Quad e g k := quad e g k C in quad_in e g k s
+def Rest (e : Size) (g : Size) (k : Size) : Type := Product (Quad e g k) (Product (Flight e k) Seed)
+def rest_of (e : Size) (g : Size) (k : Size) : Crew 4 e g k -> Flight e k -> Seed -> Rest e g k := fun (C : Crew 4 e g k) => fun (F : Flight e k) => fun (z : Seed) => pair (quad e g k C) (pair F z)
+def crew_of (e : Size) (g : Size) (k : Size) : Rest e g k -> Crew 4 e g k := fun (s : Rest e g k) => quad_in e g k (first s)
+def turn (e : Size) (g : Size) (k : Size) : (R : Type) -> Arrival e k -> Learn k -> Later k -> Draws k -> Mix k -> Topology 4 e -> Weather -> Way e -> Crew 4 e g k -> Flight e k -> Seed -> Go 4 e g k R -> R := fun (R : Type) => fun (vacant : Arrival e k) => step 4 e g k R vacant (held_4 e g k)
+
+-- Four steps. The reader makes one part of the log from each step, and `gather` joins the four parts.
+def four_turns (e : Size) (g : Size) (k : Size) : (A : Type) -> (R : Type) -> (A -> A -> A -> A -> R) -> Reader e k A -> Arrival e k -> Learn k -> Later k -> Draws k -> Mix k -> Topology 4 e -> Weather -> Schedule e 4 -> Crew 4 e g k -> Flight e k -> Seed -> R := fun (A : Type) => fun (R : Type) => fun (gather : A -> A -> A -> A -> R) => fun (read : Reader e k A) => fun (vacant : Arrival e k) => fun (learn : Learn k) => fun (rank : Later k) => fun (draw : Draws k) => fun (mix : Mix k) => fun (net : Topology 4 e) => fun (sky : Weather) => fun (p : Schedule e 4) => fun (C : Crew 4 e g k) => fun (F : Flight e k) => fun (z : Seed) =>
+  turn e g k R vacant learn rank draw mix net sky (p 0) C F z (fun (C_1 : Crew 4 e g k) => fun (F_1 : Flight e k) => fun (z_1 : Seed) => fun (l_1 : Landings e k) => fun (k_1 : Kind) => fun (a_1 : Arrival e k) =>
+  turn e g k R vacant learn rank draw mix net sky (p 1) C_1 F_1 z_1 (fun (C_2 : Crew 4 e g k) => fun (F_2 : Flight e k) => fun (z_2 : Seed) => fun (l_2 : Landings e k) => fun (k_2 : Kind) => fun (a_2 : Arrival e k) =>
+  turn e g k R vacant learn rank draw mix net sky (p 2) C_2 F_2 z_2 (fun (C_3 : Crew 4 e g k) => fun (F_3 : Flight e k) => fun (z_3 : Seed) => fun (l_3 : Landings e k) => fun (k_3 : Kind) => fun (a_3 : Arrival e k) =>
+  turn e g k R vacant learn rank draw mix net sky (p 3) C_3 F_3 z_3 (fun (C_4 : Crew 4 e g k) => fun (F_4 : Flight e k) => fun (z_4 : Seed) => fun (l_4 : Landings e k) => fun (k_4 : Kind) => fun (a_4 : Arrival e k) =>
+  gather (read l_1 k_1 a_1) (read l_2 k_2 a_2) (read l_3 k_3 a_3) (read l_4 k_4 a_4)))))
+
+-- 8 peers.
+def Eight (e : Size) (g : Size) (k : Size) : Type := Product (Quad e g k) (Quad e g k)
+def eight (e : Size) (g : Size) (k : Size) : Crew 8 e g k -> Eight e g k := fun (C : Crew 8 e g k) => pair (pair (pair (C 0) (C 1)) (pair (C 2) (C 3))) (pair (pair (C 4) (C 5)) (pair (C 6) (C 7)))
+def eight_in (e : Size) (g : Size) (k : Size) : Eight e g k -> Crew 8 e g k := fun (s : Eight e g k) => fun (i : Vertex 8) => select i {first (first (first s)), second (first (first s)), first (second (first s)), second (second (first s)), first (first (second s)), second (first (second s)), first (second (second s)), second (second (second s))}
+def held_8 (e : Size) (g : Size) (k : Size) : Crew 8 e g k -> Crew 8 e g k := fun (C : Crew 8 e g k) => let s : Eight e g k := eight e g k C in eight_in e g k s
+def Rest_8 (e : Size) (g : Size) (k : Size) : Type := Product (Eight e g k) (Product (Flight e k) Seed)
+def rest_8_of (e : Size) (g : Size) (k : Size) : Crew 8 e g k -> Flight e k -> Seed -> Rest_8 e g k := fun (C : Crew 8 e g k) => fun (F : Flight e k) => fun (z : Seed) => pair (eight e g k C) (pair F z)
+def crew_8_of (e : Size) (g : Size) (k : Size) : Rest_8 e g k -> Crew 8 e g k := fun (s : Rest_8 e g k) => eight_in e g k (first s)
+def turn_8 (e : Size) (g : Size) (k : Size) : (R : Type) -> Arrival e k -> Learn k -> Later k -> Draws k -> Mix k -> Topology 8 e -> Weather -> Way e -> Crew 8 e g k -> Flight e k -> Seed -> Go 8 e g k R -> R := fun (R : Type) => fun (vacant : Arrival e k) => step 8 e g k R vacant (held_8 e g k)

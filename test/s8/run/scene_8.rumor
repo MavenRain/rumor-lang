@@ -1,0 +1,30 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Learn)
+import "../../../std/draw.rumor" (Seed, Draws)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- Scenes on ring 8 with 2 messages. Each peer has the edges 0 to 3 in its mesh, and peer 0 has the two rows.
+def vacant_8 : Arrival 8 2 := pair (pair (along 8 0) (table (fun (j : Fin 2) => 0))) 0
+def still_8 : Flight 8 2 := still 8 2 (first vacant_8)
+def ready_8 : Peer 8 1 2 := act 8 1 2 (graft 8 3) (act 8 1 2 (graft 8 2) (act 8 1 2 (graft 8 1) (act 8 1 2 (graft 8 0) (act 8 1 2 (subscribe 8) (new_peer 8 1 2 2 news (pair 1 1))))))
+def rows_with : Seed -> Peer 8 1 2 := fun (z : Seed) => let p : Peer 8 1 2 := ready_8 in pair (pair (first (first p)) unit_2) (pair (first (second p)) (pair (first (second (second p))) z))
+def crew_from : Seed -> Crew 8 8 1 2 := fun (z : Seed) => let p : Peer 8 1 2 := ready_8 in fun (i : Vertex 8) => select i {rows_with z, p, p, p, p, p, p, p}
+def crew_8 : Crew 8 8 1 2 := crew_from (pair 1 1)
+def outset_8 : Rest_8 8 1 2 := rest_8_of 8 1 2 crew_8 still_8 (pair 1 12)
+
+-- One step and two steps from a state to a state.
+def one_8 : Learn 2 -> Draws 2 -> Weather -> Way 8 -> Rest_8 8 1 2 -> Rest_8 8 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (w : Way 8) => fun (s : Rest_8 8 1 2) =>
+  turn_8 8 1 2 (Rest_8 8 1 2) vacant_8 learn rank_2 draw combined (ring_8 plain) sky w (crew_8_of 8 1 2 s) (first (second s)) (second (second s)) (fun (E : Crew 8 8 1 2) => fun (F : Flight 8 2) => fun (y : Seed) => fun (l : Landings 8 2) => fun (c : Kind) => fun (a : Arrival 8 2) => rest_8_of 8 1 2 E F y)
+def two_8 : Learn 2 -> Draws 2 -> Weather -> Way 8 -> Way 8 -> Rest_8 8 1 2 -> Rest_8 8 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (v : Way 8) => fun (w : Way 8) => fun (s : Rest_8 8 1 2) => one_8 learn draw sky w (one_8 learn draw sky v s)
+
+-- The same steps without loss, with the step of S7.
+def old_one_8 : Learn 2 -> Draws 2 -> Way 8 -> Crew 8 8 1 2 -> Crew 8 8 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (w : Way 8) => fun (C : Crew 8 8 1 2) => held_8 8 1 2 (after_by 8 8 1 learn draw (ring_8 plain) w C)
+def old_two_8 : Learn 2 -> Draws 2 -> Way 8 -> Way 8 -> Crew 8 8 1 2 -> Crew 8 8 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (v : Way 8) => fun (w : Way 8) => fun (C : Crew 8 8 1 2) => old_one_8 learn draw w (old_one_8 learn draw v C)

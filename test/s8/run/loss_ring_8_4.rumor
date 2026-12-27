@@ -1,0 +1,8 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "scene.rumor"
+import "scene_8.rumor"
+-- 8 peers and four steps on the edges 0, 0, 1 and 2. The first frame is lost. The peers are those of the other three steps in S7, from a sender with the next seed.
+law ring_8_loss_4 : Path (Eight 8 1 2) (first (two_8 learn_2 draws_2 loss_5 (along 8 1) (along 8 2) (two_8 learn_2 draws_2 loss_5 (along 8 0) (along 8 0) outset_8))) (eight 8 1 2 (old_two_8 learn_2 draws_2 (along 8 1) (along 8 2) (old_one_8 learn_2 draws_2 (along 8 0) (crew_from (two_draws (pair 1 1)))))) := refl

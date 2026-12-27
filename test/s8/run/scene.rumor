@@ -1,0 +1,65 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span, Word, Learn, nothing, learn_2)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+-- Scenes for runs with loss, on ring 4 with 2 messages. `learn` and `draw` are parameters of each run.
+-- No finished run stands here: a run that is too long would stop each file that imports this one.
+def vacant_2 : Arrival 4 2 := pair (pair (along 4 0) (table (fun (j : Fin 2) => 0))) 0
+def still_2 : Flight 4 2 := still 4 2 (first vacant_2)
+def calm : Weather := weather draws_2 (pair percent_0 at_once)
+def loss_5 : Weather := weather draws_2 (pair percent_5 at_once)
+def loss_20 : Weather := weather draws_2 (pair percent_20 at_once)
+def two_draws : Seed -> Seed := fun (z : Seed) => second (draws_2 z)
+
+-- The row that peer 0 sends first in scene_1. The sender has cut edge 0 in scene_shut, the receiver has cut it in scene_cut.
+def shot : Frame 4 2 := pair (along 4 0) (table (fun (j : Fin 2) => select j {173, 230}))
+def scene_shut : Crowd 4 4 1 := fun (i : Vertex 4) => select i {act 4 1 2 (prune 4 0) (scene_1 0), scene_1 1, scene_1 2, scene_1 3}
+-- One end has edge 0 in its mesh but does not subscribe: the receiver in scene_quiet, the sender in scene_mute.
+def scene_quiet : Crowd 4 4 1 := fun (i : Vertex 4) => select i {scene_1 0, act 4 1 2 (unsubscribe 4) (scene_1 1), scene_1 2, scene_1 3}
+def scene_mute : Crowd 4 4 1 := fun (i : Vertex 4) => select i {act 4 1 2 (unsubscribe 4) (scene_1 0), scene_1 1, scene_1 2, scene_1 3}
+
+-- One step on edge 0: its act, the span of the receiver, the seed of the sender, the seed of the schedule.
+def Trace : Type := Product (Act 4 2) (Product (Span 2) Seed)
+def Book : Type := Product Trace Seed
+def turn_2 : (R : Type) -> Learn 2 -> Draws 2 -> Weather -> Way 4 -> Crowd 4 4 1 -> Flight 4 2 -> Seed -> Go 4 4 1 2 R -> R := fun (R : Type) => fun (learn : Learn 2) => fun (draw : Draws 2) => turn 4 1 2 R vacant_2 learn rank_2 draw combined (ring_4 plain)
+def book_of : Learn 2 -> Draws 2 -> Weather -> Crowd 4 4 1 -> Seed -> Book := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (C : Crowd 4 4 1) => fun (z : Seed) =>
+  turn_2 Book learn draw sky (along 4 0) C still_2 z (fun (E : Crowd 4 4 1) => fun (F : Flight 4 2) => fun (y : Seed) => fun (l : Landings 4 2) => fun (c : Kind) => fun (a : Arrival 4 2) =>
+  pair (pair (second (moment_of 4 2 l c a)) (pair (knowledge 4 1 2 (E 1)) (seed_of 4 1 2 (E 0)))) y)
+def lost_shot : Trace := pair (inr (inr (inl shot))) (pair (nothing 2) (two_draws (pair 1 1)))
+def came_shot : Trace := pair (inr (inl (pair shot 1))) (pair (learn_2 (nothing 2) (second shot)) (two_draws (pair 1 1)))
+def no_shot : Trace := pair (inl unit) (pair (nothing 2) (pair 1 1))
+
+-- Four steps on the schedule of S7. The reader makes one part of the log from each step.
+def four_2 : (A : Type) -> (R : Type) -> (A -> A -> A -> A -> R) -> Reader 4 2 A -> Learn 2 -> Draws 2 -> Weather -> Seed -> R := fun (A : Type) => fun (R : Type) => fun (gather : A -> A -> A -> A -> R) => fun (read : Reader 4 2 A) => fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (z : Seed) =>
+  four_turns 4 1 2 A R gather read vacant_2 learn rank_2 draw combined (ring_4 plain) sky plan scene_1 still_2 z
+def Log : Type := List 4 (Event 4)
+def Kinds : Type := List 4 Kind
+def Moments : Type := List 4 (Moment 4 2)
+def four_events : Event 4 -> Event 4 -> Event 4 -> Event 4 -> Log := fun (a : Event 4) => fun (b : Event 4) => fun (c : Event 4) => fun (d : Event 4) => cons a (cons b (cons c (cons d nil)))
+def four_kinds : Kind -> Kind -> Kind -> Kind -> Kinds := fun (a : Kind) => fun (b : Kind) => fun (c : Kind) => fun (d : Kind) => cons a (cons b (cons c (cons d nil)))
+def four_moments : Moment 4 2 -> Moment 4 2 -> Moment 4 2 -> Moment 4 2 -> Moments := fun (a : Moment 4 2) => fun (b : Moment 4 2) => fun (c : Moment 4 2) => fun (d : Moment 4 2) => cons a (cons b (cons c (cons d nil)))
+def kind_only : Reader 4 2 Kind := fun (l : Landings 4 2) => fun (c : Kind) => fun (a : Arrival 4 2) => c
+def gone : Kind := inr (inr (inl unit))
+def came : Kind := inr (inl unit)
+
+-- Two steps from a state to a state, and four steps in two parts. `keep` stands between the parts.
+def Half : Type := Product (Product (Moment 4 2) (Moment 4 2)) (Rest 4 1 2)
+def half : Learn 2 -> Draws 2 -> Weather -> Way 4 -> Way 4 -> Rest 4 1 2 -> Half := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (v : Way 4) => fun (w : Way 4) => fun (s : Rest 4 1 2) =>
+  turn_2 Half learn draw sky v (crew_of 4 1 2 s) (first (second s)) (second (second s)) (fun (C_1 : Crowd 4 4 1) => fun (F_1 : Flight 4 2) => fun (z_1 : Seed) => fun (l_1 : Landings 4 2) => fun (k_1 : Kind) => fun (a_1 : Arrival 4 2) =>
+  turn_2 Half learn draw sky w C_1 F_1 z_1 (fun (C_2 : Crowd 4 4 1) => fun (F_2 : Flight 4 2) => fun (z_2 : Seed) => fun (l_2 : Landings 4 2) => fun (k_2 : Kind) => fun (a_2 : Arrival 4 2) =>
+  pair (pair (moment_of 4 2 l_1 k_1 a_1) (moment_of 4 2 l_2 k_2 a_2)) (rest_of 4 1 2 C_2 F_2 z_2)))
+def outset : Seed -> Rest 4 1 2 := fun (z : Seed) => rest_of 4 1 2 scene_1 still_2 z
+def kept : Rest 4 1 2 -> Rest 4 1 2 := fun (s : Rest 4 1 2) => s
+def reset : Rest 4 1 2 -> Rest 4 1 2 := fun (s : Rest 4 1 2) => rest_of 4 1 2 scene_1 (first (second s)) (second (second s))
+def cut_4 : Learn 2 -> Draws 2 -> Weather -> (Rest 4 1 2 -> Rest 4 1 2) -> Seed -> Moments := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (keep : Rest 4 1 2 -> Rest 4 1 2) => fun (z : Seed) =>
+  let a : Half := half learn draw sky (plan 0) (plan 1) (outset z) in
+  let b : Half := half learn draw sky (plan 2) (plan 3) (keep (second a)) in
+  four_moments (first (first a)) (second (first a)) (first (first b)) (second (first b))

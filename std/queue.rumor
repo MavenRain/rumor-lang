@@ -1,0 +1,28 @@
+import "coding.rumor"
+import "settle.rumor" (both)
+import "each.rumor"
+import "graph.rumor"
+import "run.rumor"
+import "fate.rumor"
+import "moment.rumor"
+-- Queues: the frames that wait. One frame is sent in each step and waits at most 3 steps, so 3 slots by age hold all queues.
+
+-- A slot holds the steps that are left and the frame. An empty slot holds the frame `f` that the run gives for it.
+def Slot (e : Size) (k : Size) (a : Size) : Type := Product (Option (Fin a)) (Frame e k)
+def Flight (e : Size) (k : Size) : Type := Product (Slot e k 1) (Product (Slot e k 2) (Slot e k 3))
+def free (e : Size) (k : Size) (a : Size) : Frame e k -> Slot e k a := fun (f : Frame e k) => pair none f
+def still (e : Size) (k : Size) : Frame e k -> Flight e k := fun (f : Frame e k) => pair (free e k 1 f) (pair (free e k 2 f) (free e k 3 f))
+
+-- One step later. A frame with no step left has landed, so its slot is empty.
+def moved_2 (e : Size) (k : Size) : Frame e k -> Slot e k 2 -> Slot e k 1 := fun (f : Frame e k) => fun (s : Slot e k 2) => select (first s) {free e k 1 f, free e k 1 f, pair (some 0) (second s)}
+def moved_3 (e : Size) (k : Size) : Frame e k -> Slot e k 3 -> Slot e k 2 := fun (f : Frame e k) => fun (s : Slot e k 3) => select (first s) {free e k 2 f, free e k 2 f, pair (some 0) (second s), pair (some 1) (second s)}
+
+-- The steps until the frame ahead on the same way arrives, or 0. Each direction of an edge has its own queue.
+def same_way (e : Size) : Way e -> Way e -> Bool := fun (v : Way e) => fun (w : Way e) => both (same_number e (first v) (first w)) (select (second v) {select (second w) {true, false}, second w})
+def ahead_1 (e : Size) (k : Size) : Way e -> Slot e k 1 -> Late := fun (w : Way e) => fun (s : Slot e k 1) => select (same_way e w (first (second s))) {0, select (first s) {0, 1}}
+def ahead_2 (e : Size) (k : Size) : Way e -> Slot e k 2 -> Late := fun (w : Way e) => fun (s : Slot e k 2) => select (same_way e w (first (second s))) {0, select (first s) {0, 1, 2}}
+def later : Late -> Late -> Late := fun (x : Late) => fun (y : Late) => select x {y, select y {1, 1, 2, 3}, select y {2, 2, 2, 3}, 3}
+
+-- The number of frames that wait on a way, from the two values above, and the test against the cap of the queue.
+def held : Late -> Late -> Fin 3 := fun (x : Late) => fun (y : Late) => let c : Fin 3 := select y {1, 2, 2, 2} in select x {select y {0, 1, 1, 1}, c, c, c}
+def filled : Queue -> Fin 3 -> Bool := fun (q : Queue) => fun (c : Fin 3) => let a : Bool := same_number 257 q 0 in let b : Bool := select a {same_number 257 q 1, true} in select c {a, b, select b {same_number 257 q 2, true}}

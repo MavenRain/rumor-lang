@@ -1,0 +1,27 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2, draws_4)
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/lossy.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- The edges of the tables: 13 and 51 marks for a loss, and the first draw of each delay.
+def Edges : Type := Product (Product (Marks 2) (Marks 2)) (Delays 8)
+def edges : Edges := pair (pair (table (fun (i : Fin 2) => nth percent_5 (select i {12, 13}))) (table (fun (i : Fin 2) => nth percent_20 (select i {50, 51})))) (table (fun (i : Fin 8) => nth up_to_3 (select i {0, 64, 65, 128, 129, 192, 193, 256})))
+def one_zero : Marks 2 := table (fun (i : Fin 2) => select i {1, 0})
+def steps_8 : Delays 8 := table (fun (i : Fin 8) => select i {0, 0, 1, 1, 2, 2, 3, 3})
+law odds_edges : Path Edges edges (pair (pair one_zero one_zero) steps_8) := refl
+-- The whole tables of a loss: 0, 13 and 51 marks, and no other mark. The lists here are cut at other places than in the library.
+def Tables : Type := Product (Marks 257) (Product (Marks 257) (Marks 257))
+law all_marks : Path Tables (pair percent_0 (pair percent_5 percent_20)) (pair (table (fun (i : Fin 257) => 0)) (pair (concat (concat (marks 10 1) (marks 3 1)) (concat (marks 44 0) (marks 200 0))) (concat (concat (marks 50 1) (marks 1 1)) (concat (marks 6 0) (marks 200 0))))) := refl
+-- The second draw gives the delay. Here the first draw would give 0 steps.
+law delay_from_draw_2 : Path Fate (first (weather draws_2 (pair percent_0 up_to_3) (pair 2 3))) (inr 3) := refl
+-- A table with one delay gives a fate with that delay.
+def drawn : carrier (mod 5) -> Fate := fun (c : carrier (mod 5)) => first (weather draws_2 (pair percent_0 (delays 257 c)) (pair 2 3))
+def fates : List 4 Fate := cons (drawn 0) (cons (drawn 1) (cons (drawn 2) (cons (drawn 3) nil)))
+law fate_of_delay : Path (List 4 Fate) fates (cons (inr 0) (cons (inr 1) (cons (inr 2) (cons (inr 3) nil)))) := refl
+-- The fates depend only on the seed of the schedule and the number of the step: two steps take four draws.
+law seed_after : Path Seed (second (second (second (half learn_2 draws_2 loss_5 (plan 0) (plan 1) (outset (pair 2 3)))))) (second (draws_4 (pair 2 3))) := refl
+-- A frame that is lost while its queue is full is lost.
+law lost_when_full : Path Kind (kind_of true true (inl unit) 1) gone := refl

@@ -1,0 +1,28 @@
+import "coding.rumor"
+import "span_type.rumor" (Word)
+import "settle.rumor" (Count)
+import "graph.rumor"
+import "run.rumor"
+-- Moments: what happens in one step of a run with loss, delay and queues.
+
+-- A row on its way, and the rank of the receiver after the row arrived.
+def Frame (e : Size) (k : Size) : Type := Product (Way e) (Word k)
+def Arrival (e : Size) (k : Size) : Type := Product (Frame e k) (Count k)
+
+-- The act on the way of a step: closed, arrived, lost, waits for 1, 2 or 3 steps, or a full queue.
+def Act (e : Size) (k : Size) : Type := Sum Unit (Sum (Arrival e k) (Sum (Frame e k) (Sum (Product (Frame e k) (Fin 3)) (Frame e k))))
+
+-- The frames that land before the act, by age. The first place is for a frame that was sent 3 steps before, the last for 1 step before.
+def Landing (e : Size) (k : Size) : Type := Option (Arrival e k)
+def Landings (e : Size) (k : Size) : Type := Product (Landing e k) (Product (Landing e k) (Landing e k))
+def Moment (e : Size) (k : Size) : Type := Product (Landings e k) (Act e k)
+
+-- The act without its frame. A run gives small parts to a reader, and the reader makes the part of the log.
+def Kind : Type := Sum Unit (Sum Unit (Sum Unit (Sum (Fin 3) Unit)))
+def Reader (e : Size) (k : Size) : Type -> Type := fun (A : Type) => Landings e k -> Kind -> Arrival e k -> A
+def moment_of (e : Size) (k : Size) : Landings e k -> Kind -> Arrival e k -> Moment e k := fun (l : Landings e k) => fun (c : Kind) => fun (a : Arrival e k) =>
+  pair l (select c {inl unit, inr (inl a), inr (inr (inl (first a))), inr (inr (inr (inl (pair (first a) 0)))), inr (inr (inr (inl (pair (first a) 1)))), inr (inr (inr (inl (pair (first a) 2)))), inr (inr (inr (inr (first a))))})
+
+-- The event of a run without loss. It gives none for a frame that did not arrive in its step, and it does not see a landing.
+def event_of (e : Size) : Landings e 2 -> Kind -> Arrival e 2 -> Event e := fun (l : Landings e 2) => fun (c : Kind) => fun (a : Arrival e 2) =>
+  select c {none, some (pair (first (first a)) (pair (second (first a)) (second a))), none, none, none, none, none}

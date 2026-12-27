@@ -1,0 +1,18 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- One step on edge 0. A frame that is lost with 13 marks of 257: no row for the receiver, and the seed of the sender moves.
+-- The schedule takes its two draws in each step, also for a lost frame.
+law lost_frame : Path Book (book_of learn_2 draws_2 loss_5 scene_1 (pair 1 12)) (pair lost_shot (two_draws (pair 1 12))) := refl
+-- 51 marks lose a frame that 13 marks deliver.
+law lost_20 : Path Book (book_of learn_2 draws_2 loss_20 scene_1 (pair 2 3)) (pair lost_shot (two_draws (pair 2 3))) := refl
+law came_5 : Path Book (book_of learn_2 draws_2 loss_5 scene_1 (pair 2 3)) (pair came_shot (two_draws (pair 2 3))) := refl
+-- A closed way changes no peer, and the schedule still takes its two draws. One end that has cut the edge is enough.
+law closed_way : Path Book (book_of learn_2 draws_2 calm scene_cut (pair 1 12)) (pair no_shot (two_draws (pair 1 12))) := refl
+law closed_sender : Path Book (book_of learn_2 draws_2 calm scene_shut (pair 1 12)) (pair no_shot (two_draws (pair 1 12))) := refl
+-- The edge comes before the fate: if the fate of a closed way is a loss, the act is closed and not lost.
+law closed_lost : Path Book (book_of learn_2 draws_2 loss_5 scene_cut (pair 1 12)) (pair no_shot (two_draws (pair 1 12))) := refl
+-- An edge in the mesh is not enough: both ends must subscribe.
+law quiet_receiver : Path Book (book_of learn_2 draws_2 calm scene_quiet (pair 1 12)) (pair no_shot (two_draws (pair 1 12))) := refl
+law quiet_sender : Path Book (book_of learn_2 draws_2 calm scene_mute (pair 1 12)) (pair no_shot (two_draws (pair 1 12))) := refl

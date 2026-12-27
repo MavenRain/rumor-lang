@@ -138,7 +138,7 @@ S5_FAMILY_NAMES := $(patsubst $(S5_FAMILY)/%.expected,%,$(wildcard $(S5_FAMILY)/
 S5_FAMILY_VALID := $(patsubst %,$(S5)/family-%.valid,$(filter-out $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 S5_FAMILY_REFUSED := $(patsubst %,$(S5)/family-%.refused,$(filter $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding s7-gossip clean
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding s7-gossip s8-run clean
 
 build: $(LANGC)
 
@@ -2222,6 +2222,78 @@ $(S7_QUERY)/many.ok: $(S7_QUERY)/edge.db $(S7_QUERY_IN)/many.cases $(S7_QUERY_IN
 	cmp $@.out $@.want
 	$(s4_passed)
 	touch $@
+
+# The runs with loss: laws and refused programs, in the form of s7-gossip. The
+# scenes use the scene of S7. The target check does not start this one yet.
+S8_RUN := $(BUILD)/s8/run
+S8_RUN_IN := test/s8/run
+S8_RUN_FILES := $(wildcard $(S8_RUN_IN)/*.rumor)
+S8_RUN_LAWS := $(patsubst $(S8_RUN_IN)/%.rumor,$(S8_RUN)/%.laws,$(S8_RUN_FILES))
+S8_RUN_CASES := $(wildcard $(S8_RUN_IN)/refused-*.cases)
+S8_RUN_REFUSED := $(patsubst $(S8_RUN_IN)/%.cases,$(S8_RUN)/%.refused,$(S8_RUN_CASES))
+S8_RUN_USES := $(S8_RUN_IN) $(S8_RUN_FILES) $(S7_GOSSIP_IN)/run_scene.rumor $(S7_STD)
+
+s8-run: $(S8_RUN)/laws.ok $(S8_RUN)/refused.ok
+	@echo "s8 run: ok"
+
+$(S8_RUN):
+	mkdir -p $@
+
+$(S8_RUN_LAWS): $(S8_RUN)/%.laws: $(S8_RUN_IN)/%.rumor $(S8_RUN_USES) $(LANGC) Makefile | $(S8_RUN)
+	@$(LANGC) check --json $< > $@.json 2> $@.err || { echo "wrong: $<"; cut -c 1-200 $@.err; exit 1; }
+	@test ! -s $@.err
+	@grep -q '"ok":true,' $@.json
+	@sed -n 's/.*"laws_discharged":\([0-9][0-9]*\),.*/\1/p' $@.json > $@.count
+	@test -s $@.count
+	@mv $@.count $@
+
+# Each program is written in build/s8/run, and its imports start there.
+$(S8_RUN_REFUSED): $(S8_RUN)/%.refused: $(S8_RUN_IN)/%.cases $(S8_RUN_USES) $(LANGC) Makefile | $(S8_RUN)
+	@for f in 1 3-; do cut -d '|' -f $$f $< | LC_ALL=C sort | uniq -d; done > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a name or a program two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		name=$${row%%|*}; row=$${row#*|}; want=$${row%%|*}; program=$${row#*|}; \
+		all=$$((all + 1)); \
+		case "$$name" in *[![:space:]]*) ;; *) echo "wrong: $< line $$all needs a name"; exit 1;; esac; \
+		if test -z "$$want" || test -z "$$program" || test "$$row" = "$$program"; then \
+			echo "wrong: $< line $$all needs an error and a program"; exit 1; \
+		fi; \
+		printf '%b\n' "$$program" > $(S8_RUN)/$*.rumor; \
+		printf '%s\n' "$$want" > $@.want; \
+		$(LANGC) check --json $(S8_RUN)/$*.rumor > $@.json 2> $@.err; \
+		if test $$? -ne 1 || ! cmp -s $@.err $@.want; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$name"; cut -c 1-200 $@.err; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s8 $*: $$all cases, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+# The form of laws.expected and refused.expected is the one of s7-gossip. The
+# arguments are the names, the ending of the results and the word to print.
+define s8_counts
+@printf '%s\n' $(1) | LC_ALL=C sort > $@.files
+@cut -d ' ' -f 1 $< | LC_ALL=C sort > $@.names
+@diff $@.files $@.names || { echo "wrong: $< needs one line for each file"; exit 1; }
+@all=0; sum=0; bad=0; while read -r file want || test -n "$$file"; do \
+	all=$$((all + 1)); \
+	got=$$(cat $(S8_RUN)/$${file%.*}.$(2)); \
+	sum=$$((sum + got)); \
+	if test "$$got" != "$$want"; then \
+		bad=$$((bad + 1)); echo "wrong: $$file has $$got $(3) and not $$want"; \
+	fi; \
+done < $<; \
+echo "s8 run: $$all files, $$sum $(3), $$bad wrong"; \
+test $$all -gt 0 && test $$bad -eq 0
+@touch $@
+endef
+
+$(S8_RUN)/laws.ok: $(S8_RUN_IN)/laws.expected $(S8_RUN_IN) $(S8_RUN_LAWS) Makefile
+	$(call s8_counts,$(notdir $(S8_RUN_FILES)),laws,laws)
+
+$(S8_RUN)/refused.ok: $(S8_RUN_IN)/refused.expected $(S8_RUN_IN) $(S8_RUN_REFUSED) Makefile
+	$(call s8_counts,$(notdir $(S8_RUN_CASES)),refused,refused programs)
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
 # use s4_add_all, s4_want, s4_state and s4_update.

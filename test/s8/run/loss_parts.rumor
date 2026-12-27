@@ -1,0 +1,34 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span, Word, Learn, learn_2)
+import "../../../std/settle.rumor" (both, Count)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+-- One step from three parts that read one peer each. A host can run the parts and keep the peers itself.
+def ready_at (e : Size) (g : Size) : Edge e -> Peer e g 2 -> Bool := fun (x : Edge e) => fun (p : Peer e g 2) => both (live e (mesh_of e g 2 p) x) (subscribed e g 2 p)
+def send_2 (e : Size) (g : Size) : Draws 2 -> Peer e g 2 -> Product (Word 2) (Peer e g 2) := fun (draw : Draws 2) => fun (p : Peer e g 2) =>
+  let d : Product (Vec 2) Seed := draw (seed_of e g 2 p) in pair (combined (first d) (knowledge e g 2 p)) (pair (first p) (pair (first (second p)) (pair (first (second (second p))) (second d))))
+def accept_2 (e : Size) (g : Size) : Learn 2 -> Word 2 -> Peer e g 2 -> Product (Count 2) (Peer e g 2) := fun (learn : Learn 2) => fun (r : Word 2) => fun (q : Peer e g 2) =>
+  let T : Span 2 := learn (knowledge e g 2 q) r in pair (rank_2 T) (pair (pair (first (first q)) T) (second q))
+-- The part of the host on edge 0, while no frame waits. It draws the fate, asks both ends and sends. It delivers a frame only if the fate is 0 steps.
+def book_of_parts : Learn 2 -> Draws 2 -> Weather -> Crowd 4 4 1 -> Seed -> Book := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (C : Crowd 4 4 1) => fun (z : Seed) =>
+  let x : Product Fate Seed := sky z in let p : Peer 4 1 2 := C 0 in let q : Peer 4 1 2 := C 1 in
+  let t : Trace := select (both (ready_at 4 1 0 p) (ready_at 4 1 0 q)) {pair (inl unit) (pair (knowledge 4 1 2 q) (seed_of 4 1 2 p)),
+    let s : Product (Word 2) (Peer 4 1 2) := send_2 4 1 draw p in
+    let f : Frame 4 2 := pair (along 4 0) (first s) in
+    let r : Product (Count 2) (Peer 4 1 2) := accept_2 4 1 learn (first s) q in
+    let away : Product (Span 2) Seed := pair (knowledge 4 1 2 q) (seed_of 4 1 2 (second s)) in
+    select (first x) {pair (inr (inr (inl f))) away, pair (inr (inl (pair f (first r)))) (pair (knowledge 4 1 2 (second r)) (seed_of 4 1 2 (second s))), pair (inr (inr (inr (inl (pair f 0))))) away, pair (inr (inr (inr (inl (pair f 1))))) away, pair (inr (inr (inr (inl (pair f 2))))) away}} in
+  pair t (second x)
+-- The parts give the act, the span and the seeds of the step of the library: for a frame that arrives, for a lost frame and for a closed way.
+law parts_came : Path Book (book_of_parts learn_2 draws_2 loss_5 scene_1 (pair 2 3)) (book_of learn_2 draws_2 loss_5 scene_1 (pair 2 3)) := refl
+law parts_lost : Path Book (book_of_parts learn_2 draws_2 loss_5 scene_1 (pair 1 12)) (book_of learn_2 draws_2 loss_5 scene_1 (pair 1 12)) := refl
+law parts_closed : Path Book (book_of_parts learn_2 draws_2 calm scene_cut (pair 1 12)) (book_of learn_2 draws_2 calm scene_cut (pair 1 12)) := refl
+-- The parts ask for the subscription of both ends, as the step does.
+law parts_quiet : Path Book (book_of_parts learn_2 draws_2 calm scene_quiet (pair 1 12)) (book_of learn_2 draws_2 calm scene_quiet (pair 1 12)) := refl
+law parts_mute : Path Book (book_of_parts learn_2 draws_2 calm scene_mute (pair 1 12)) (book_of learn_2 draws_2 calm scene_mute (pair 1 12)) := refl

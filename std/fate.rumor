@@ -1,0 +1,27 @@
+import "coding.rumor"
+import "draw.rumor" (Seed, Draws)
+-- Fates: a frame is lost, or it arrives after 0 to 3 steps. Two draws of the seed of the schedule give the fate of one step.
+
+def Late : Type := Fin 4
+def Fate : Type := Sum Unit Late
+
+-- Tables with one place for each value of a draw. The marks are values modulo 3, the delays are values modulo 5.
+def Marks (n : Size) : Type := carrier (power n (mod 3))
+def marks (n : Size) : carrier (mod 3) -> Marks n := fun (c : carrier (mod 3)) => table (fun (i : Fin n) => c)
+def Delays (n : Size) : Type := carrier (power n (mod 5))
+def delays (n : Size) : carrier (mod 5) -> Delays n := fun (c : carrier (mod 5)) => table (fun (i : Fin n) => c)
+def Odds : Type := Product (Marks 257) (Delays 257)
+
+-- 0, 13 or 51 marks of 257: a loss of 0, near 5 or near 20 percent.
+def percent_0 : Marks 257 := marks 257 0
+def percent_5 : Marks 257 := concat (marks 13 1) (marks 244 0)
+def percent_20 : Marks 257 := concat (marks 51 1) (marks 206 0)
+
+-- No delay, or 0 to 3 steps with 65, 64, 64 and 64 places.
+def at_once : Delays 257 := delays 257 0
+def up_to_3 : Delays 257 := concat (concat (delays 65 0) (delays 64 1)) (concat (delays 64 2) (delays 64 3))
+
+-- The fate of one step and the next seed of the schedule. The first draw is for the loss, the second for the delay.
+def Weather : Type := Seed -> Product Fate Seed
+def weather : Draws 2 -> Odds -> Weather := fun (draw : Draws 2) => fun (o : Odds) => fun (z : Seed) => let d : Product (Vec 2) Seed := draw z in
+  pair (select (index (nth (first o) (index (nth (first d) 0)))) {inr (select (index (nth (second o) (index (nth (first d) 1)))) {0, 1, 2, 3, 3}), inl unit, inl unit}) (second d)
