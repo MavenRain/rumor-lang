@@ -1,0 +1,56 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span, Word, Learn, nothing)
+import "../../../std/draw.rumor" (Seed, Draws, draws_4)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+-- Scenes for 4 messages on ring 4, in the form of the scenes for 2 messages. The weathers are those of the other scenes: a fate takes
+-- two draws for each size of a row. No finished run stands here.
+def row_4 : F -> F -> F -> F -> Word 4 := fun (a : F) => fun (b : F) => fun (c : F) => fun (d : F) => table (fun (j : Fin 4) => select j {a, b, c, d})
+def vacant_4 : Arrival 4 4 := pair (pair (along 4 0) (row_4 0 0 0 0)) 0
+def still_4 : Flight 4 4 := still 4 4 (first vacant_4)
+def four_draws : Seed -> Seed := fun (z : Seed) => second (draws_4 z)
+
+-- Peer 0 knows a span, the other peers know nothing. Each peer subscribes and has all edges on.
+def peer_4 : Span 4 -> Peer 4 1 4 := fun (S : Span 4) => pair (pair (first (topic 1 4 2)) S) (pair true (pair joined_4 (pair 1 1)))
+def crew_from : Span 4 -> Crew 4 4 1 4 := fun (S : Span 4) => fun (i : Vertex 4) => select i {peer_4 S, peer_4 (nothing 4), peer_4 (nothing 4), peer_4 (nothing 4)}
+def outset_4 : Span 4 -> Seed -> Rest 4 1 4 := fun (S : Span 4) => fun (z : Seed) => rest_of 4 1 4 (crew_from S) still_4 z
+
+-- The first two rows that peer 0 sends when it knows all 4 messages: the first one on edge 0, the second one on edge 3.
+def wide_shot : Frame 4 4 := pair (along 4 0) (row_4 173 230 216 202)
+def wide_back : Frame 4 4 := pair (back 4 3) (row_4 120 84 132 108)
+def arrives_4 : Frame 4 4 -> Count 4 -> Act 4 4 := fun (f : Frame 4 4) => fun (c : Count 4) => inr (inl (pair f c))
+def loses_4 : Frame 4 4 -> Act 4 4 := fun (f : Frame 4 4) => inr (inr (inl f))
+def waits_4 : Frame 4 4 -> Fin 3 -> Act 4 4 := fun (f : Frame 4 4) => fun (d : Fin 3) => inr (inr (inr (inl (pair f d))))
+def fulls_4 : Frame 4 4 -> Act 4 4 := fun (f : Frame 4 4) => inr (inr (inr (inr f)))
+def quiet_4 : Landings 4 4 := pair none (pair none none)
+
+-- One step on edge 0: its act, the span of the receiver, the seed of the sender, the seed of the schedule.
+def Trace_4 : Type := Product (Act 4 4) (Product (Span 4) Seed)
+def Book_4 : Type := Product Trace_4 Seed
+def turn_wide : (R : Type) -> Learn 4 -> Draws 4 -> Wire -> Weather -> Way 4 -> Crew 4 4 1 4 -> Flight 4 4 -> Seed -> Go 4 4 1 4 R -> R := fun (R : Type) => fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => turn 4 1 4 R vacant_4 learn rank_4 draw combined_4 (ring_4 wire)
+def book_4 : Learn 4 -> Draws 4 -> Wire -> Weather -> Rest 4 1 4 -> Book_4 := fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => fun (sky : Weather) => fun (s : Rest 4 1 4) =>
+  turn_wide Book_4 learn draw wire sky (along 4 0) (crew_of 4 1 4 s) (first (second s)) (second (second s)) (fun (C : Crew 4 4 1 4) => fun (F : Flight 4 4) => fun (z : Seed) => fun (l : Landings 4 4) => fun (c : Kind) => fun (a : Arrival 4 4) =>
+  pair (pair (second (moment_of 4 4 l c a)) (pair (knowledge 4 1 4 (C 1)) (seed_of 4 1 4 (C 0)))) z)
+
+-- Two steps, and four steps in two parts, from a state to a state.
+def Half_4 : Type := Product (Product (Moment 4 4) (Moment 4 4)) (Rest 4 1 4)
+def half_4 : Learn 4 -> Draws 4 -> Wire -> Weather -> Way 4 -> Way 4 -> Rest 4 1 4 -> Half_4 := fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => fun (sky : Weather) => fun (v : Way 4) => fun (w : Way 4) => fun (s : Rest 4 1 4) =>
+  turn_wide Half_4 learn draw wire sky v (crew_of 4 1 4 s) (first (second s)) (second (second s)) (fun (C_1 : Crew 4 4 1 4) => fun (F_1 : Flight 4 4) => fun (z_1 : Seed) => fun (l_1 : Landings 4 4) => fun (k_1 : Kind) => fun (a_1 : Arrival 4 4) =>
+  turn_wide Half_4 learn draw wire sky w C_1 F_1 z_1 (fun (C_2 : Crew 4 4 1 4) => fun (F_2 : Flight 4 4) => fun (z_2 : Seed) => fun (l_2 : Landings 4 4) => fun (k_2 : Kind) => fun (a_2 : Arrival 4 4) =>
+  pair (pair (moment_of 4 4 l_1 k_1 a_1) (moment_of 4 4 l_2 k_2 a_2)) (rest_of 4 1 4 C_2 F_2 z_2)))
+def Moments_4 : Type := List 4 (Moment 4 4)
+def moments_4 : Moment 4 4 -> Moment 4 4 -> Moment 4 4 -> Moment 4 4 -> Moments_4 := fun (a : Moment 4 4) => fun (b : Moment 4 4) => fun (c : Moment 4 4) => fun (d : Moment 4 4) => cons a (cons b (cons c (cons d nil)))
+def Leg_4 : Type := Product Moments_4 (Rest 4 1 4)
+def leg_4 : Learn 4 -> Draws 4 -> Wire -> Weather -> Schedule 4 4 -> Rest 4 1 4 -> Leg_4 := fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => fun (sky : Weather) => fun (p : Schedule 4 4) => fun (s : Rest 4 1 4) =>
+  let a : Half_4 := half_4 learn draw wire sky (p 0) (p 1) s in
+  let b : Half_4 := half_4 learn draw wire sky (p 2) (p 3) (second a) in
+  pair (moments_4 (first (first a)) (second (first a)) (first (first b)) (second (first b))) (second b)

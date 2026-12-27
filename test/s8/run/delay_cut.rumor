@@ -1,0 +1,8 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/moment.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- The state holds the frames that wait: a run that is cut after two steps, with two frames that wait, gives the log of four steps.
+-- Both sides run the library. The log itself is in delay_frame.
+law cut_waiting : Path Moments (cut_4 learn_2 draws_2 slow kept (pair 2 3)) (four_2 (Moment 4 2) Moments four_moments (moment_of 4 2) learn_2 draws_2 slow (pair 2 3)) := refl

@@ -1,0 +1,15 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (nothing, learn_4)
+import "../../../std/draw.rumor" (draws_4)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_four.rumor"
+-- 4 messages. With a cap of 0 a frame with a delay meets a full queue: the receiver gets no row, and the seeds move.
+law four_full : Path Book_4 (book_4 learn_4 draws_4 cap_0 slow (outset_4 unit_4 (pair 2 3))) (pair (pair (fulls_4 wide_shot) (pair (nothing 4) (four_draws (pair 1 1)))) (two_draws (pair 2 3))) := refl
+-- Four steps with delays of 3, 2, 3 and 1 steps. The frames of the steps 1 and 2 land in step 4, each with the row of its send.
+law four_late : Path Moments_4 (first (leg_4 learn_4 draws_4 plain slow plan (outset_4 unit_4 (pair 2 3))))
+  (moments_4 (pair quiet_4 (waits_4 wide_shot 2)) (pair quiet_4 (waits_4 wide_back 1)) (pair quiet_4 (waits_4 (pair (along 4 1) (row_4 0 0 0 0)) 2))
+    (pair (pair (some (pair wide_shot 1)) (pair (some (pair wide_back 1)) none)) (waits_4 (pair (along 4 2) (row_4 0 0 0 0)) 0))) := refl

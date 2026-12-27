@@ -1,0 +1,10 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_4)
+import "../../../std/draw.rumor" (draws_4)
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_four.rumor"
+import "scene_size.rumor"
+-- The same claim as each_closed for 4 messages. This law compares the library with itself.
+law each_closed_4 : Path Leg_4 (leg_4 learn_4 draws_4 cap_1 slow_20 rush (outset_4 unit_4 (pair 2 10))) (each_by_4 learn_4 draws_4 cap_1 slow_20 rush (outset_4 unit_4 (pair 2 10))) := refl

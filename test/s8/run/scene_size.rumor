@@ -1,0 +1,63 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Learn)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_four.rumor"
+-- Scenes for the size laws, on ring 4. A state is data, so a law can start at a closed state. No finished run stands here.
+-- Two steps and four steps from a state to a state, on the schedule of S7.
+def on_2 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (s : Rest 4 1 2) => second (half learn draw sky (plan 0) (plan 1) s)
+def on_4 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (s : Rest 4 1 2) => second (half learn draw sky (plan 2) (plan 3) (on_2 learn draw sky s))
+-- The same steps of S7, from peers to peers.
+def past_2 : Learn 2 -> Draws 2 -> Crowd 4 4 1 -> Crowd 4 4 1 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (C : Crowd 4 4 1) => next_by 1 learn draw (ring_4 plain) (plan 1) (next_by 1 learn draw (ring_4 plain) (plan 0) C)
+def past_4 : Learn 2 -> Draws 2 -> Crowd 4 4 1 -> Crowd 4 4 1 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (C : Crowd 4 4 1) => next_by 1 learn draw (ring_4 plain) (plan 3) (next_by 1 learn draw (ring_4 plain) (plan 2) (past_2 learn draw C))
+-- The size and link laws compare the peers with S7 after each group of four steps.
+-- The log laws also check the waiting frames and the schedule seed at the start of each group after the first.
+def after_4 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => on_4 learn draw sky (outset (pair 1 12))
+def after_8 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => let s : Rest 4 1 2 := after_4 learn draw sky in on_4 learn draw sky s
+def after_12 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => let s : Rest 4 1 2 := after_8 learn draw sky in on_4 learn draw sky s
+def after_16 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => let s : Rest 4 1 2 := after_12 learn draw sky in on_4 learn draw sky s
+def after_20 : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => let s : Rest 4 1 2 := after_16 learn draw sky in on_4 learn draw sky s
+-- Each step takes two schedule draws. Count them without running the network.
+def four_ticks : Seed -> Seed := fun (z : Seed) => two_draws (two_draws (two_draws (two_draws z)))
+def clock_4 : Seed := four_ticks (pair 1 12)
+def clock_8 : Seed := four_ticks clock_4
+def clock_12 : Seed := four_ticks clock_8
+def clock_16 : Seed := four_ticks clock_12
+def clock_20 : Seed := four_ticks clock_16
+def clock_24 : Seed := four_ticks clock_20
+-- The flight and schedule seed at the start, then the four events of S7.
+def LogWindow : Type := Product (Product (Flight 4 2) Seed) Log
+def log_on : Learn 2 -> Draws 2 -> Weather -> Rest 4 1 2 -> Log := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (s : Rest 4 1 2) =>
+  four_turns 4 1 2 (Event 4) Log four_events (event_of 4) vacant_2 learn rank_2 draw combined (ring_4 plain) sky plan (crew_of 4 1 2 s) (first (second s)) (second (second s))
+-- Each frame is lost. The refused programs of the log laws use it.
+def all_lost : Weather := weather draws_2 (pair (marks 257 1) at_once)
+
+-- Four steps, with a state that is closed after each step.
+def each_by : Learn 2 -> Draws 2 -> Wire -> Weather -> Schedule 4 4 -> Rest 4 1 2 -> Leg := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (wire : Wire) => fun (sky : Weather) => fun (p : Schedule 4 4) => fun (s : Rest 4 1 2) =>
+  let a : Stage := stage_by learn draw wire sky (p 0) s in
+  let b : Stage := stage_by learn draw wire sky (p 1) (second a) in
+  let c : Stage := stage_by learn draw wire sky (p 2) (second b) in
+  let d : Stage := stage_by learn draw wire sky (p 3) (second c) in
+  pair (four_moments (first a) (first b) (first c) (first d)) (second d)
+
+-- The same for 4 messages.
+def Stage_4 : Type := Product (Moment 4 4) (Rest 4 1 4)
+def stage_4_by : Learn 4 -> Draws 4 -> Wire -> Weather -> Way 4 -> Rest 4 1 4 -> Stage_4 := fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => fun (sky : Weather) => fun (w : Way 4) => fun (s : Rest 4 1 4) =>
+  turn_wide Stage_4 learn draw wire sky w (crew_of 4 1 4 s) (first (second s)) (second (second s)) (fun (C : Crew 4 4 1 4) => fun (F : Flight 4 4) => fun (z : Seed) => fun (l : Landings 4 4) => fun (c : Kind) => fun (a : Arrival 4 4) =>
+  pair (moment_of 4 4 l c a) (rest_of 4 1 4 C F z))
+def each_by_4 : Learn 4 -> Draws 4 -> Wire -> Weather -> Schedule 4 4 -> Rest 4 1 4 -> Leg_4 := fun (learn : Learn 4) => fun (draw : Draws 4) => fun (wire : Wire) => fun (sky : Weather) => fun (p : Schedule 4 4) => fun (s : Rest 4 1 4) =>
+  let a : Stage_4 := stage_4_by learn draw wire sky (p 0) s in
+  let b : Stage_4 := stage_4_by learn draw wire sky (p 1) (second a) in
+  let c : Stage_4 := stage_4_by learn draw wire sky (p 2) (second b) in
+  let d : Stage_4 := stage_4_by learn draw wire sky (p 3) (second c) in
+  pair (moments_4 (first a) (first b) (first c) (first d)) (second d)

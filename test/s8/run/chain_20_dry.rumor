@@ -1,0 +1,10 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "chain_20_log.rumor"
+-- The drain after step 12.
+law link_20_dry : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 cap_1) state_20_3) dry_20 := refl

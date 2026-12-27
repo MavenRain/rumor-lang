@@ -1,0 +1,18 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_shape.rumor"
+-- One step on grid 2 by 3: the frame of edge 4 waits for 3 steps.
+law grid_waiting : Path (Moment 7 2) (first (stage_grid learn_2 draws_2 slow (along 7 4) (outset_grid (pair 2 3)))) (pair (quiet_at 7) (waits_at 7 (pair (along 7 4) (row 173 230)) 2)) := refl
+-- Four steps with loss 20 percent and delays up to 3 steps. The frame to peer 1 is lost, so peer 1 sends a zero row in step 3.
+-- Peer 3 reduces the row that lands in step 3 to (1, 227). In step 4 it sends 173 times the reduced row, modulo 257.
+law grid_log : Path (Log_at 7) (first (walk_grid learn_2 draws_2 slow_20 tour_grid (outset_grid (pair 2 10))))
+  (log_at 7 (pair (quiet_at 7) (loses_at 7 (pair (along 7 0) (row 173 230)))) (pair (quiet_at 7) (waits_at 7 (pair (along 7 4) (row 216 202)) 0))
+    (pair (lands_at 7 (pair (along 7 4) (row 216 202)) 1) (waits_at 7 (pair (along 7 5) (row 0 0)) 1))
+    (pair (quiet_at 7) (waits_at 7 (pair (along 7 2) (row 173 207)) 2))) := refl

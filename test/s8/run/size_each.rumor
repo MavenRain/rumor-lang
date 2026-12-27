@@ -1,0 +1,9 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/lossy_run.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_size.rumor"
+-- Four steps with loss, delays and a cap: a state that is closed after each step changes no part of the log and not the last state.
+-- This law compares the library with itself.
+law each_closed : Path Leg (leg learn_2 draws_2 cap_1 slow_20 rush (outset (pair 1 12))) (each_by learn_2 draws_2 cap_1 slow_20 rush (outset (pair 1 12))) := refl

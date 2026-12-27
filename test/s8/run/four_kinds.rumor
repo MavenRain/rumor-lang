@@ -1,0 +1,18 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_4)
+import "../../../std/draw.rumor" (draws_2, draws_4)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_four.rumor"
+-- Four steps with 4 messages and a cap of 1: waits, a full queue, arrives without delay, a late landing and lost.
+-- From seed (1, 1) the two draws of the steps are 173 230, 216 202, 120 84 and 132 108. The tables lose the draws 128 to 135 and give
+-- a delay of 3 steps from 128 on. In step 4 peer 1 sends only the row of the landing, so the frame of step 2 gave it no row.
+def gusts : Weather := weather draws_2 (pair (concat (marks 128 0) (concat (marks 8 1) (marks 121 0))) (concat (delays 128 0) (delays 129 3)))
+law four_fates : Path Moments_4 (first (leg_4 learn_4 draws_4 cap_1 gusts rush (outset_4 unit_4 (pair 1 1))))
+  (moments_4 (pair quiet_4 (waits_4 wide_shot 2)) (pair quiet_4 (fulls_4 (pair (along 4 0) (row_4 120 84 132 108))))
+    (pair quiet_4 (arrives_4 (pair (back 4 3) (row_4 120 252 241 253)) 1))
+    (pair (pair (some (pair wide_shot 1)) (pair none none)) (loses_4 (pair (along 4 1) (row_4 173 230 216 202))))) := refl

@@ -1,0 +1,15 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_4)
+import "../../../std/draw.rumor" (draws_4)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_four.rumor"
+-- Four steps with 4 messages, a cap of 1, loss 20 percent and delays up to 3 steps: lost, waits, a landing and waits, waits.
+-- In step 4 peer 1 sends a multiple of the only row it knows, which landed in step 3.
+law four_run : Path Moments_4 (first (leg_4 learn_4 draws_4 cap_1 slow_20 rush (outset_4 unit_4 (pair 2 10))))
+  (moments_4 (pair quiet_4 (loses_4 wide_shot)) (pair quiet_4 (waits_4 (pair (along 4 0) (row_4 120 84 132 108)) 0))
+    (pair (pair none (pair none (some (pair (pair (along 4 0) (row_4 120 84 132 108)) 1)))) (waits_4 (pair (back 4 3) (row_4 120 252 241 253)) 1))
+    (pair quiet_4 (waits_4 (pair (along 4 1) (row_4 173 44 216 130)) 2))) := refl

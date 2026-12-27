@@ -1,0 +1,11 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_shape.rumor"
+-- Four steps on grid 2 by 3 without loss and delay leave the same peers as four steps of S7.
+-- The two sides go through held_6. The law six_apart says that it keeps each peer in its place.
+law far_grid_4 : Path (Six 7 1 2) (first (second (walk_grid learn_2 draws_2 calm tour_grid (outset_grid (pair 1 12))))) (six 7 1 2 (old_four 6 7 (held_6 7 1 2) learn_2 draws_2 (grid_2_3 plain) tour_grid crew_grid)) := refl

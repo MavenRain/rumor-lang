@@ -1,0 +1,19 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_shape.rumor"
+-- One step on ring 8, back over edge 7: peer 0 sends to peer 7, and the frame is lost. The log has the way and the row.
+def crew_ring : Crew 8 8 1 2 := let p : Peer 8 1 2 := ready_by 8 0 1 2 7 in fun (i : Vertex 8) => select i {with_unit 8 p, p, p, p, p, p, p, p}
+law ring_lost : Path (Moment 8 2) (turn_8 8 1 2 (Moment 8 2) (vacant_at 8 (along 8 0)) learn_2 rank_2 draws_2 combined (ring_8 plain) loss_5 (back 8 7) crew_ring (still 8 2 (first (vacant_at 8 (along 8 0)))) (pair 1 12)
+  (fun (C : Crew 8 8 1 2) => fun (F : Flight 8 2) => fun (z : Seed) => fun (l : Landings 8 2) => fun (c : Kind) => fun (a : Arrival 8 2) => moment_of 8 2 l c a)) (pair (quiet_at 8) (loses_at 8 (pair (back 8 7) (row 173 230)))) := refl

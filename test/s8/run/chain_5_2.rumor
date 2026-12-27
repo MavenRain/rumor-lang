@@ -1,0 +1,7 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "scene.rumor"
+import "scene_queue.rumor"
+import "chain_5_log.rumor"
+-- The steps 5 to 8, from the state after step 4.
+law link_5_2 : Path Leg (leg learn_2 draws_2 cap_1 slow_5 rush state_5_1) (pair log_5_2 state_5_2) := refl

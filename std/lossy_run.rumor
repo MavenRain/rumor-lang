@@ -8,7 +8,7 @@ import "fate.rumor"
 import "moment.rumor"
 import "queue.rumor"
 import "lossy.rumor"
--- Runs with loss, for 4 and for 8 peers. The state of a run is data: the peers, the frames that wait, the seed of the schedule.
+-- Runs with loss, for 4, 6 and 8 peers. The state of a run is data: the peers, the frames that wait, the seed of the schedule.
 
 -- 4 peers.
 def Duo (e : Size) (g : Size) (k : Size) : Type := Product (Peer e g k) (Peer e g k)
@@ -28,6 +28,24 @@ def four_turns (e : Size) (g : Size) (k : Size) : (A : Type) -> (R : Type) -> (A
   turn e g k R vacant learn rank draw mix net sky (p 2) C_2 F_2 z_2 (fun (C_3 : Crew 4 e g k) => fun (F_3 : Flight e k) => fun (z_3 : Seed) => fun (l_3 : Landings e k) => fun (k_3 : Kind) => fun (a_3 : Arrival e k) =>
   turn e g k R vacant learn rank draw mix net sky (p 3) C_3 F_3 z_3 (fun (C_4 : Crew 4 e g k) => fun (F_4 : Flight e k) => fun (z_4 : Seed) => fun (l_4 : Landings e k) => fun (k_4 : Kind) => fun (a_4 : Arrival e k) =>
   gather (read l_1 k_1 a_1) (read l_2 k_2 a_2) (read l_3 k_3 a_3) (read l_4 k_4 a_4)))))
+
+-- The end of a run: three ticks with landings only. No frame waits longer than 3 steps, so all queues are empty after it.
+def Dry (e : Size) (g : Size) (k : Size) : Type := Product (List 3 (Landings e k)) (Rest e g k)
+def drain (e : Size) (g : Size) (k : Size) : Arrival e k -> Learn k -> Later k -> Topology 4 e -> Rest e g k -> Dry e g k := fun (vacant : Arrival e k) => fun (learn : Learn k) => fun (rank : Later k) => fun (net : Topology 4 e) => fun (s : Rest e g k) =>
+  drip 4 e g k (Dry e g k) vacant (held_4 e g k) learn rank net (crew_of e g k s) (first (second s)) (fun (C_1 : Crew 4 e g k) => fun (F_1 : Flight e k) => fun (l_1 : Landings e k) =>
+  drip 4 e g k (Dry e g k) vacant (held_4 e g k) learn rank net C_1 F_1 (fun (C_2 : Crew 4 e g k) => fun (F_2 : Flight e k) => fun (l_2 : Landings e k) =>
+  drip 4 e g k (Dry e g k) vacant (held_4 e g k) learn rank net C_2 F_2 (fun (C_3 : Crew 4 e g k) => fun (F_3 : Flight e k) => fun (l_3 : Landings e k) =>
+  pair (cons l_1 (cons l_2 (cons l_3 nil))) (rest_of e g k C_3 F_3 (second (second s))))))
+
+-- 6 peers.
+def Six (e : Size) (g : Size) (k : Size) : Type := Product (Duo e g k) (Quad e g k)
+def six (e : Size) (g : Size) (k : Size) : Crew 6 e g k -> Six e g k := fun (C : Crew 6 e g k) => pair (pair (C 0) (C 1)) (pair (pair (C 2) (C 3)) (pair (C 4) (C 5)))
+def six_in (e : Size) (g : Size) (k : Size) : Six e g k -> Crew 6 e g k := fun (s : Six e g k) => fun (i : Vertex 6) => select i {first (first s), second (first s), first (first (second s)), second (first (second s)), first (second (second s)), second (second (second s))}
+def held_6 (e : Size) (g : Size) (k : Size) : Crew 6 e g k -> Crew 6 e g k := fun (C : Crew 6 e g k) => let s : Six e g k := six e g k C in six_in e g k s
+def Rest_6 (e : Size) (g : Size) (k : Size) : Type := Product (Six e g k) (Product (Flight e k) Seed)
+def rest_6_of (e : Size) (g : Size) (k : Size) : Crew 6 e g k -> Flight e k -> Seed -> Rest_6 e g k := fun (C : Crew 6 e g k) => fun (F : Flight e k) => fun (z : Seed) => pair (six e g k C) (pair F z)
+def crew_6_of (e : Size) (g : Size) (k : Size) : Rest_6 e g k -> Crew 6 e g k := fun (s : Rest_6 e g k) => six_in e g k (first s)
+def turn_6 (e : Size) (g : Size) (k : Size) : (R : Type) -> Arrival e k -> Learn k -> Later k -> Draws k -> Mix k -> Topology 6 e -> Weather -> Way e -> Crew 6 e g k -> Flight e k -> Seed -> Go 6 e g k R -> R := fun (R : Type) => fun (vacant : Arrival e k) => step 6 e g k R vacant (held_6 e g k)
 
 -- 8 peers.
 def Eight (e : Size) (g : Size) (k : Size) : Type := Product (Quad e g k) (Quad e g k)

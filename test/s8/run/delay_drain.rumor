@@ -1,0 +1,24 @@
+import "../../../std/span_type.rumor" (nothing, learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- A run ends with a drain. Two frames on one way have a delay of 3 steps. They land in the ticks 2 and 3, and then no frame waits.
+-- The drain takes no draw: the seeds are those after two steps.
+law drained : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 plain) (second (half_by learn_2 draws_2 plain slow_3 (along 4 0) (along 4 0) (outset (pair 1 12)))))
+  (pair (cons quiet (cons (lone_1 shot 1) (cons (lone_1 shot_2 2) nil)))
+    (state_of (peer_at (span_of 1 0 0 1) (pair 851 3720)) (peer_at (span_of 1 0 0 1) (pair 1 1)) (peer_at (nothing 2) (pair 1 1)) (peer_at (nothing 2) (pair 1 1)) still_2 (two_draws (two_draws (pair 1 12))))) := refl
+-- The drain of three frames that are due in one tick, the oldest first, and of two frames that move one place and then land in one tick.
+def due_now : Rest 4 1 2 := pair (first (outset (pair 2 3))) (pair (lane (pair (some 0) shot) (pair (some 0) shot_2) (pair (some 0) shot_3)) (pair 2 3))
+def due_next : Rest 4 1 2 := pair (first (outset (pair 2 3))) (pair (lane (pair none (first vacant_2)) (pair (some 1) shot) (pair (some 1) shot_2)) (pair 2 3))
+law drained_due : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 plain) due_now)
+  (pair (cons (pair (some (pair shot 1)) (pair (some (pair shot_2 2)) (some (pair shot_3 2)))) (cons quiet (cons quiet nil))) heard_two) := refl
+law drained_next : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 plain) due_next)
+  (pair (cons quiet (cons (pair (some (pair shot 1)) (pair (some (pair shot_2 2)) none)) (cons quiet nil))) heard_two) := refl
+-- The frame that was sent 2 steps before is learned before the frame that was sent 1 step before.
+law drained_late : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 plain) last_two_due)
+  (pair (cons (pair none (pair (some (pair shot 1)) (some (pair shot_2 2)))) (cons quiet (cons quiet nil))) heard_two) := refl

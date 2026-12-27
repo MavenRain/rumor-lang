@@ -1,0 +1,19 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "scene_shape.rumor"
+-- One step on star 4: the frame of edge 1 arrives.
+law star_arrived : Path (Moment 3 2) (first (stage_star learn_2 draws_2 calm (along 3 1) (outset_star (pair 1 12)))) (pair (quiet_at 3) (arrives_at 3 (pair (along 3 1) (row 173 230)) 1)) := refl
+-- Four steps without loss and delay leave the same peers as four steps of S7.
+law far_star : Path (Quad 3 1 2) (first (second (walk_star learn_2 draws_2 calm tour_star (outset_star (pair 1 12))))) (quad 3 1 2 (old_four 4 3 (held_4 3 1 2) learn_2 draws_2 (star_4 plain) tour_star crew_star)) := refl
+-- Four steps with loss 20 percent and delays up to 3 steps: lost, waits, a landing and waits, waits.
+law star_log : Path (Log_at 3) (first (walk_star learn_2 draws_2 slow_20 tour_star (outset_star (pair 2 10))))
+  (log_at 3 (pair (quiet_at 3) (loses_at 3 (pair (along 3 0) (row 173 230)))) (pair (quiet_at 3) (waits_at 3 (pair (along 3 1) (row 216 202)) 0))
+    (pair (lands_at 3 (pair (along 3 1) (row 216 202)) 1) (waits_at 3 (pair (along 3 2) (row 120 84)) 1))
+    (pair (quiet_at 3) (waits_at 3 (pair (along 3 0) (row 132 108)) 2))) := refl

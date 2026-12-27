@@ -1,0 +1,50 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- The rules of the queue as tables. The row is the first number, from 0 to 3, and the place in the row is the second.
+def lates : Late -> Late -> Late -> Late -> List 4 Late := fun (a : Late) => fun (b : Late) => fun (c : Late) => fun (d : Late) => cons a (cons b (cons c (cons d nil)))
+def counts : Fin 3 -> Fin 3 -> Fin 3 -> Fin 3 -> List 4 (Fin 3) := fun (a : Fin 3) => fun (b : Fin 3) => fun (c : Fin 3) => fun (d : Fin 3) => cons a (cons b (cons c (cons d nil)))
+def kinds : Kind -> Kind -> Kind -> Kind -> List 4 Kind := fun (a : Kind) => fun (b : Kind) => fun (c : Kind) => fun (d : Kind) => cons a (cons b (cons c (cons d nil)))
+def later_row : Late -> List 4 Late := fun (x : Late) => lates (later x 0) (later x 1) (later x 2) (later x 3)
+def held_row : Late -> List 4 (Fin 3) := fun (x : Late) => counts (held x 0) (held x 1) (held x 2) (held x 3)
+def kind_row : Bool -> Bool -> Fate -> List 4 Kind := fun (on : Bool) => fun (full_up : Bool) => fun (x : Fate) => kinds (kind_of on full_up x 0) (kind_of on full_up x 1) (kind_of on full_up x 2) (kind_of on full_up x 3)
+def kind_rows : Bool -> List 4 (List 4 Kind) := fun (full_up : Bool) => cons (kind_row true full_up (inr 0)) (cons (kind_row true full_up (inr 1)) (cons (kind_row true full_up (inr 2)) (cons (kind_row true full_up (inr 3)) nil)))
+-- A frame arrives after its own delay, but not before the frame ahead: the larger number.
+law later_table : Path (List 4 (List 4 Late)) (cons (later_row 0) (cons (later_row 1) (cons (later_row 2) (cons (later_row 3) nil))))
+  (cons (lates 0 1 2 3) (cons (lates 1 1 2 3) (cons (lates 2 2 2 3) (cons (lates 3 3 3 3) nil)))) := refl
+-- The frames that wait on one way: each number that is not 0 is one frame.
+law held_table : Path (List 4 (List 4 (Fin 3))) (cons (held_row 0) (cons (held_row 1) (cons (held_row 2) (cons (held_row 3) nil))))
+  (cons (counts 0 1 1 1) (cons (counts 1 2 2 2) (cons (counts 1 2 2 2) (cons (counts 1 2 2 2) nil)))) := refl
+-- The act on an open way. The row is the delay of the frame, and the place in the row is the steps until the frame ahead arrives.
+def kind_shut : Kind := inl unit
+def kind_came : Kind := inr (inl unit)
+def kind_gone : Kind := inr (inr (inl unit))
+def kind_stays : Fin 3 -> Kind := fun (d : Fin 3) => inr (inr (inr (inl d)))
+def kind_full : Kind := inr (inr (inr (inr unit)))
+law table_with_place : Path (List 4 (List 4 Kind)) (kind_rows false)
+  (cons (kinds kind_came (kind_stays 0) (kind_stays 1) (kind_stays 2)) (cons (kinds (kind_stays 0) (kind_stays 0) (kind_stays 1) (kind_stays 2))
+    (cons (kinds (kind_stays 1) (kind_stays 1) (kind_stays 1) (kind_stays 2)) (cons (kinds (kind_stays 2) (kind_stays 2) (kind_stays 2) (kind_stays 2)) nil)))) := refl
+-- With a full queue only a frame that does not wait arrives.
+law table_full : Path (List 4 (List 4 Kind)) (kind_rows true)
+  (cons (kinds kind_came kind_full kind_full kind_full) (cons (kinds kind_full kind_full kind_full kind_full)
+    (cons (kinds kind_full kind_full kind_full kind_full) (cons (kinds kind_full kind_full kind_full kind_full) nil)))) := refl
+-- A frame that is lost needs no place in a queue, and a closed way has no frame.
+law table_no_frame : Path (Product (List 4 Kind) (List 4 Kind)) (pair (kind_row true true (inl unit)) (kind_row false true (inr 3)))
+  (pair (kinds kind_gone kind_gone kind_gone kind_gone) (kinds kind_shut kind_shut kind_shut kind_shut)) := refl
+-- A frame without a delay meets a frame of the same way that lands in the next step. It waits 1 step and does not pass.
+def one_near : Rest 4 1 2 := pair (first (outset (pair 2 3))) (pair (lane (pair none (first vacant_2)) (pair (some 1) shot) (pair none (first vacant_2))) (pair 2 3))
+law near_waits : Path (Moment 4 2) (first (stage_by learn_2 draws_2 plain calm (along 4 0) one_near)) (pair quiet (waits shot 0)) := refl
+-- Two frames land in one step, sent 2 steps and 1 step before. The older one is first.
+law older_first : Path (Moment 4 2) (first (stage_by learn_2 draws_2 plain calm (along 4 2) last_two_due))
+  (pair (pair none (pair (some (pair shot 1)) (some (pair shot_2 2)))) (arrives (pair (along 4 2) (row 0 0)) 0)) := refl

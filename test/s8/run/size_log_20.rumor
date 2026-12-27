@@ -1,0 +1,13 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_size.rumor"
+-- The log of the steps 17 to 20, from the closed state after step 16, is the log of S7.
+def state_16 : Rest 4 1 2 := after_16 learn_2 draws_2 calm
+def new_log_20 : Log := log_on learn_2 draws_2 calm state_16
+def old_log_20 : Log := log_by 1 learn_2 draws_2 (ring_4 plain) plan (crew_of 4 1 2 state_16)
+law link_log_20 : Path LogWindow (pair (second state_16) new_log_20) (pair (pair still_2 clock_16) old_log_20) := refl

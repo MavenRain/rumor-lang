@@ -1,0 +1,15 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/each.rumor" (same_number)
+import "../../../std/graph.rumor"
+import "../../../std/fate.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- A way is first in, first out. Frame 1 has a delay of 3 steps, the frames 2, 3 and 4 have none. The frames 2 and 3 wait behind frame 1.
+-- All three land in step 4, the oldest first, and then frame 4 arrives. The second draw of step 1 is 62, and the table has a delay only there.
+def first_slow : Delays 257 := table (fun (i : Fin 257) => select (same_number 257 i 62) {0, 3})
+law oldest_first : Path Moments (first (leg learn_2 draws_2 plain (weather draws_2 (pair percent_0 first_slow)) straight (outset (pair 1 12))))
+  (four_moments (pair quiet (waits shot 2)) (pair quiet (waits shot_2 1)) (pair quiet (waits shot_3 0))
+    (pair (pair (some (pair shot 1)) (pair (some (pair shot_2 2)) (some (pair shot_3 2)))) (arrives shot_4 2))) := refl

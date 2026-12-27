@@ -1,0 +1,61 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span, Word, Learn)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed, Draws)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- Scenes on star 4 (3 edges) and on grid 2 by 3 (7 edges), with 2 messages. Peer 0 has the two rows.
+-- No finished run stands here.
+def vacant_at (e : Size) : Way e -> Arrival e 2 := fun (w : Way e) => pair (pair w (row 0 0)) 0
+def quiet_at (e : Size) : Landings e 2 := pair none (pair none none)
+def arrives_at (e : Size) : Frame e 2 -> Count 2 -> Act e 2 := fun (f : Frame e 2) => fun (c : Count 2) => inr (inl (pair f c))
+def loses_at (e : Size) : Frame e 2 -> Act e 2 := fun (f : Frame e 2) => inr (inr (inl f))
+def waits_at (e : Size) : Frame e 2 -> Fin 3 -> Act e 2 := fun (f : Frame e 2) => fun (d : Fin 3) => inr (inr (inr (inl (pair f d))))
+-- One landing, of a frame that was sent in the step before.
+def lands_at (e : Size) : Frame e 2 -> Count 2 -> Landings e 2 := fun (f : Frame e 2) => fun (c : Count 2) => pair none (pair none (some (pair f c)))
+def Log_at (e : Size) : Type := List 4 (Moment e 2)
+def log_at (e : Size) : Moment e 2 -> Moment e 2 -> Moment e 2 -> Moment e 2 -> Log_at e := fun (a : Moment e 2) => fun (b : Moment e 2) => fun (c : Moment e 2) => fun (d : Moment e 2) => cons a (cons b (cons c (cons d nil)))
+
+-- A peer that subscribes, with the edges a, b, c, d in its mesh. An edge can stand there two times.
+def ready_by (e : Size) : Edge e -> Edge e -> Edge e -> Edge e -> Peer e 1 2 := fun (a : Edge e) => fun (b : Edge e) => fun (c : Edge e) => fun (d : Edge e) => act e 1 2 (graft e d) (act e 1 2 (graft e c) (act e 1 2 (graft e b) (act e 1 2 (graft e a) (act e 1 2 (subscribe e) (new_peer e 1 2 2 news (pair 1 1))))))
+def with_unit (e : Size) : Peer e 1 2 -> Peer e 1 2 := fun (p : Peer e 1 2) => pair (pair (first (first p)) unit_2) (second p)
+-- Four steps of S7 for n peers and e edges.
+def old_four (n : Size) (e : Size) : (Crew n e 1 2 -> Crew n e 1 2) -> Learn 2 -> Draws 2 -> Topology n e -> Schedule e 4 -> Crew n e 1 2 -> Crew n e 1 2 := fun (hold : Crew n e 1 2 -> Crew n e 1 2) => fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology n e) => fun (p : Schedule e 4) => fun (C : Crew n e 1 2) =>
+  hold (after_by n e 1 learn draw net (p 3) (hold (after_by n e 1 learn draw net (p 2) (hold (after_by n e 1 learn draw net (p 1) (hold (after_by n e 1 learn draw net (p 0) C)))))))
+
+-- Star 4: peer 0 is the center. The ways are 0, 1, 2 and 0 again.
+def crew_star : Crew 4 3 1 2 := let p : Peer 3 1 2 := ready_by 3 0 1 2 2 in fun (i : Vertex 4) => select i {with_unit 3 p, p, p, p}
+def outset_star : Seed -> Rest 3 1 2 := fun (z : Seed) => rest_of 3 1 2 crew_star (still 3 2 (first (vacant_at 3 (along 3 0)))) z
+def tour_star : Schedule 3 4 := fun (t : Fin 4) => select t {along 3 0, along 3 1, along 3 2, along 3 0}
+def Stage_star : Type := Product (Moment 3 2) (Rest 3 1 2)
+def stage_star : Learn 2 -> Draws 2 -> Weather -> Way 3 -> Rest 3 1 2 -> Stage_star := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (w : Way 3) => fun (s : Rest 3 1 2) =>
+  turn 3 1 2 Stage_star (vacant_at 3 (along 3 0)) learn rank_2 draw combined (star_4 plain) sky w (crew_of 3 1 2 s) (first (second s)) (second (second s)) (fun (C : Crew 4 3 1 2) => fun (F : Flight 3 2) => fun (z : Seed) => fun (l : Landings 3 2) => fun (c : Kind) => fun (a : Arrival 3 2) =>
+  pair (moment_of 3 2 l c a) (rest_of 3 1 2 C F z))
+def Walk_star : Type := Product (Log_at 3) (Rest 3 1 2)
+def walk_star : Learn 2 -> Draws 2 -> Weather -> Schedule 3 4 -> Rest 3 1 2 -> Walk_star := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (p : Schedule 3 4) => fun (s : Rest 3 1 2) =>
+  let a : Stage_star := stage_star learn draw sky (p 0) s in let b : Stage_star := stage_star learn draw sky (p 1) (second a) in
+  let c : Stage_star := stage_star learn draw sky (p 2) (second b) in let d : Stage_star := stage_star learn draw sky (p 3) (second c) in
+  pair (log_at 3 (first a) (first b) (first c) (first d)) (second d)
+
+-- Grid 2 by 3: the ways are 0 (peer 0 to 1), 4 (0 to 3), 5 (1 to 4) and 2 (3 to 4), so peer 4 gets rows on two ways.
+def crew_grid : Crew 6 7 1 2 := let p : Peer 7 1 2 := ready_by 7 0 4 5 2 in fun (i : Vertex 6) => select i {with_unit 7 p, p, p, p, p, p}
+def outset_grid : Seed -> Rest_6 7 1 2 := fun (z : Seed) => rest_6_of 7 1 2 crew_grid (still 7 2 (first (vacant_at 7 (along 7 0)))) z
+def tour_grid : Schedule 7 4 := fun (t : Fin 4) => select t {along 7 0, along 7 4, along 7 5, along 7 2}
+def Stage_grid : Type := Product (Moment 7 2) (Rest_6 7 1 2)
+def stage_grid : Learn 2 -> Draws 2 -> Weather -> Way 7 -> Rest_6 7 1 2 -> Stage_grid := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (w : Way 7) => fun (s : Rest_6 7 1 2) =>
+  turn_6 7 1 2 Stage_grid (vacant_at 7 (along 7 0)) learn rank_2 draw combined (grid_2_3 plain) sky w (crew_6_of 7 1 2 s) (first (second s)) (second (second s)) (fun (C : Crew 6 7 1 2) => fun (F : Flight 7 2) => fun (z : Seed) => fun (l : Landings 7 2) => fun (c : Kind) => fun (a : Arrival 7 2) =>
+  pair (moment_of 7 2 l c a) (rest_6_of 7 1 2 C F z))
+def Walk_grid : Type := Product (Log_at 7) (Rest_6 7 1 2)
+def walk_grid : Learn 2 -> Draws 2 -> Weather -> Schedule 7 4 -> Rest_6 7 1 2 -> Walk_grid := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (sky : Weather) => fun (p : Schedule 7 4) => fun (s : Rest_6 7 1 2) =>
+  let a : Stage_grid := stage_grid learn draw sky (p 0) s in let b : Stage_grid := stage_grid learn draw sky (p 1) (second a) in
+  let c : Stage_grid := stage_grid learn draw sky (p 2) (second b) in let d : Stage_grid := stage_grid learn draw sky (p 3) (second c) in
+  pair (log_at 7 (first a) (first b) (first c) (first d)) (second d)

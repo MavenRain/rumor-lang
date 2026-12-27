@@ -1,0 +1,11 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (learn_4)
+import "../../../std/draw.rumor" (draws_4)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_four.rumor"
+-- Two frames on edge 0 with 4 messages, without loss and delay. The second row is new for the receiver, so its rank is 2.
+law four_second : Path (Act 4 4) (second (second (first (half_4 learn_4 draws_4 plain calm (along 4 0) (along 4 0) (outset_4 unit_4 (pair 1 12)))))) (arrives_4 (pair (along 4 0) (row_4 120 84 132 108)) 2) := refl

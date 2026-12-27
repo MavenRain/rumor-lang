@@ -1,0 +1,15 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "chain_5_log.rumor"
+-- The drain after step 12, when no frame waits.
+law link_5_dry : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 cap_1) state_5_3) dry_5 := refl
+-- The same run cut after step 4, when two frames wait: they land in the ticks 1 and 3 of the drain.
+law link_5_cut : Path (Dry 4 1 2) (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 cap_1) state_5_1)
+  (pair (cons (lone_2 (pair (back 4 3) (row 120 84)) 1) (cons quiet (cons (lone_1 (pair (along 4 1) (row 173 230)) 1) nil)))
+    (state_of (peer_at (span_of 1 0 0 1) (pair 115 2539)) (peer_at (span_of 1 138 0 0) (pair 2961 3180)) (peer_at (span_of 1 138 0 0) (pair 1 1)) (peer_at (span_of 1 232 0 0) (pair 1 1)) still_2 (pair 3350 3845))) := refl

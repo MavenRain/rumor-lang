@@ -1,0 +1,11 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- Four frames on one way, each with a delay of 3 steps. With a cap of 1 the frames 2 and 3 meet a full queue, with a cap of 2 only frame 3.
+-- In step 4 the first frame lands before the test of the queue, so frame 4 waits.
+law full_cap_1 : Path Moments (first (leg learn_2 draws_2 cap_1 slow_3 straight (outset (pair 1 12))))
+  (four_moments (pair quiet (waits shot 2)) (pair quiet (fulls shot_2)) (pair quiet (fulls shot_3)) (pair (lone_1 shot 1) (waits shot_4 2))) := refl
+law full_cap_2 : Path Moments (first (leg learn_2 draws_2 cap_2 slow_3 straight (outset (pair 1 12))))
+  (four_moments (pair quiet (waits shot 2)) (pair quiet (waits shot_2 2)) (pair quiet (fulls shot_3)) (pair (lone_1 shot 1) (waits shot_4 2))) := refl

@@ -1,0 +1,49 @@
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- The log of 12 steps and of the drain, as data: loss 20 percent, a delay of 0 to 3 steps, a cap of 1, the schedule `rush` three times, the seed (2, 10).
+-- After each 4 steps stands the full state. No run stands here. The files chain_20_1, chain_20_2, chain_20_3 and chain_20_dry compare it with the run.
+def log_20_1 : Moments := four_moments
+  (pair quiet (loses (pair (along 4 0) (row 173 230))))
+  (pair quiet (waits (pair (along 4 0) (row 216 202)) 0))
+  (pair (pair none (pair none (some (pair (pair (along 4 0) (row 216 202)) 1)))) (waits (pair (back 4 3) (row 120 84)) 1))
+  (pair quiet (waits (pair (along 4 1) (row 173 207)) 2))
+def state_20_1 : Rest 4 1 2 := state_of
+  (peer_at (span_of 1 0 0 1) (pair 115 2539))
+  (peer_at (span_of 1 227 0 0) (pair 2961 3180))
+  (peer_at (span_of 0 0 0 0) (pair 1 1))
+  (peer_at (span_of 0 0 0 0) (pair 1 1))
+  (lane (pair none (first vacant_2)) (pair (some 0) (pair (back 4 3) (row 120 84))) (pair (some 2) (pair (along 4 1) (row 173 207)))) (pair 3350 3845)
+def log_20_2 : Moments := four_moments
+  (pair (pair none (pair (some (pair (pair (back 4 3) (row 120 84)) 1)) none)) (waits (pair (along 4 0) (row 132 108)) 1))
+  (pair quiet (fulls (pair (along 4 0) (row 120 252))))
+  (pair (pair (some (pair (pair (along 4 1) (row 173 207)) 1)) (pair (some (pair (pair (along 4 0) (row 132 108)) 2)) none)) (loses (pair (back 4 3) (row 241 253))))
+  (pair quiet (waits (pair (along 4 1) (row 216 202)) 2))
+def state_20_2 : Rest 4 1 2 := state_of
+  (peer_at (span_of 1 0 0 1) (pair 1628 3765))
+  (peer_at (span_of 1 0 0 1) (pair 851 3720))
+  (peer_at (span_of 1 227 0 0) (pair 1 1))
+  (peer_at (span_of 1 232 0 0) (pair 1 1))
+  (lane (pair none (first vacant_2)) (pair none (first vacant_2)) (pair (some 2) (pair (along 4 1) (row 216 202)))) (pair 1766 774)
+def log_20_3 : Moments := four_moments
+  (pair quiet (waits (pair (along 4 0) (row 209 33)) 0))
+  (pair (pair none (pair none (some (pair (pair (along 4 0) (row 209 33)) 2)))) (waits (pair (along 4 0) (row 189 86)) 1))
+  (pair (pair (some (pair (pair (along 4 1) (row 216 202)) 1)) (pair none none)) (waits (pair (back 4 3) (row 26 228)) 0))
+  (pair (pair none (pair (some (pair (pair (along 4 0) (row 189 86)) 2)) (some (pair (pair (back 4 3) (row 26 228)) 2)))) (arrives (pair (along 4 1) (row 120 84)) 2))
+def state_20_3 : Rest 4 1 2 := state_of
+  (peer_at (span_of 1 0 0 1) (pair 4008 1617))
+  (peer_at (span_of 1 0 0 1) (pair 115 2539))
+  (peer_at (span_of 1 0 0 1) (pair 1 1))
+  (peer_at (span_of 1 0 0 1) (pair 1 1))
+  (lane (pair none (first vacant_2)) (pair none (first vacant_2)) (pair none (first vacant_2))) (pair 799 1568)
+def dry_20 : Dry 4 1 2 := pair (cons quiet
+  (cons quiet
+  (cons quiet nil))) (state_of
+  (peer_at (span_of 1 0 0 1) (pair 4008 1617))
+  (peer_at (span_of 1 0 0 1) (pair 115 2539))
+  (peer_at (span_of 1 0 0 1) (pair 1 1))
+  (peer_at (span_of 1 0 0 1) (pair 1 1))
+  (lane (pair none (first vacant_2)) (pair none (first vacant_2)) (pair none (first vacant_2))) (pair 799 1568))

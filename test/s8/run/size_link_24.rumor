@@ -1,0 +1,12 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_size.rumor"
+-- The steps 17 to 24 start at the closed state after step 16 and give the peers of S7.
+-- The peers know each row there, so this law does not see a lost frame. The laws of the logs see it.
+def state_16 : Rest 4 1 2 := after_16 learn_2 draws_2 calm
+def new_24 : Rest 4 1 2 := on_4 learn_2 draws_2 calm (on_4 learn_2 draws_2 calm state_16)
+def old_24 : Quad 4 1 2 := quad 4 1 2 (past_4 learn_2 draws_2 (past_4 learn_2 draws_2 (crew_of 4 1 2 state_16)))
+law link_24 : Path (Rest 4 1 2) new_24 (pair old_24 (pair still_2 clock_24)) := refl

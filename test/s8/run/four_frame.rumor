@@ -1,0 +1,14 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (nothing, learn_4)
+import "../../../std/draw.rumor" (draws_4)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_four.rumor"
+-- One step with 4 messages. The frame arrives: the receiver learns its row and has rank 1.
+law four_first : Path Book_4 (book_4 learn_4 draws_4 plain calm (outset_4 unit_4 (pair 1 12))) (pair (pair (arrives_4 wide_shot 1) (pair (learn_4 (nothing 4) (row_4 173 230 216 202)) (four_draws (pair 1 1)))) (two_draws (pair 1 12))) := refl
+-- The same frame with loss 5 percent: the receiver learns nothing, and the seeds move as before.
+law four_lost : Path Book_4 (book_4 learn_4 draws_4 plain loss_5 (outset_4 unit_4 (pair 1 12))) (pair (pair (loses_4 wide_shot) (pair (nothing 4) (four_draws (pair 1 1)))) (two_draws (pair 1 12))) := refl
+-- A sender that knows one row sends 173 times this row.
+law four_row : Path Book_4 (book_4 learn_4 draws_4 plain calm (outset_4 (learn_4 (nothing 4) (row_4 1 2 3 4)) (pair 1 12))) (pair (pair (arrives_4 (pair (along 4 0) (row_4 173 89 5 178)) 1) (pair (learn_4 (nothing 4) (row_4 1 2 3 4)) (four_draws (pair 1 1)))) (two_draws (pair 1 12))) := refl

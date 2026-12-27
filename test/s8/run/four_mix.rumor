@@ -1,0 +1,11 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span, Word, nothing, learn_4)
+import "../../../std/lossy.rumor"
+import "scene_four.rumor"
+-- The mix of 4 messages. The coefficients are 5, 7, 11, 13, and the wanted rows are made by hand, modulo 257.
+def dice : Vec 4 := table (fun (j : Fin 4) => select j {5, 7, 11, 13})
+-- A span with one row: the row stands at the place of its first message, so it takes the coefficient of that place.
+def Blend : Type := Product (Word 4) (Word 4)
+law mixed_4 : Path Blend (pair (combined_4 dice (learn_4 (nothing 4) (row_4 1 2 3 4))) (combined_4 dice (learn_4 (nothing 4) (row_4 0 0 1 9)))) (pair (row_4 5 10 15 20) (row_4 0 0 11 99)) := refl
+-- A span with these two rows: 5 times (1, 2, 0, 234) and 11 times (0, 0, 1, 9).
+law mixed_rows : Path (Word 4) (combined_4 dice (learn_4 (learn_4 (nothing 4) (row_4 1 2 3 4)) (row_4 0 0 1 9))) (row_4 5 10 11 241) := refl

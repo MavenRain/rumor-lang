@@ -1,0 +1,13 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- Each way and each direction has its own queue. With a cap of 1 and a delay of 3 steps, no frame of three ways meets a full queue.
+law own_queue : Path Moments (first (leg learn_2 draws_2 cap_1 slow_3 zigzag (outset (pair 1 12))))
+  (four_moments (pair quiet (waits shot 2)) (pair quiet (waits (pair (back 4 0) (row 0 0)) 2)) (pair quiet (waits (pair (along 4 1) (row 0 0)) 2)) (pair (lone_1 shot 1) (waits shot_2 2))) := refl
+-- A row that lands in a step is in the row that its receiver sends in the same step. The landing stands in place 3.
+law relay_now : Path (Moment 4 2) (second (first (half_by learn_2 draws_2 plain slow_1 (along 4 0) (along 4 1) (outset (pair 1 12))))) (pair (lone_3 shot 1) (waits (pair (along 4 1) (row 173 230)) 0)) := refl

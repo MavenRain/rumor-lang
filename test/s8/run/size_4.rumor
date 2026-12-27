@@ -1,0 +1,10 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_size.rumor"
+-- Without loss and delay, 4 steps give the 4 peers of S7: spans, meshes and seeds.
+def new_4 : Quad 4 1 2 := first (after_4 learn_2 draws_2 calm)
+def old_4 : Quad 4 1 2 := quad 4 1 2 (past_4 learn_2 draws_2 scene_1)
+law size_4 : Path (Quad 4 1 2) new_4 old_4 := refl

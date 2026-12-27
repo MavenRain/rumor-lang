@@ -1,0 +1,22 @@
+import "../../../std/span_type.rumor" (nothing, learn_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+import "loss_parts.rumor" (Taken, take, behind)
+-- A frame that is still waiting gives no landing, the vacant count and the same peers.
+law parts_waiting : Path Taken (take learn_2 false shot (first behind)) (pair (pair none (second vacant_2)) (first behind)) := refl
+-- A full queue is an act and not an error. With a cap of 0 each frame with a delay meets a full queue. The receiver gets no row,
+-- the seed of the sender moves, and the schedule takes its two draws.
+law full_queue : Path Book (book_by learn_2 draws_2 cap_0 slow (outset (pair 2 3))) (pair (pair (fulls shot) (pair (nothing 2) (two_draws (pair 1 1)))) (two_draws (pair 2 3))) := refl
+-- Four steps with delays of 3, 2, 3 and 1 steps. The frames of the steps 1 and 2 land in step 4, each with the row of its send.
+law late_frame : Path Moments (first (leg learn_2 draws_2 plain slow plan (outset (pair 2 3))))
+  (four_moments (pair quiet (waits shot 2)) (pair quiet (waits (pair (back 4 3) (row 216 202)) 1)) (pair quiet (waits (pair (along 4 1) (row 0 0)) 2))
+    (pair (pair (some (pair shot 1)) (pair (some (pair (pair (back 4 3) (row 216 202)) 1)) none)) (waits (pair (along 4 2) (row 0 0)) 0))) := refl
+-- Tables with one value give this delay for each frame.
+def Fates : Type := List 3 Fate
+def fates : Weather -> Weather -> Weather -> Fates := fun (a : Weather) => fun (b : Weather) => fun (c : Weather) => cons (first (a (pair 1 1))) (cons (first (b (pair 1 1))) (cons (first (c (pair 1 1))) nil))
+law drawn_delays : Path Fates (fates slow_1 slow_2 slow_3) (cons (inr 1) (cons (inr 2) (cons (inr 3) nil))) := refl

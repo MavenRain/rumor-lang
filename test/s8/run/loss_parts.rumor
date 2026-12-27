@@ -9,6 +9,11 @@ import "../../../std/fate.rumor"
 import "../../../std/moment.rumor"
 import "../../s7/gossip/run_scene.rumor"
 import "scene.rumor"
+import "../../../std/each.rumor" (same_number)
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor" (kind_of)
+import "../../../std/lossy_run.rumor" (Quad, quad, quad_in, Rest, rest_of)
+import "scene_queue.rumor"
 -- One step from three parts that read one peer each. A host can run the parts and keep the peers itself.
 def ready_at (e : Size) (g : Size) : Edge e -> Peer e g 2 -> Bool := fun (x : Edge e) => fun (p : Peer e g 2) => both (live e (mesh_of e g 2 p) x) (subscribed e g 2 p)
 def send_2 (e : Size) (g : Size) : Draws 2 -> Peer e g 2 -> Product (Word 2) (Peer e g 2) := fun (draw : Draws 2) => fun (p : Peer e g 2) =>
@@ -32,3 +37,43 @@ law parts_closed : Path Book (book_of_parts learn_2 draws_2 calm scene_cut (pair
 -- The parts ask for the subscription of both ends, as the step does.
 law parts_quiet : Path Book (book_of_parts learn_2 draws_2 calm scene_quiet (pair 1 12)) (book_of learn_2 draws_2 calm scene_quiet (pair 1 12)) := refl
 law parts_mute : Path Book (book_of_parts learn_2 draws_2 calm scene_mute (pair 1 12)) (book_of learn_2 draws_2 calm scene_mute (pair 1 12)) := refl
+
+-- The whole step from the parts, with frames that wait. The host keeps the peers and the queues. The tables of the queues read no peer.
+-- `take` gives the landing, the rank and the peers after a frame that is due.
+def Taken : Type := Product (Product (Landing 4 2) (Count 2)) (Quad 4 1 2)
+def take : Learn 2 -> Bool -> Frame 4 2 -> Quad 4 1 2 -> Taken := fun (learn : Learn 2) => fun (b : Bool) => fun (f : Frame 4 2) => fun (s : Quad 4 1 2) =>
+  select b {pair (pair none (second vacant_2)) s,
+    let j : Vertex 4 := receiver 4 4 (ring_4 plain) (first f) in
+    let r : Product (Count 2) (Peer 4 1 2) := accept_2 4 1 learn (second f) (quad_in 4 1 2 s j) in
+    pair (pair (some (pair f (first r))) (first r)) (quad 4 1 2 (fun (i : Vertex 4) => select (same_number 4 i j) {quad_in 4 1 2 s i, second r}))}
+def stage_of_parts : Learn 2 -> Draws 2 -> Wire -> Weather -> Way 4 -> Rest 4 1 2 -> Stage := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (wire : Wire) => fun (sky : Weather) => fun (w : Way 4) => fun (s : Rest 4 1 2) =>
+  let F : Flight 4 2 := first (second s) in
+  let s_1 : Slot 4 2 1 := first F in let s_2 : Slot 4 2 2 := first (second F) in let s_3 : Slot 4 2 3 := second (second F) in
+  let b_1 : Taken := take learn (select (first s_1) {false, true}) (second s_1) (first s) in
+  let b_2 : Taken := take learn (select (first s_2) {false, true, false}) (second s_2) (second b_1) in
+  let b_3 : Taken := take learn (select (first s_3) {false, true, false, false}) (second s_3) (second b_2) in
+  let t_1 : Slot 4 2 1 := moved_2 4 2 (first vacant_2) s_2 in let t_2 : Slot 4 2 2 := moved_3 4 2 (first vacant_2) s_3 in
+  let x : Product Fate Seed := sky (second (second s)) in
+  let i : Vertex 4 := sender 4 4 (ring_4 wire) w in
+  let p : Peer 4 1 2 := quad_in 4 1 2 (second b_3) i in
+  let on : Bool := both (ready_at 4 1 (first w) p) (ready_at 4 1 (first w) (quad_in 4 1 2 (second b_3) (receiver 4 4 (ring_4 wire) w))) in
+  let m : Product (Word 2) (Peer 4 1 2) := select on {pair (second (first vacant_2)) p, send_2 4 1 draw p} in
+  let f : Frame 4 2 := pair w (first m) in
+  let u : Late := ahead_1 4 2 w t_1 in let v : Late := ahead_2 4 2 w t_2 in
+  let c : Kind := kind_of on (filled (second (second wire)) (held u v)) (first x) (later u v) in
+  let o : Slot 4 2 3 := free 4 2 3 (first vacant_2) in
+  let t_3 : Slot 4 2 3 := select c {o, o, o, pair (some 0) f, pair (some 1) f, pair (some 2) f, o} in
+  let b_4 : Taken := take learn (select c {false, true, false, false, false, false, false}) f (quad 4 1 2 (fun (h : Vertex 4) => select (same_number 4 h i) {quad_in 4 1 2 (second b_3) h, second m})) in
+  pair (moment_of 4 2 (pair (first (first b_1)) (pair (first (first b_2)) (first (first b_3)))) c (pair f (second (first b_4)))) (rest_of 4 1 2 (quad_in 4 1 2 (second b_4)) (lane t_1 t_2 t_3) (second x))
+-- The first state with these frames in the queues, and a queue where `shot` waits two steps more.
+def with_lane : Flight 4 2 -> Rest 4 1 2 := fun (F : Flight 4 2) => pair (first (outset (pair 2 3))) (pair F (pair 2 3))
+def behind : Rest 4 1 2 := with_lane (lane (free 4 2 1 (first vacant_2)) (free 4 2 2 (first vacant_2)) (pair (some 2) shot))
+def all_due : Rest 4 1 2 := with_lane (lane (pair (some 0) shot) (pair (some 0) shot_2) (pair (some 0) shot_3))
+-- The parts give the moment and the state of the step of the library: for a delay of 1, 2 and 3 steps, for three frames that land when the step begins,
+-- for a frame without a delay that waits behind another one, and for a full queue.
+law parts_late_1 : Path Stage (stage_of_parts learn_2 draws_2 plain slow_1 (along 4 0) (outset (pair 2 3))) (stage_by learn_2 draws_2 plain slow_1 (along 4 0) (outset (pair 2 3))) := refl
+law parts_late_2 : Path Stage (stage_of_parts learn_2 draws_2 plain slow_2 (along 4 0) (outset (pair 2 3))) (stage_by learn_2 draws_2 plain slow_2 (along 4 0) (outset (pair 2 3))) := refl
+law parts_late_3 : Path Stage (stage_of_parts learn_2 draws_2 plain slow_3 (along 4 0) (outset (pair 2 3))) (stage_by learn_2 draws_2 plain slow_3 (along 4 0) (outset (pair 2 3))) := refl
+law parts_due : Path Stage (stage_of_parts learn_2 draws_2 plain calm (along 4 1) all_due) (stage_by learn_2 draws_2 plain calm (along 4 1) all_due) := refl
+law parts_behind : Path Stage (stage_of_parts learn_2 draws_2 plain calm (along 4 0) behind) (stage_by learn_2 draws_2 plain calm (along 4 0) behind) := refl
+law parts_full : Path Stage (stage_of_parts learn_2 draws_2 cap_1 calm (along 4 0) behind) (stage_by learn_2 draws_2 cap_1 calm (along 4 0) behind) := refl

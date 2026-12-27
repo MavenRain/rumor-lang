@@ -1,0 +1,26 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Learn, learn_2)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/each.rumor" (same_number)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "scene.rumor"
+import "scene_queue.rumor"
+-- Four frames go back on edge 0, each with a delay of 3 steps. They are in one queue, as the frames that go along it. Peer 1 knows nothing, so its rows are zero.
+def returned : Schedule 4 4 := fun (j : Fin 4) => back 4 0
+def shot_back : Frame 4 2 := pair (back 4 0) (row 0 0)
+law back_cap_1 : Path Moments (first (leg learn_2 draws_2 cap_1 slow_3 returned (outset (pair 1 12))))
+  (four_moments (pair quiet (waits shot_back 2)) (pair quiet (fulls shot_back)) (pair quiet (fulls shot_back)) (pair (lone_1 shot_back 2) (waits shot_back 2))) := refl
+-- A frame without a delay does not wait, so it arrives also with a cap of 0.
+law now_cap_0 : Path (Moment 4 2) (first (stage_by learn_2 draws_2 cap_0 calm (along 4 0) (outset (pair 2 3)))) (pair quiet (arrives shot 1)) := refl
+-- Each edge has its own cap: 0 on edge 1, and 1 on the others. A frame with a delay of 3 steps waits on edge 0 and meets a full queue on edge 1.
+def mixed_caps : Topology 4 4 := fun (x : Edge 4) => select (same_number 4 x 1) {ring_4 cap_1 x, ring_4 cap_0 x}
+def moment_on : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Way 4 -> Rest 4 1 2 -> Moment 4 2 := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (w : Way 4) => fun (s : Rest 4 1 2) => turn 4 1 2 (Moment 4 2) vacant_2 learn rank_2 draw combined net sky w (crew_of 4 1 2 s) (first (second s)) (second (second s)) (fun (C : Crowd 4 4 1) => fun (F : Flight 4 2) => fun (z : Seed) => fun (l : Landings 4 2) => fun (c : Kind) => fun (a : Arrival 4 2) => moment_of 4 2 l c a)
+law cap_of_edge_0 : Path (Moment 4 2) (moment_on learn_2 draws_2 mixed_caps slow_3 (along 4 0) (outset (pair 1 12))) (pair quiet (waits shot 2)) := refl
+law cap_of_edge_1 : Path (Moment 4 2) (moment_on learn_2 draws_2 mixed_caps slow_3 (along 4 1) (outset (pair 1 12))) (pair quiet (fulls (pair (along 4 1) (row 0 0)))) := refl
