@@ -1,0 +1,20 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "run_scene.rumor" (ready)
+-- Ring 4 after peer 3 prunes edge 3: three rounds bring each subscriber to rank 4. The open edges come from the peers.
+def at_start : Crowd 4 4 1 := fun (i : Vertex 4) => ready (pair 1 1)
+def cut_3 : Crowd 4 4 1 := fun (i : Vertex 4) => select i {at_start 0, at_start 1, at_start 2, act 4 1 2 (prune 4 3) (at_start 3)}
+def subs_3 : Subs 4 := held_subs_4 (subs_in 4 4 1 cut_3)
+def open_3 : Open 4 := held_open_4 (open_in 4 4 1 (ring_4 plain) cut_3)
+def go : Stock 4 4 -> Stock 4 4 := relay_4_4 4 (ring_4 plain) subs_3 open_3
+def round_1 : Stock 4 4 := go (from_4 4 names_4)
+def round_2 : Stock 4 4 := go round_1
+def round_3 : Stock 4 4 := go round_2
+law at_0 : Path (Count 4) (rank_of (round_3 0)) 4 := refl
+law at_1 : Path (Count 4) (rank_of (round_3 1)) 4 := refl
+law at_2 : Path (Count 4) (rank_of (round_3 2)) 4 := refl
+law at_3 : Path (Count 4) (rank_of (round_3 3)) 4 := refl
+-- Edge 3 is closed, so after two rounds peer 3 has no message.
+law late_3 : Path (Names 4) (round_2 3) void := refl

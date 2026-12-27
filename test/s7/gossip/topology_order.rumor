@@ -1,0 +1,10 @@
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor"
+-- A graph with several faults gives one: split, then crowded, then unusable, then too_small. The lowest number comes first.
+def bad : Wire := pair webrtc (pair 51 16)
+def parted : Topology 4 4 := even 4 4 (fun (x : Edge 4) => select x {pair 0 1, pair 1 0, pair 2 3, pair 3 2}) bad
+def small : Wire := pair memory (pair 51 16)
+law first_split : Path (Verdict 4 4) (review_4_4 1 2 2 parted (hosts 4 0) (all 4) (topic 1 2 2)) (split 4 4 2) := refl
+law then_degree : Path (Verdict 4 3) (review_4_3 1 2 2 (star_4 bad) (hosts 4 2) (all 4) (topic 1 2 2)) (crowded 4 3 0) := refl
+law then_link : Path (Verdict 4 4) (review_4_4 1 2 2 (ring_4 bad) (hosts 4 2) (all 4) (topic 1 2 2)) (unusable 4 4 0) := refl
+law then_frame : Path (Verdict 4 4) (review_4_4 1 2 2 (ring_4 small) (hosts 4 2) (all 4) (topic 1 2 2)) (too_small 4 4 0) := refl

@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor"
+-- The last order for an edge wins. From the empty mesh, graft opens an edge and prune closes it.
+law last : Path (Edge 4 -> Local 4 -> Product (Local 4) (Local 4)) (fun (x : Edge 4) => fun (l : Local 4) => pair (graft 4 x (prune 4 x l)) (prune 4 x (graft 4 x l))) (fun (x : Edge 4) => fun (l : Local 4) => pair (graft 4 x l) (prune 4 x l)) := refl
+law on_off : Path (Edge 4 -> Product Bool Bool) (fun (x : Edge 4) => let M : Mesh 4 := put x true (alone 4) in let N : Mesh 4 := put x false M in pair (live 4 M x) (live 4 N x)) (fun (x : Edge 4) => pair true false) := refl
+-- The empty mesh and a mesh above its bound have no open edge.
+law states : Path (Edge 4 -> Product Bool Bool) (fun (x : Edge 4) => pair (live 4 (alone 4) x) (live 4 over x)) (fun (x : Edge 4) => pair false false) := refl
+-- Each control writes the requested edge and keeps the subscription and seed.
+law updates : Path (Edge 4 -> Local 4 -> Product (Local 4) (Local 4))
+  (fun (x : Edge 4) => fun (l : Local 4) => pair (graft 4 x l) (prune 4 x l))
+  (fun (x : Edge 4) => fun (l : Local 4) =>
+    let write : Bool -> Local 4 := fun (b : Bool) => pair (first l) (pair (put x b (first (second l))) (second (second l))) in
+    pair (write true) (write false)) := refl

@@ -1,0 +1,18 @@
+import "../../../std/gossip.rumor"
+import "../../../std/graph.rumor"
+
+-- A line of four peers. Each edge has another link, frame cap and queue cap.
+def ends : Edge 3 -> Arc 4 := fun (x : Edge 3) => select x {pair 0 1, pair 1 2, pair 3 2}
+def wires : Edge 3 -> Wire := fun (x : Edge 3) => select x {pair memory (pair 1500 16), pair webrtc (pair 900 0), pair radio (pair 64 256)}
+def net : Topology 4 3 := edges 4 3 ends wires
+def news : Topic 1 4 1 := topic 1 4 1
+
+-- No query reads these items: the name of the type is not Topology or Topic, or the size is open.
+def net_plain : Edge 3 -> Joint 4 := net
+def net_loads : Loads 3 := loads 4 3 net
+def news_facts : Facts := facts 1 4 1 news
+def news_any (k : Size) : Topic 1 k 1 := topic 1 k 1
+
+-- The type starts with the right name and sizes, but the item is a size family or a function.
+def news_fixed (k : Size) : Topic 1 4 1 := topic 1 4 1
+def net_reads : Topology 4 3 -> Wire := fun (n : Topology 4 3) => second (n 0)

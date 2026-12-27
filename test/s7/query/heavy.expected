@@ -1,0 +1,4 @@
+{"schema":"rumor-query-v1","ok":true,"form":"topology","rows":[{"edge":0,"from":0,"to":1,"link":"memory","frame":1,"queue":1}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":false,"form":"topology","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"frames","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"memory","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}

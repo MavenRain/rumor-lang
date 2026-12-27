@@ -1,0 +1,5 @@
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor"
+-- The split graph with the review for a program.
+def two_lines : Topology 4 2 := even 4 2 (fun (x : Edge 2) => select x {pair 0 1, pair 2 3}) plain
+law apart : Path (Verdict 4 2) (review_4_2 1 2 2 two_lines (hosts 4 2) (all 4) (topic 1 2 2)) (split 4 2 2) := refl

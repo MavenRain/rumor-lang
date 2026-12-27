@@ -1,0 +1,9 @@
+0 topology edge.kinds
+0 frames edge.kinds
+0 memory edge.kinds
+0 topology edge.bare
+0 frames edge.bare
+0 memory edge.bare
+1 memory edge.many
+1 topology edge.above
+1 frames edge.above

@@ -1,4 +1,4 @@
-# rumor-lang design (draft, updated in S6, 2026-12-26)
+# rumor-lang design (draft, updated in S7, 2026-12-26)
 
 The name is `rumor-lang` (NAME in section 14). A rumor spreads by gossip and
 each teller retells it. Source files use `.rumor`. This draft states the
@@ -388,7 +388,11 @@ A topic names its observation, and this sets the cost of the wire:
 
 ## 6. Gossip domain (R5)
 
-The grammar below is a sketch. S1 and S7 fix the syntax.
+The program below is the first sketch. The checker does not accept it. S7
+adds no syntax: the model is a library in `std/`, for the mode `decode`. There
+the sizes are in the types, as in `Topic 1 4 1` and `Topology 4 3`, and there
+is no function `ring n`. The file `test/s7/query/net.rumor` has a topic and a
+graph that the checker accepts.
 
 ```text
 import "std/gossip.rumor" (Topic, Topology, Peer, ring, subscribe, relay)
@@ -403,16 +407,21 @@ def main : Peer net news Report :=
 
 ### 6.1 Topology
 
-`Topology n` is a finite graph on n peers. Each edge has a link kind
-(`memory`, `tcp`, `webrtc`, `ethernet`, `radio`), a frame cap and a queue
-cap. A `place` table gives the target of each peer. The program builds
-the graph with ordinary functions: `ring`, `grid`, `star`, `full` or a
-list of edges. The checks are:
+`Topology n e` is a finite graph with n peers and e edges. Each edge has a
+link kind (`memory`, `tcp`, `webrtc`, `ethernet`, `radio`), a frame cap and
+a queue cap. Each direction of an edge has its own queue. So an edge has two
+queues, each with the queue cap of the edge. A table `Sites n` gives the
+target and the link cap of each peer, and a table `Subs n` says which peers
+subscribe. The program builds the graph with ordinary functions. The library
+has `ring_4`, `star_4`, `complete_4`, `grid_2_3` and `ring_8`, and the
+functions `edges` and `even` for a table of edges. The function `review` has
+these checks:
 
 - `TOPO_SPLIT`: the subscribers of a topic are not connected.
 - `TOPO_DEGREE`: a peer has more links than its cap.
 - `TOPO_LINK`: the two ends of an edge cannot use its link kind, for
-  example a browser tab and a unikernel on `webrtc`.
+  example a browser tab and a unikernel on `webrtc`. A WASI peer on
+  `webrtc` is refused until S10 shows that it works.
 - `FRAME_SMALL`: a packet does not fit in the frames of an edge.
 
 The mesh changes at run time with `graft` and `prune`, but only inside
@@ -480,6 +489,10 @@ loss.
 | L12 | On a connected topology with no loss, forwarding without recoding brings each subscriber to full rank. |
 | L13 | Parse after print gives the same frame, for each frame type. |
 | L14 | Each target gives the same event list as the reference semantics for the same seed and schedule. |
+
+S7 checks L10 and L12 for the mode `decode` with 2 and 4 messages, on the
+graphs of its tests. They are not proved for each graph. See the
+[gaps of S7](PLAN.md#gaps-of-s7).
 
 L12 does not mention random recoding, because random rows can be
 dependent. That case gives `NotYet`.
@@ -605,7 +618,8 @@ Refusals: `IMPORT_ORDER`, `IMPORT_AMBIGUOUS`, `IMPORT_CYCLE`,
   succeeded.
 - Queries: `name`, `hash`, `refs`, `callers`, `type`, `dependents`,
   `find-by-signature`, `history`, `affected`, and for networks `topology`,
-  `width` (bits at each recoding), `memory` and `frames`.
+  `width` (bits of a number, and its bits in a packet), `memory` and
+  `frames`.
 - A refusal is one JSON object: `code`, `def`, `line`, `col`, `message`,
   `hint`.
 

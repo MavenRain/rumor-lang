@@ -1,0 +1,15 @@
+import "../../../std/each.rumor"
+import "../../../std/graph.rumor"
+
+-- The check of heavy calculates its queue cap, and the query calculates it again. One of the two is less than
+-- the fuel of one item, but the two together are more. So the query must start with new fuel.
+def deep_1 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => each_8 Queue (fun (i : Fin 8) => f)
+def deep_2 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => deep_1 (deep_1 f)
+def deep_4 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => deep_2 (deep_2 f)
+def keep : Queue -> Queue := fun (q : Queue) => q
+def caps : Edge 1 -> Queue := fun (x : Edge 1) => select x {deep_4 keep (deep_4 keep (1))}
+def heavy : Topology 2 1 := let once : Path Queue (deep_4 keep (deep_4 keep 1)) 1 := refl in fun (x : Edge 1) => pair (pair 0 1) (pair memory (pair 1 (caps x)))
+
+-- Each edge fits alone. Reading both in one query must use one fuel budget
+-- and leave no rows when the second edge takes the last of it.
+def twice : Topology 2 2 := fun (x : Edge 2) => heavy 0

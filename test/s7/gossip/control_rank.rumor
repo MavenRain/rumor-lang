@@ -1,0 +1,23 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/settle.rumor" (Count, Digest)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/peers.rumor"
+-- The rank of 4 rows is the sum of the ranks of the two halves, for each of the nine pairs.
+def Sums : Type := Product (Count 4) (Product (Count 4) (Count 4))
+def sums : Count 2 -> Sums := fun (a : Count 2) => pair (count_join a 0) (pair (count_join a 1) (count_join a 2))
+law joins : Path (Product Sums (Product Sums Sums)) (pair (sums 0) (pair (sums 1) (sums 2))) (pair (pair 0 (pair 1 2)) (pair (pair 1 (pair 2 3)) (pair 2 (pair 3 4)))) := refl
+-- Peers that heard no row, one row, two rows and three rows. What they ask and tell has their own rank.
+def hears_2 : Fin 2 -> Peer 4 1 2 -> Peer 4 1 2 := fun (i : Fin 2) => publish_2 4 1 (parcel 1 2 1 (topic 1 2 1) (nth unit_2 i))
+def hears_4 : Fin 4 -> Peer 4 1 4 -> Peer 4 1 4 := fun (i : Fin 4) => publish_4 4 1 (parcel 1 4 1 (topic 1 4 1) (nth unit_4 i))
+def none_2 : Peer 4 1 2 := new_peer 4 1 2 1 (topic 1 2 1) (pair 1 1)
+def one_2 : Peer 4 1 2 := hears_2 1 none_2
+def two_2 : Peer 4 1 2 := hears_2 0 one_2
+def none_4 : Peer 4 1 4 := new_peer 4 1 4 1 (topic 1 4 1) (pair 1 1)
+def one_4 : Peer 4 1 4 := hears_4 2 none_4
+def two_4 : Peer 4 1 4 := hears_4 0 one_4
+def three_4 : Peer 4 1 4 := hears_4 3 two_4
+law asks_2 : Path (Product (Want 4 2) (Product (Want 4 2) (Want 4 2))) (pair (iwant_2 4 1 3 none_2) (pair (iwant_2 4 1 3 one_2) (iwant_2 4 1 3 two_2))) (pair (pair 3 0) (pair (pair 3 1) (pair 3 2))) := refl
+law asks_4 : Path (Product (Want 4 4) (Product (Want 4 4) (Product (Want 4 4) (Want 4 4)))) (pair (iwant_4 4 1 3 none_4) (pair (iwant_4 4 1 3 one_4) (pair (iwant_4 4 1 3 two_4) (iwant_4 4 1 3 three_4)))) (pair (pair 3 0) (pair (pair 3 1) (pair (pair 3 2) (pair 3 3)))) := refl
+law tells_2 : Path ((Span 2 -> Digest) -> Product (Have 2) (Product (Have 2) (Have 2))) (fun (h : Span 2 -> Digest) => pair (ihave_2 4 1 h none_2) (pair (ihave_2 4 1 h one_2) (ihave_2 4 1 h two_2))) (fun (h : Span 2 -> Digest) => pair (pair 0 (h (knowledge 4 1 2 none_2))) (pair (pair 1 (h (knowledge 4 1 2 one_2))) (pair 2 (h (knowledge 4 1 2 two_2))))) := refl
+law tells_4 : Path ((Span 4 -> Digest) -> Product (Have 4) (Product (Have 4) (Product (Have 4) (Have 4)))) (fun (h : Span 4 -> Digest) => pair (ihave_4 4 1 h none_4) (pair (ihave_4 4 1 h one_4) (pair (ihave_4 4 1 h two_4) (ihave_4 4 1 h three_4)))) (fun (h : Span 4 -> Digest) => pair (pair 0 (h (knowledge 4 1 4 none_4))) (pair (pair 1 (h (knowledge 4 1 4 one_4))) (pair (pair 2 (h (knowledge 4 1 4 two_4))) (pair 3 (h (knowledge 4 1 4 three_4)))))) := refl

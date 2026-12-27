@@ -1,0 +1,14 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "run_scene.rumor"
+import "../../../std/run.rumor"
+-- An edge that one peer closed carries no row. The seed and the rank stay.
+def net : Topology 4 4 := ring_4 plain
+def e_cut : Event 4 := event_in 1 net (along 4 0) scene_cut
+def scene_after : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (along 4 0) scene_cut
+law no_event : Path (Event 4) e_cut none := refl
+law same_seed : Path Seed (seed_of 4 1 2 (scene_after 0)) (pair 1 1) := refl
+law same_rank : Path (Count 2) (rank_2 (knowledge 4 1 2 (scene_after 1))) 0 := refl

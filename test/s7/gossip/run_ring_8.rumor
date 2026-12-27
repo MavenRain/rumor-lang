@@ -1,0 +1,17 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Ring 8: four rounds bring each subscriber to rank 4.
+def go : Stock 8 4 -> Stock 8 4 := relay_8_8 4 (ring_8 plain) (all 8) (always 8)
+def round_1 : Stock 8 4 := go (from_8 4 names_4)
+def round_2 : Stock 8 4 := go round_1
+def round_3 : Stock 8 4 := go round_2
+def round_4 : Stock 8 4 := go round_3
+law at_0 : Path (Count 4) (rank_of (round_4 0)) 4 := refl
+law at_1 : Path (Count 4) (rank_of (round_4 1)) 4 := refl
+law at_2 : Path (Count 4) (rank_of (round_4 2)) 4 := refl
+law at_3 : Path (Count 4) (rank_of (round_4 3)) 4 := refl
+law at_4 : Path (Count 4) (rank_of (round_4 4)) 4 := refl
+law at_5 : Path (Count 4) (rank_of (round_4 5)) 4 := refl
+law at_6 : Path (Count 4) (rank_of (round_4 6)) 4 := refl
+law at_7 : Path (Count 4) (rank_of (round_4 7)) 4 := refl

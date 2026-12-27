@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor"
+import "run_scene.rumor"
+import "../../../std/run.rumor"
+-- Four events on ring 4, and the peers after each one.
+def net : Topology 4 4 := ring_4 plain
+def e_1 : Event 4 := event_in 1 net (along 4 0) scene_1
+def scene_2 : Crowd 4 4 1 := next_in 1 net (along 4 0) scene_1
+def e_2 : Event 4 := event_in 1 net (back 4 3) scene_2
+def scene_3 : Crowd 4 4 1 := next_in 1 net (back 4 3) scene_2
+def e_3 : Event 4 := event_in 1 net (along 4 1) scene_3
+def scene_4 : Crowd 4 4 1 := next_in 1 net (along 4 1) scene_3
+def e_4 : Event 4 := event_in 1 net (along 4 2) scene_4
+def scene_5 : Crowd 4 4 1 := next_in 1 net (along 4 2) scene_4

@@ -1,0 +1,26 @@
+import "../../../std/span_type.rumor"
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor"
+-- Two runs that deliver the same rows give the same span. The control steps, the order and the repeats are different.
+-- runs_2 has full rank 2. The three distinct rows of runs_4 have rank 3.
+-- In part_2 and part_4 the rank is also below full. Other rows can give another span.
+def word_2 (a : Size) (b : Size) : Word 2 := table (fun (j : Fin 2) => select j {a, b})
+def word_4 (a : Size) (b : Size) (c : Size) (d : Size) : Word 4 := table (fun (j : Fin 4) => select j {a, b, c, d})
+def new_2 : Seed -> Peer 4 1 2 := new_peer 4 1 2 1 (topic 1 2 1)
+def new_4 : Seed -> Peer 4 1 4 := new_peer 4 1 4 1 (topic 1 4 1)
+def gets_2 : Word 2 -> Peer 4 1 2 -> Peer 4 1 2 := fun (r : Word 2) => publish_2 4 1 (parcel 1 2 1 (topic 1 2 1) r)
+def gets_4 : Word 4 -> Peer 4 1 4 -> Peer 4 1 4 := fun (r : Word 4) => publish_4 4 1 (parcel 1 4 1 (topic 1 4 1) r)
+law runs_2 : Path (Seed -> Edge 4 -> Edge 4 -> Span 2)
+  (fun (s : Seed) => fun (x : Edge 4) => fun (y : Edge 4) => knowledge 4 1 2 (gets_2 (word_2 7 2) (act 4 1 2 (graft 4 x) (gets_2 (word_2 3 5) (act 4 1 2 (subscribe 4) (new_2 s))))))
+  (fun (s : Seed) => fun (x : Edge 4) => fun (y : Edge 4) => knowledge 4 1 2 (act 4 1 2 (prune 4 y) (gets_2 (word_2 3 5) (act 4 1 2 (redraw 4) (gets_2 (word_2 7 2) (act 4 1 2 (graft 4 y) (gets_2 (word_2 7 2) (new_2 s)))))))) := refl
+law runs_4 : Path (Seed -> Edge 4 -> Edge 4 -> Span 4)
+  (fun (s : Seed) => fun (x : Edge 4) => fun (y : Edge 4) => knowledge 4 1 4 (gets_4 (word_4 1 2 3 4) (act 4 1 4 (graft 4 x) (gets_4 (word_4 0 5 6 7) (gets_4 (word_4 9 0 1 8) (new_4 s))))))
+  (fun (s : Seed) => fun (x : Edge 4) => fun (y : Edge 4) => knowledge 4 1 4 (gets_4 (word_4 9 0 1 8) (act 4 1 4 (prune 4 y) (gets_4 (word_4 1 2 3 4) (gets_4 (word_4 9 0 1 8) (gets_4 (word_4 0 5 6 7) (new_4 s))))))) := refl
+law part_2 : Path (Seed -> Edge 4 -> Span 2)
+  (fun (s : Seed) => fun (x : Edge 4) => knowledge 4 1 2 (gets_2 (word_2 6 10) (act 4 1 2 (graft 4 x) (gets_2 (word_2 3 5) (new_2 s)))))
+  (fun (s : Seed) => fun (x : Edge 4) => knowledge 4 1 2 (gets_2 (word_2 6 10) (gets_2 (word_2 3 5) (act 4 1 2 (redraw 4) (gets_2 (word_2 6 10) (new_2 s)))))) := refl
+law part_4 : Path (Seed -> Edge 4 -> Span 4)
+  (fun (s : Seed) => fun (x : Edge 4) => knowledge 4 1 4 (gets_4 (word_4 0 5 6 7) (act 4 1 4 (graft 4 x) (gets_4 (word_4 1 2 3 4) (new_4 s)))))
+  (fun (s : Seed) => fun (x : Edge 4) => knowledge 4 1 4 (gets_4 (word_4 0 5 6 7) (act 4 1 4 (prune 4 x) (gets_4 (word_4 1 2 3 4) (gets_4 (word_4 0 5 6 7) (new_4 s)))))) := refl

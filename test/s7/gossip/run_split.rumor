@@ -1,0 +1,19 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- The far part of a split graph, and a peer that does not subscribe, stay at rank 0.
+def apart : Topology 4 2 := even 4 2 (fun (x : Edge 2) => select x {pair 0 1, pair 2 3}) plain
+def go : Stock 4 4 -> Stock 4 4 := relay_4_2 4 apart (all 4) (always 2)
+def round_1 : Stock 4 4 := go (from_4 4 names_4)
+def round_2 : Stock 4 4 := go round_1
+def round_3 : Stock 4 4 := go round_2
+law near_1 : Path (Count 4) (rank_of (round_3 1)) 4 := refl
+law far_2 : Path (Count 4) (rank_of (round_3 2)) 0 := refl
+law far_3 : Path (Count 4) (rank_of (round_3 3)) 0 := refl
+def three : Subs 4 := fun (i : Vertex 4) => select i {true, true, false, true}
+def past : Stock 4 4 -> Stock 4 4 := relay_4_4 4 (ring_4 plain) three (always 4)
+def past_1 : Stock 4 4 := past (from_4 4 names_4)
+def past_2 : Stock 4 4 := past past_1
+law silent_1 : Path (Count 4) (rank_of (past_2 1)) 4 := refl
+law silent_2 : Path (Count 4) (rank_of (past_2 2)) 0 := refl
+law silent_3 : Path (Count 4) (rank_of (past_2 3)) 4 := refl

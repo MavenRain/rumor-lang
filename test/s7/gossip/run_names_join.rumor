@@ -1,0 +1,11 @@
+import "../../../std/coding.rumor"
+import "../../../std/settle.rumor" (Count)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "run_ring_4.rumor" (round_2)
+-- A peer that gets the four rows one after the other has the rank that the rounds on ring 4 give.
+def row_of : Fin 4 -> Parcel 1 4 := fun (i : Fin 4) => parcel 1 4 1 (topic 1 4 1) (nth unit_4 i)
+def heard_3 : Peer 4 1 4 := publish_4 4 1 (row_of 2) (publish_4 4 1 (row_of 1) (publish_4 4 1 (row_of 0) (new_peer 4 1 4 1 (topic 1 4 1) (pair 1 1))))
+def heard_all : Peer 4 1 4 := publish_4 4 1 (row_of 3) heard_3
+law same_rank : Path (Count 4) (rank_4 (knowledge 4 1 4 heard_all)) (rank_of (round_2 2)) := refl

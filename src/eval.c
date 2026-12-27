@@ -201,6 +201,13 @@ Value *eval(Kernel *k, Code *e, Env *env)
             break;
         }
         b = e->b != NULL ? eval(k, e->b, env) : NULL;
+        if (e->key == F_CHOICE) {
+            Code *branch = selected_branch(k, a->literal.schema, b, e->c);
+            if (branch != NULL) {
+                v = eval(k, branch, env);
+                break;
+            }
+        }
         v = reduce_typed(k, (Operation)e->key, a, b, e->c != NULL ? eval(k, e->c, env) : NULL, e->result_type);
         break;
     case K_LITERAL: /* No code has this op. */

@@ -1,0 +1,9 @@
+{"schema":"rumor-query-v1","ok":true,"form":"topology","rows":[{"edge":0,"from":0,"to":1,"link":"memory","frame":1,"queue":5},{"edge":1,"from":0,"to":1,"link":"tcp","frame":2,"queue":4},{"edge":2,"from":0,"to":1,"link":"webrtc","frame":3,"queue":3},{"edge":3,"from":0,"to":1,"link":"ethernet","frame":4,"queue":2},{"edge":4,"from":0,"to":1,"link":"radio","frame":5,"queue":1}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"frames","rows":[{"edge":0,"frame":1},{"edge":1,"frame":2},{"edge":2,"frame":3},{"edge":3,"frame":4},{"edge":4,"frame":5}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"memory","rows":[{"edge":0,"queues":2,"packets":5,"bytes_each":1},{"edge":1,"queues":2,"packets":4,"bytes_each":2},{"edge":2,"queues":2,"packets":3,"bytes_each":3},{"edge":3,"queues":2,"packets":2,"bytes_each":4},{"edge":4,"queues":2,"packets":1,"bytes_each":5},{"total":"not known before S8"}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"topology","rows":[],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"frames","rows":[],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"memory","rows":[{"total":"not known before S8"}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":false,"form":"memory","rows":[],"diagnostics":[{"code":"QUERY_LIMIT","def":"","line":0,"col":0,"message":"the answer is above the limit of a query","hint":"see the limits of a query in docs/STORE.md"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"topology","rows":[],"diagnostics":[{"code":"QUERY_LIMIT","def":"","line":0,"col":0,"message":"the answer is above the limit of a query","hint":"see the limits of a query in docs/STORE.md"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"frames","rows":[],"diagnostics":[{"code":"QUERY_LIMIT","def":"","line":0,"col":0,"message":"the answer is above the limit of a query","hint":"see the limits of a query in docs/STORE.md"}]}

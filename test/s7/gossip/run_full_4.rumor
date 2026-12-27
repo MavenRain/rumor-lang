@@ -1,0 +1,10 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Full graph of 4: one round brings each subscriber to rank 4.
+def go : Stock 4 4 -> Stock 4 4 := relay_4_6 4 (complete_4 plain) (all 4) (always 6)
+def round_1 : Stock 4 4 := go (from_4 4 names_4)
+law at_0 : Path (Count 4) (rank_of (round_1 0)) 4 := refl
+law at_1 : Path (Count 4) (rank_of (round_1 1)) 4 := refl
+law at_2 : Path (Count 4) (rank_of (round_1 2)) 4 := refl
+law at_3 : Path (Count 4) (rank_of (round_1 3)) 4 := refl

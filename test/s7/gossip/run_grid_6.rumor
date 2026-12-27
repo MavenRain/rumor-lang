@@ -1,0 +1,12 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Grid of 2 and 3: three rounds bring each subscriber to rank 4.
+def go : Stock 6 4 -> Stock 6 4 := relay_6_7 4 (grid_2_3 plain) (all 6) (always 7)
+def after_3 : Stock 6 4 := go (go (go (from_6 4 names_4)))
+law at_0 : Path (Count 4) (rank_of (after_3 0)) 4 := refl
+law at_1 : Path (Count 4) (rank_of (after_3 1)) 4 := refl
+law at_2 : Path (Count 4) (rank_of (after_3 2)) 4 := refl
+law at_3 : Path (Count 4) (rank_of (after_3 3)) 4 := refl
+law at_4 : Path (Count 4) (rank_of (after_3 4)) 4 := refl
+law at_5 : Path (Count 4) (rank_of (after_3 5)) 4 := refl

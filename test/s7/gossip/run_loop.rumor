@@ -1,0 +1,11 @@
+import "../../../std/coding.rumor"
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "run_scene.rumor"
+-- A peer that sends to itself uses a draw. Its seed moves as for a row to another peer.
+def loop_net : Topology 4 4 := even 4 4 (fun (x : Edge 4) => select x {pair 0 0, pair 0 1, pair 1 2, pair 2 3}) plain
+def sent_along : Crowd 4 4 1 := next_in 1 loop_net (along 4 0) scene_1
+def sent_back : Crowd 4 4 1 := next_in 1 loop_net (back 4 0) scene_1
+law loop_seed : Path (Product Seed Seed) (pair (seed_of 4 1 2 (sent_along 0)) (seed_of 4 1 2 (sent_back 0))) (pair (second (draws_2 (pair 1 1))) (second (draws_2 (pair 1 1)))) := refl

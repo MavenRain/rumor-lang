@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Ring, star and full graph with 4 peers and 2 messages: each subscriber comes to rank 2.
+def ring_1 : Stock 4 2 := relay_4_4 2 (ring_4 plain) (all 4) (always 4) (from_4 2 names_2)
+def ring_2 : Stock 4 2 := relay_4_4 2 (ring_4 plain) (all 4) (always 4) ring_1
+law on_ring : Path (Ranks 4 2) (pairs_4 ring_2) two_4 := refl
+def leaf : Stock 4 2 := fun (i : Vertex 4) => select i {void, names_2, void, void}
+def star_1 : Stock 4 2 := relay_4_3 2 (star_4 plain) (all 4) (always 3) leaf
+def star_2 : Stock 4 2 := relay_4_3 2 (star_4 plain) (all 4) (always 3) star_1
+law on_star : Path (Ranks 4 2) (pairs_4 star_2) two_4 := refl
+def full_1 : Stock 4 2 := relay_4_6 2 (complete_4 plain) (all 4) (always 6) (from_4 2 names_2)
+law on_full : Path (Ranks 4 2) (pairs_4 full_1) two_4 := refl

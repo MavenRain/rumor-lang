@@ -1,0 +1,6 @@
+import "../../../std/gossip.rumor" (source, run_2)
+import "../../../std/settle.rumor" (polluted)
+import "../../../test/s6/coding/settle_false.rumor" (toy, signed_words)
+import "../../../test/s6/coding/decode_program_laws.rumor" (Seen, gives, false_digest)
+-- A program that runs with a source gets the outcome for its digests. Here one message is altered.
+law opened : Path Seen (run_2 5 (source toy signed_words) false_digest) (gives polluted) := refl

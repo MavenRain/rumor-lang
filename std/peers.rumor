@@ -1,0 +1,87 @@
+import "coding.rumor"
+import "packet_mode.rumor" (Mark)
+import "span_type.rumor" (Span, Word, nothing, Learn, learn_2, learn_4)
+import "settle.rumor" (Count, Digest, is_zero, count_2)
+import "length.rumor" (Length, gap, short)
+import "draw.rumor" (Seed, Drawn, draw)
+import "each.rumor" (Each, Fair)
+import "gossip.rumor" (Topic)
+import "graph.rumor" (Edge)
+-- The state of a peer in one generation, and the cells that read it or change it.
+
+-- The open edges of a peer. An edge without an entry was never grafted.
+def Mesh (e : Size) : Type := Map e (Edge e) Bool
+def live (e : Size) : Mesh e -> Edge e -> Bool := fun (M : Mesh e) => fun (x : Edge e) => select (get x M) {false, false, false, true}
+def alone (e : Size) : Mesh e := blank
+
+-- The mesh with each edge open. The fold is accepted only with its proof.
+def joined_all (e : Size) : (links : Each e) -> Fair e links -> Mesh e := fun (links : Each e) => fun (one_e : Fair e links) => links (Mesh e) (fun (x : Edge e) => fun (M : Mesh e) => put x true M) blank
+
+-- What a control cell can change: the subscription, the mesh and the seed.
+def Local (e : Size) : Type := Product Bool (Product (Mesh e) Seed)
+
+-- What a peer knows: the generation and the span of the rows.
+def Known (g : Size) (m : Size) : Type := Product (Mark g m) (Span m)
+def Peer (e : Size) (g : Size) (m : Size) : Type := Product (Known g m) (Local e)
+
+-- A packet: a row with its generation.
+def Parcel (g : Size) (m : Size) : Type := Product (Mark g m) (Word m)
+def parcel (g : Size) (m : Size) (s : Size) : Topic g m s -> Word m -> Parcel g m := fun (t : Topic g m s) => fun (r : Word m) => pair (first t) r
+
+-- A control cell. Its type has no span, so it cannot change what a peer knows.
+def Control (e : Size) : Type := Local e -> Local e
+def act (e : Size) (g : Size) (m : Size) : Control e -> Peer e g m -> Peer e g m := fun (c : Control e) => fun (p : Peer e g m) => pair (first p) (c (second p))
+
+-- A new peer knows nothing, does not subscribe and has no open edge.
+def new_peer (e : Size) (g : Size) (m : Size) (s : Size) : Topic g m s -> Seed -> Peer e g m := fun (t : Topic g m s) => fun (z : Seed) => pair (pair (first t) (nothing m)) (pair false (pair (alone e) z))
+def subscribe (e : Size) : Control e := fun (l : Local e) => pair true (second l)
+def unsubscribe (e : Size) : Control e := fun (l : Local e) => pair false (second l)
+def graft (e : Size) : Edge e -> Control e := fun (x : Edge e) => fun (l : Local e) => pair (first l) (pair (put x true (first (second l))) (second (second l)))
+def prune (e : Size) : Edge e -> Control e := fun (x : Edge e) => fun (l : Local e) => pair (first l) (pair (put x false (first (second l))) (second (second l)))
+
+-- One draw. Only the seed moves.
+def redraw (e : Size) : Control e := fun (l : Local e) => pair (first l) (pair (first (second l)) (second (draw (second (second l)))))
+
+-- The only cells that change the span: a row arrives.
+def publish_2 (e : Size) (g : Size) : Parcel g 2 -> Peer e g 2 -> Peer e g 2 := fun (r : Parcel g 2) => fun (p : Peer e g 2) => pair (pair (first (first p)) (learn_2 (second (first p)) (second r))) (second p)
+def publish_4 (e : Size) (g : Size) : Parcel g 4 -> Peer e g 4 -> Peer e g 4 := fun (r : Parcel g 4) => fun (p : Peer e g 4) => pair (pair (first (first p)) (learn_4 (second (first p)) (second r))) (second p)
+def knowledge (e : Size) (g : Size) (m : Size) : Peer e g m -> Span m := fun (p : Peer e g m) => second (first p)
+def subscribed (e : Size) (g : Size) (m : Size) : Peer e g m -> Bool := fun (p : Peer e g m) => first (second p)
+def mesh_of (e : Size) (g : Size) (m : Size) : Peer e g m -> Mesh e := fun (p : Peer e g m) => first (second (second p))
+def seed_of (e : Size) (g : Size) (m : Size) : Peer e g m -> Seed := fun (p : Peer e g m) => second (second (second p))
+def hole (m : Size) : Span m -> Fin m -> Bool := fun (S : Span m) => fun (c : Fin m) => is_zero (nth (nth S c) c)
+
+-- The rank of a span: its number of leading ones.
+def rank_2 : Span 2 -> Count 2 := fun (S : Span 2) => count_2 (hole 2 S)
+def count_join : Count 2 -> Count 2 -> Count 4 := fun (a : Count 2) => fun (b : Count 2) => select a {select b {0, 1, 2}, select b {1, 2, 3}, select b {2, 3, 4}}
+def rank_4 : Span 4 -> Count 4 := fun (S : Span 4) => count_join (count_2 (fun (i : Fin 2) => hole 4 S (select i {0, 1}))) (count_2 (fun (i : Fin 2) => hole 4 S (select i {2, 3})))
+
+-- What a peer tells about its span: the rank and a digest. The rank is calculated, not given.
+def Have (m : Size) : Type := Product (Count m) Digest
+def ihave_2 (e : Size) (g : Size) : (Span 2 -> Digest) -> Peer e g 2 -> Have 2 := fun (h : Span 2 -> Digest) => fun (p : Peer e g 2) => pair (rank_2 (knowledge e g 2 p)) (h (knowledge e g 2 p))
+def ihave_4 (e : Size) (g : Size) : (Span 4 -> Digest) -> Peer e g 4 -> Have 4 := fun (h : Span 4 -> Digest) => fun (p : Peer e g 4) => pair (rank_4 (knowledge e g 4 p)) (h (knowledge e g 4 p))
+
+-- A request for rows on an edge, with the rank that the peer has. The rank is calculated, not given.
+def Want (e : Size) (m : Size) : Type := Product (Edge e) (Count m)
+def iwant_2 (e : Size) (g : Size) : Edge e -> Peer e g 2 -> Want e 2 := fun (x : Edge e) => fun (p : Peer e g 2) => pair x (rank_2 (knowledge e g 2 p))
+def iwant_4 (e : Size) (g : Size) : Edge e -> Peer e g 4 -> Want e 4 := fun (x : Edge e) => fun (p : Peer e g 4) => pair x (rank_4 (knowledge e g 4 p))
+
+-- A moment, 0 to 2046. It has no unit.
+def Tick : Type := Length
+
+-- What a peer can see: a packet, an edge that opens, an edge that closes, or a moment.
+def Notice (e : Size) (g : Size) (m : Size) : Type := Sum (Sum (Product (Edge e) (Parcel g m)) (Edge e)) (Sum (Edge e) Tick)
+def message (e : Size) (g : Size) (m : Size) : Edge e -> Parcel g m -> Notice e g m := fun (x : Edge e) => fun (r : Parcel g m) => inl (inl (pair x r))
+def peerUp (e : Size) (g : Size) (m : Size) : Edge e -> Notice e g m := fun (x : Edge e) => inl (inr x)
+def peerDown (e : Size) (g : Size) (m : Size) : Edge e -> Notice e g m := fun (x : Edge e) => inr (inl x)
+def tick (e : Size) (g : Size) (m : Size) : Tick -> Notice e g m := fun (t : Tick) => inr (inr t)
+
+-- Why nothing came: the link is down, the peer is gone, or it is too late.
+def Lost : Type := Sum Unit (Sum Unit Unit)
+def link_down : Lost := inl unit
+def peer_gone : Lost := inr (inl unit)
+def late : Lost := inr (inr unit)
+def Heard (e : Size) (g : Size) (m : Size) : Type := Sum Lost (Notice e g m)
+
+-- The notice if the moment is not after the deadline. There is no wait without a deadline.
+def wait (e : Size) (g : Size) (m : Size) : Tick -> Tick -> Notice e g m -> Heard e g m := fun (deadline : Tick) => fun (moment : Tick) => fun (x : Notice e g m) => select (short (gap deadline moment)) {inr x, inl late}

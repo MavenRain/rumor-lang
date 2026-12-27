@@ -500,6 +500,7 @@ Judgement fold_term(Kernel *k, Scope *s, Position at, Term *t);
 Judgement unfold_term(Kernel *k, Scope *s, Position at, Term **args);
 Judgement observe_term(Kernel *k, Scope *s, Term *t);
 Judgement select_term(Kernel *k, Scope *s, Term *t, Value *expected);
+Code *selected_branch(Kernel *k, Schema *p, Value *index, Code *branches);
 Value *choose(Kernel *k, Schema *p, Value *index, Value *branches, Value *type);
 Value *state_value(Kernel *k, Schema *p, Value *v);
 Value *column_step(Kernel *k, Operation op, Column *col, Value *state, Value *arg);

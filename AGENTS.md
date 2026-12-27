@@ -6,9 +6,9 @@ Rumor targets gossip networks that send coded packets. See the
 [design](docs/DESIGN.md) and the current slice of the
 [plan](docs/PLAN.md) before a change.
 
-## Interface (S3 to S6)
+## Interface (S3 to S7)
 
-- `build/langc --version` prints `rumor-lang 0.1.0 (S6 coding)`.
+- `build/langc --version` prints `rumor-lang 0.1.0 (S7 gossip)`.
 - `build/langc check --json FILE` writes one `rumor-check-v1` line. An
   empty file or a file with only comments passes with zero counts. The
   checker stops at the first refusal. `counts.typed` is the number of
@@ -64,14 +64,21 @@ Rumor targets gossip networks that send coded packets. See the
   `std/`. They work with numbers modulo 257. Only `settle_primes` and
   `settle_primes_4` take rows of whole numbers, and they work modulo 257
   and a second prime, 263 or 4093. Import each one by its path.
-- There is no network yet.
+- The gossip modules are `length`, `draw`, `gossip`, `each`, `graph`,
+  `peers` and `run` in `std/`. They are for the mode `decode`. `topology`
+  and `peer` stay reserved words: use the types `Topology` and `Peer`.
+- The queries `topology`, `width`, `memory` and `frames` read a topic or a
+  graph from the store. An item of another type gives `QUERY_TYPE`.
+- No program sends packets on a real network yet. The
+  [gaps of S7](docs/PLAN.md#gaps-of-s7) are in the plan.
 
 ## Gate
 
 Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
 `s2 gate: ok`, `s3 gate: ok`, `s4 gate: ok`, `s5 gate: ok`, `s6 mod: ok`,
-`s6 store: ok` and `s6 coding: ok`. Start the last run before a change is
-accepted from a clean build, because `make` compares only file times.
+`s6 store: ok`, `s6 coding: ok` and `s7 gossip: ok`. Start the last run
+before a change is accepted from a clean build, because `make` compares only
+file times.
 The gate builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
 accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,
@@ -94,6 +101,12 @@ Run `make s6-coding TCC=tcc` to check the laws of the coding modules in
 program. Each line of a `refused-GROUP.cases` file has a name, `|`, the
 exact error, `|` and a program with a false law. `refused.expected` has the
 number of cases of each group.
+Run `make s7-gossip TCC=tcc` to check the gossip model. The laws and the
+refused programs are in `test/s7/gossip/`, in the form of
+`test/s6/coding/`, and the queries are in `test/s7/query/`. This target also
+compares the six hashes in `src/gossip.h` with the items in
+`std/graph.rumor` and `std/gossip.rumor`. If a change of these files gives an
+item a new hash, write the new hash into the header.
 The import cases of size families are in `test/s5/import/`.
 In `test/s4/`, a `.hashes` file has the expected output of `langc hash`.
 The import cases are in `test/s4/import/`. A `.stderr` file there also

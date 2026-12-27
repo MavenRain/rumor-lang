@@ -1,4 +1,4 @@
-# rumor-lang plan (updated in S6, 2026-12-26)
+# rumor-lang plan (updated in S7, 2026-12-26)
 
 Read the [request](USER-ASK.md) and the [design](DESIGN.md). S0 is the
 seed. S0 to S5 exist. S5 has string literals, grids, powers, boxes and
@@ -9,7 +9,10 @@ module `std/packet.rumor`. `add` puts size families into the store, and
 `update` replaces them. S6 is partial. It has the numbers modulo p,
 `residue`, `index`, encode, recode, decode and `Span` for the mode `decode`.
 `Span` for the mode `exact` and the check against the integer coding paper
-are open. The later rows are future work.
+are open. S7 has the gossip model for the mode `decode`: topics, graphs,
+peers, mesh control, a seeded `draw`, outcomes, four graph checks and a
+reference run. The section [Gaps of S7](#gaps-of-s7) lists what is open.
+The later rows are future work.
 
 ## Rules for each slice and handoff
 
@@ -53,13 +56,13 @@ status, position, code and hint agree.
 | Slice | Deliverable | Gate |
 | --- | --- | --- |
 | S0 | Request, design, plan, README task table, AGENTS.md, licences and TinyCC stub. Public repository with Sponsors enabled. | `make check TCC=tcc` compares version, empty success, one-definition `NOT_YET` and a directory `IO` error. Require `s0 gate: ok`. Check public visibility, sponsor flag, main commit and tree. |
-| S1 | Lexer, parser, grammar, canonical `fmt`, `fmt --check`, four import forms and `counts.parsed`. Reserve `topology` and `peer` for S7 and `prove` for S13. | Check all syntax forms, comments, order, depth and size limits. Print valid files twice and compare bytes. Refuse nonempty parsed input until S2. |
+| S1 | Lexer, parser, grammar, canonical `fmt`, `fmt --check`, four import forms and `counts.parsed`. Reserve `topology` and `peer`, and `prove` for S13. S7 keeps the first two reserved and has library types instead. | Check all syntax forms, comments, order, depth and size limits. Print valid files twice and compare bytes. Refuse nonempty parsed input until S2. |
 | S2 | Kernel core: universes, Pi, normalisation by evaluation, definitional equality, Dedekind interval, Path, PathP, transport and hcomp on the finite fragment. | Check computation and boundary laws, exact `laws_discharged`, type refusals and `CHECK_FUEL`. |
 | S3 | F1: cell and cocell signatures, finite monoids, Tw(M), defined Tw(2), fold, observe, symbolic counts, built-in finite types and `trunc -1` on finite types. | Check both context actions, idempotence and commutation in `Set`, the last-wins monoid, Sigma into a proposition, counts and finiteness refusals. |
 | S4 | SQLite store, SHA3-256 DAG, modules, import resolution, `add`, `update`, `rename`, `export`, queries, contracts and atomic update. | Measure typing reuse and one-row rename. Check cycles, ambiguity, the affected preview, changed bodies with stable types and rollback of every table on a failed obligation. |
 | S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 count in `laws_discharged`. L11 is a property of the trusted typing rules: closed laws at the bound count, and fixtures at the bound + 1 must be refused. Domain checks D1 to D3. |
 | S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. `Span` for `exact` is the span modulo each of 14 primes ([design section 3.5](DESIGN.md#35-network-values-as-quotients)). | Laws L6 to L9. For `Span` in the mode `exact`: L7 and L8 on given rows, and witness laws for open rows (this part is not met yet). The stronger law for each row is planned for S22. Domain checks D4, D5 and the S6 part of D6. S21 completes D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
-| S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
+| S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs, for the mode `decode` with 2 and 4 messages ([gaps](#gaps-of-s7)). The query forms `topology`, `width`, `memory` and `frames`. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
 | S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
 | S9 | Own wire format and target T2 (WASI runtime, one process for each peer, loopback TCP). | Law L13 and altered frames. The S7 programs reach the T1 results for a run without loss. A stopped peer gives `PeerGone`. |
 | S10 | Target T3 (browser tabs, WebRTC data channels, own glue). Begin with the WebRTC limits. | Two and four tabs on this machine decode one generation. A closed tab gives `PeerGone`. |
@@ -171,6 +174,71 @@ the checker refuses a table that is not reduced where it expects a
   missing edge is added it passes.
 - D8 (S9 to S16): a cut link at each step gives an outcome and never a
   trap.
+
+## Gaps of S7
+
+S7 has the gossip model in the modules `length`, `draw`, `gossip`, `each`,
+`graph`, `peers` and `run` in `std/`. The gate accepts 168 laws in the 50
+files of `test/s7/gossip` and refuses 210 programs. These points are open:
+
+- The model is for the mode `decode`. The mode `exact` has no `Topic`, and
+  the mode `exact` of S6 has no `Span`. So S6 stays partial.
+- L10 and L12 are checked for `decode` with 2 and 4 messages only. There is
+  no law for 8 or more messages, and none for the default of 32.
+- L10 for one control step is a law for each peer and each control cell. It
+  is checked for 3, 4, 6 and 7 edges, in generation 1. L10 for two runs is
+  checked on fixed rows only. There is no law for two runs with open rows.
+  For 2 messages the checker refuses two open rows in two orders with
+  `POLY_LIMIT`. The laws for two schedules with the same rows compare two
+  pairs of schedules, each at one peer. At full rank such a law does not see
+  which rows came. The laws `part_2`, `part_4` and `same_part` have a rank
+  that is not full, so they see it.
+- A row must not change the subscription, the mesh or the seed of a peer.
+  The law `rows_keep` says this for one fixed first row and each local
+  state. For an open row and an open peer the checker gives `POLY_LIMIT`.
+- L12 and the graph checks hold for the graphs in the tests, not for each
+  graph. L12 is about sets of names of messages. One law joins these names
+  with the rank of a span, in one case. No law does it for each peer, for
+  each graph or for `Event`, and no law joins them with the span itself.
+  The rounds of L12 read neither the frame cap nor the queue cap nor the
+  link kind. So a round also runs on a graph that a review refuses.
+- With 4 messages there is one L12 law for each subscriber, and no law for
+  all of them together. No `Event` with 4 messages was run.
+- An `Event` has one combination of messages. So a run that forwards rows
+  without a new combination has no list of events.
+- The closed reviews of a graph have six shapes (peers and edges): 4 and 2,
+  4 and 3, 4 and 4, 4 and 6, 6 and 7, 8 and 8. There is no closed review for
+  another shape, and no review for more than 8 peers or 8 edges. There is
+  no function `ring n`.
+- A review gives the lowest fault first only with the folds of
+  `std/each.rumor`. The proof `Fair` says nothing about the order. That
+  `Fair` covers each type of state is an argument on paper, not a law.
+- No check reads the queue cap, and a queue cap of 0 is accepted. Loops and
+  double edges give no fault. A packet with more than one row has no frame
+  check.
+- A peer that sends to itself uses a draw. The law `loop_seed` says this for
+  one graph and one start seed, not for each graph and each seed.
+- The closed reviews, such as `review_4_4`, take the set of subscribers from
+  the caller. Their verdict is about that set, not about a run.
+- Only `log_run` refuses a bad graph before a run. It has 4 peers, 4 edges
+  and 2 messages, and it does not look at the mesh. The inner functions,
+  such as `event_by` and `log_by`, stay visible and do no review.
+- A crowd takes any `Span 2`, also a table that a program writes by hand.
+  Start each peer with `new_peer` and change its span only with
+  `publish_2`. No type enforces this.
+- That a peer is on after `graft` is a law only from the empty mesh.
+- No law says that the numbers of `draw` are well spread. A seed that never
+  moves is not refused.
+- The program must turn `peerDown` into `peer_gone`. No law says that it
+  does.
+- The query `memory` gives the queues of each edge. The memory of a whole
+  program is not known before S8, and the query says so.
+- A query finds an item by the table `names` of the store. If somebody
+  changes a row of that table by hand, the name can have the hash of
+  another checked item. The query then answers for that other item.
+- Later slices: loss and delay (S8), a second check of the header of 44
+  bytes (S9), `webrtc` for a WASI peer (S10, refused until then), and hiding
+  the source of a packet (S21).
 
 ## Owner decisions
 

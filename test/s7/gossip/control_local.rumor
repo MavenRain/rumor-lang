@@ -1,0 +1,11 @@
+import "../../../std/draw.rumor" (Seed, draw)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/peers.rumor"
+-- A new peer does not subscribe and has no open edge, for each start seed.
+law born : Path (Seed -> Local 4) (fun (z : Seed) => second (new_peer 4 1 2 1 (topic 1 2 1) z)) (fun (z : Seed) => pair false (pair (alone 4) z)) := refl
+-- For each peer, subscribe starts the subscription and unsubscribe ends it. The mesh and the seed stay.
+law turns : Path (Peer 4 1 2 -> Product (Local 4) (Local 4)) (fun (p : Peer 4 1 2) => pair (second (act 4 1 2 (subscribe 4) p)) (second (act 4 1 2 (unsubscribe 4) p))) (fun (p : Peer 4 1 2) => let rest : Product (Mesh 4) Seed := pair (mesh_of 4 1 2 p) (seed_of 4 1 2 p) in pair (pair true rest) (pair false rest)) := refl
+-- For each peer, redraw moves the seed to the seed after one draw. The subscription and the mesh stay.
+law moves : Path (Peer 4 1 2 -> Local 4) (fun (p : Peer 4 1 2) => second (act 4 1 2 (redraw 4) p)) (fun (p : Peer 4 1 2) => pair (subscribed 4 1 2 p) (pair (mesh_of 4 1 2 p) (second (draw (seed_of 4 1 2 p))))) := refl
+-- The seed (1, 1) becomes (210, 220).
+law first_step : Path (Local 4) (redraw 4 (pair true (pair (alone 4) (pair 1 1)))) (pair true (pair (alone 4) (pair 210 220))) := refl

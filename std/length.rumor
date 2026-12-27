@@ -1,0 +1,31 @@
+-- Lengths from 0 to 2046. The comparison is exact, because it uses numbers modulo 4093 = 2 * 2046 + 1.
+def P : Monoid := mod 4093
+def Number : Type := carrier P
+def Numbers (n : Size) : Type := carrier (power n P)
+
+-- A length. 2047 is refused.
+def Length : Type := Fin 2047
+def length (n : Size) : Length := n
+
+-- The number of each length, as a table. Each step has two times as many entries.
+def higher (n : Size) : Numbers n -> Numbers (plus n n) := fun (v : Numbers n) => concat v (table (fun (i : Fin n) => times P n (nth v i)))
+def upto_16 : Numbers 16 := higher 8 (higher 4 (higher 2 (higher 1 (one (power 1 P)))))
+def upto_256 : Numbers 256 := higher 128 (higher 64 (higher 32 (higher 16 upto_16)))
+def upto_2048 : Numbers 2048 := higher 1024 (higher 512 (higher 256 upto_256))
+def upto : Numbers 2047 := pick upto_2048 0 1 2047
+def number : Length -> Number := fun (x : Length) => nth upto x
+
+-- The sign of a difference: 0 is less than zero, 1 is zero, 2 is more than zero.
+def Sign : Monoid := mod 3
+def Signs (n : Size) : Type := carrier (power n Sign)
+def equal : Signs 1 := table (fun (i : Fin 1) => 1)
+def above : Signs 2046 := table (fun (i : Fin 2046) => 2)
+def signs : Signs 4093 := concat equal (concat above (one (power 2046 Sign)))
+def sign : Number -> Fin 3 := fun (d : Number) => index (nth signs (index d))
+
+-- Lengths in bytes: the coefficients, the symbols, the header and the packet.
+def Sizes : Type := Product Length (Product Length (Product Length Length))
+
+-- The cap minus the size. `short` is true if the size is more than the cap.
+def gap : Length -> Length -> Number := fun (cap : Length) => fun (size : Length) => times P (number cap) (minus (number size))
+def short : Number -> Bool := fun (d : Number) => select (sign d) {true, false, false}

@@ -1,0 +1,7 @@
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor"
+-- No control cell changes the span of a peer. The law is for each peer and for each cell.
+law quiet : Path (Control 4 -> Peer 4 1 4 -> Span 4) (fun (c : Control 4) => fun (p : Peer 4 1 4) => knowledge 4 1 4 (act 4 1 4 c p)) (fun (c : Control 4) => fun (p : Peer 4 1 4) => knowledge 4 1 4 p) := refl
+law quiet_mesh : Path (Peer 4 1 4 -> Edge 4 -> Product (Span 4) (Span 4)) (fun (p : Peer 4 1 4) => fun (x : Edge 4) => pair (knowledge 4 1 4 (act 4 1 4 (graft 4 x) p)) (knowledge 4 1 4 (act 4 1 4 (prune 4 x) p))) (fun (p : Peer 4 1 4) => fun (x : Edge 4) => pair (knowledge 4 1 4 p) (knowledge 4 1 4 p)) := refl
+law quiet_rest : Path (Peer 4 1 4 -> Product (Span 4) (Product (Span 4) (Span 4))) (fun (p : Peer 4 1 4) => pair (knowledge 4 1 4 (act 4 1 4 (subscribe 4) p)) (pair (knowledge 4 1 4 (act 4 1 4 (unsubscribe 4) p)) (knowledge 4 1 4 (act 4 1 4 (redraw 4) p)))) (fun (p : Peer 4 1 4) => pair (knowledge 4 1 4 p) (pair (knowledge 4 1 4 p) (knowledge 4 1 4 p))) := refl

@@ -420,7 +420,11 @@ The `#` of a hash is optional.
 | `affected` | ITEM | The dependents that have a name, in the order of an update |
 | `history` | `MODULE.NAME` | The hashes that the name row had |
 | `find-by-signature` | TYPEHASH | The items with this type hash |
-| `topology`, `width`, `memory`, `frames` | Any | `NOT_YET`. There is no network before S7 |
+| `topology` | ITEM of type `Topology n e` | Each edge: its two ends, link kind, frame cap and queue cap |
+| `frames` | ITEM of type `Topology n e` | The frame cap of each edge |
+| `frames` | ITEM of type `Topic g k s` | One row with the sizes of a packet in bytes |
+| `width` | ITEM of type `Topic g k s` | One row with the mode and two widths in bits |
+| `memory` | ITEM of type `Topology n e` | The queues of each edge, and then a row for the total |
 
 The answer is one JSON line. A row for an item has this form:
 
@@ -433,7 +437,8 @@ definition, in the order of the module and then of the name. It can be
 empty. The form `hash` adds the field `text` at the end. A row of `type` has
 the fields `type_hash` and `type`. A row of `history` has the field `hash`.
 
-The rows are in the order of the content hash, with two exceptions:
+The rows are in the order of the content hash, with two exceptions here and
+the forms in [Queries about a network](#queries-about-a-network):
 
 - `history` starts with the oldest hash. The order follows the column `seq`.
   If the largest sequence number (9223372036854775807) is in use, a command
@@ -446,12 +451,73 @@ The rows are in the order of the content hash, with two exceptions:
 `refs`, `callers`, `dependents`, `affected` and `find-by-signature` can give
 no rows.
 
+### Queries about a network
+
+The forms `topology`, `frames`, `width` and `memory` read a graph or a topic.
+The type of ITEM is `Topology n e` of `std/graph.rumor` or `Topic g k s` of
+`std/gossip.rumor`, with a number for each size. An item of another type, a
+size family and a function give `QUERY_TYPE`.
+
+The file `test/s7/query/net.rumor` has a graph of four peers and a topic with
+4 messages of 1 symbol each.
+
+```text
+def ends : Edge 3 -> Arc 4 := fun (x : Edge 3) => select x {pair 0 1, pair 1 2, pair 3 2}
+def wires : Edge 3 -> Wire := fun (x : Edge 3) => select x {pair memory (pair 1500 16), pair webrtc (pair 900 0), pair radio (pair 64 256)}
+def net : Topology 4 3 := edges 4 3 ends wires
+def news : Topic 1 4 1 := topic 1 4 1
+```
+
+These commands put the file in a new store and read the two items. Each
+answer is one line:
+
+```text
+langc --db build/net.db add test/s7/query/net.rumor
+langc --db build/net.db query topology net.net
+{"schema":"rumor-query-v1","ok":true,"form":"topology","rows":[{"edge":0,"from":0,"to":1,"link":"memory","frame":1500,"queue":16},{"edge":1,"from":1,"to":2,"link":"webrtc","frame":900,"queue":0},{"edge":2,"from":3,"to":2,"link":"radio","frame":64,"queue":256}],"diagnostics":[]}
+```
+
+The other forms have these rows for the same store:
+
+| Query | Rows |
+| --- | --- |
+| `frames net.news` | `{"coefficients":8,"symbols":2,"header":44,"packet":54}` |
+| `width net.news` | `{"mode":"decode","value_bits":9,"packet_bits":16}` |
+| `memory net.net` | `{"edge":0,"queues":2,"packets":16,"bytes_each":1500}`, a row of this form for each other edge, and then `{"total":"not known before S8"}` |
+
+A row of `frames` for a graph has the fields `edge` and `frame`.
+
+- The rows of a graph are in the order of its edges.
+- `frame` and `bytes_each` are the frame cap of the edge in bytes. `queue`
+  and `packets` are the queue cap in packets, for one direction of the edge.
+  `queues` is 2, because each direction has its own queue.
+- `coefficients`, `symbols`, `header` and `packet` are bytes. The packet has
+  the three other parts in it.
+- `value_bits` is the width of a number modulo 257. `packet_bits` is the
+  width of such a number in a packet.
+- The memory of a whole program is not known before S8. So the last row of
+  `memory` has a text and not a number.
+
+These four forms check ITEM and the items that it uses in the store. The
+query then gets fresh fuel to read the value. All edges share this fuel.
+Two edges can each fit alone and still give `CHECK_FUEL` together. A query
+of `frames` on a topic with a packet above 2046 bytes gives `FINITE_INDEX`.
+After a fault there are no rows.
+
+A query finds `MODULE.NAME` by its row in the table `names`. If somebody
+changes that row by hand to the hash of another checked item, the answer is
+about the other item. These four forms do not read the history, so they do
+not find such a change.
+
 ### Limits and tests of a query
 
 An answer has at most 4096 rows and 4194304 bytes of rows. For `dependents`
 and `affected`, the limit of 4096 also applies to the items that the query
 finds, with or without a name. Above a limit, the query gives `QUERY_LIMIT`
-and no rows. It never gives a part of an answer.
+and no rows. It never gives a part of an answer. If the check and the reading
+of the graph succeed, 4096 edges fit the row limit of `topology` and `frames`.
+The last row of `memory` gives the total, so at most 4095 edges fit. For
+4096 edges `memory` gives `QUERY_LIMIT`.
 
 Another program can write the store, so a query tests each value before it
 prints it. The text of an item must have the content hash and the type hash
@@ -464,9 +530,10 @@ For `history` and `rename`, the last hash of the history must match the
 name row. The other forms do not read the history, so they do not find such
 a fault.
 
-A query does not compare the rows of `dependencies` with the texts, and it
-does not check a type again. An answer is a report about the store. It is
-not evidence that an item passed the checker.
+A query does not compare the rows of `dependencies` with the texts. Only the
+four forms about a network check an item again. The answer of each other form
+is a report about the store. It is not evidence that an item passed the
+checker.
 
 If an earlier write stopped in the middle, a query gives `IO`, as `check`
 does. `add` and `rename` can give the old rows back.
@@ -484,7 +551,8 @@ write command such as `rename` opens the store.
 | `STORE_CONFLICT` | The module has an item with the name NEW | 1 |
 | `STORE_INVALID` | DB is not a Rumor store, or a value in it fails a test | 1 |
 | `QUERY_LIMIT` | The answer is above a limit | 1 |
-| `NOT_YET` | The form is about a network, and the command does not open DB | 1 |
+| `QUERY_TYPE` | The form cannot read an item of this type, or a part of the value is not a pair, a case or a number | 1 |
+| Checker codes such as `CHECK_FUEL` and `FINITE_INDEX` | A network query cannot check the item or read its value within the limits of the checker | 1 |
 | `IO` | The command cannot read DB, or `rename` cannot write it | 2 |
 
 An unknown FORM gives the usage line and exit 2.
@@ -737,5 +805,5 @@ the later one of the two changed names.
   [Typing reuse](#typing-reuse).
 - Tables for obligations and results.
 - A command that removes a name, a module or a definition.
-- The queries `topology`, `width`, `memory` and `frames`. They give
-  `NOT_YET`.
+- The memory of a whole program in the query `memory`. Its last row says
+  that the total is not known before S8.

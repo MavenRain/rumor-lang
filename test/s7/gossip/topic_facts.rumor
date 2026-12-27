@@ -1,0 +1,12 @@
+import "../../../std/length.rumor"
+import "../../../std/gossip.rumor"
+-- The facts of two topics, calculated from their types. 9 is the least number of bits for 257 values.
+law small : Path (Product Facts Facts) (pair (facts 1 2 2 (topic 1 2 2)) (facts 1 4 1 (topic 1 4 1))) (pair (pair (pair by_decode (pair 9 16)) (pair 4 (pair 4 (pair 44 52)))) (pair (pair by_decode (pair 9 16)) (pair 8 (pair 2 (pair 44 54))))) := refl
+-- Check the threshold against the number of values on both sides of it.
+def space (b : Size) : Bool := short (gap (length (pow2 b)) (length 257))
+def Least (b : Size) : Type := Path (Product Width (Product (Product Bool Bool) (Product Bool Bool)))
+  (pair (width_of 1 2 2 (topic 1 2 2)) (pair (pair (too_few (plus b 1)) (too_few b)) (pair (space (plus b 1)) (space b))))
+  (pair (pair by_decode (pair (bits (plus b 1)) 16)) (pair (pair false true) (pair false true)))
+law width : Least 8 := refl
+-- The width test also works above 10 bits, through the packet width.
+law widths : Path (Product (Product Bool Bool) (Product Bool Bool)) (pair (pair (too_few 0) (too_few 10)) (pair (too_few 11) (too_few 16))) (pair (pair true false) (pair false false)) := refl

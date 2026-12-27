@@ -1,0 +1,12 @@
+import "../../../std/each.rumor"
+import "../../../std/graph.rumor"
+
+-- deep_6 uses a function 262144 times. That is more than the fuel of one item.
+def deep_1 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => each_8 Queue (fun (i : Fin 8) => f)
+def deep_2 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => deep_1 (deep_1 f)
+def deep_6 : (Queue -> Queue) -> Queue -> Queue := fun (f : Queue -> Queue) => deep_2 (deep_2 (deep_2 f))
+def keep : Queue -> Queue := fun (q : Queue) => q
+
+-- The check of this graph does not calculate its queue caps. A query does, and the fault comes at the second edge.
+def caps : Edge 2 -> Queue := fun (x : Edge 2) => select x {1, deep_6 keep 1}
+def late : Topology 2 2 := fun (x : Edge 2) => pair (pair 0 1) (pair memory (pair 1 (caps x)))

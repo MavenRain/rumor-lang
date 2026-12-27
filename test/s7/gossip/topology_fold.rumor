@@ -1,0 +1,3 @@
+import "../../../std/each.rumor"
+-- A fold over 4 numbers visits each number one time.
+law once : Path (Fin 4 -> Times) (visits 4 each_4) (fun (i : Fin 4) => 1) := line (t : I) => fun (i : Fin 4) => at (fair_4 i) t

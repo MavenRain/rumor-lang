@@ -1,0 +1,9 @@
+import "../../../std/graph.rumor"
+-- Tcp for a wasi peer, ethernet for a unikernel and radio for a device. A browser has no tcp.
+law kinds : Path (Product Bool (Product Bool (Product Bool Bool))) (pair (usable tcp wasi) (pair (usable ethernet unikernel) (pair (usable radio device) (usable tcp browser)))) (pair true (pair true (pair true false))) := refl
+def Uses : Type := Product Bool (Product Bool (Product Bool (Product Bool Bool)))
+law whole : Path (Place -> Uses) (fun (p : Place) => pair (usable memory p) (pair (usable tcp p) (pair (usable webrtc p) (pair (usable ethernet p) (usable radio p))))) (fun (p : Place) => pair (select p {true, false, false, false, false}) (pair (select p {false, true, false, true, false}) (pair (select p {false, false, true, false, false}) (pair (select p {false, false, false, true, true}) (select p {false, false, false, false, true}))))) := refl
+-- The five kinds of link and the five kinds of place have ten names. Each name has its own form.
+def Kinds : Type := Product Link (Product Link (Product Link (Product Link Link)))
+def Places : Type := Product Place (Product Place (Product Place (Product Place Place)))
+law names : Path (Product Kinds Places) (pair (pair memory (pair tcp (pair webrtc (pair ethernet radio)))) (pair host (pair wasi (pair browser (pair unikernel device))))) (pair (pair (inl unit) (pair (inr (inl unit)) (pair (inr (inr (inl unit))) (pair (inr (inr (inr (inl unit)))) (inr (inr (inr (inr unit)))))))) (pair (inl unit) (pair (inr (inl unit)) (pair (inr (inr (inl unit))) (pair (inr (inr (inr (inl unit)))) (inr (inr (inr (inr unit))))))))) := refl

@@ -1,0 +1,10 @@
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/peers.rumor"
+-- The same law for graphs with 3, 4, 6 and 7 edges, and for 2 and 4 messages.
+law star_two : Path (Control 3 -> Peer 3 1 2 -> Span 2) (fun (c : Control 3) => fun (p : Peer 3 1 2) => knowledge 3 1 2 (act 3 1 2 c p)) (fun (c : Control 3) => fun (p : Peer 3 1 2) => knowledge 3 1 2 p) := refl
+law star_four : Path (Control 3 -> Peer 3 1 4 -> Span 4) (fun (c : Control 3) => fun (p : Peer 3 1 4) => knowledge 3 1 4 (act 3 1 4 c p)) (fun (c : Control 3) => fun (p : Peer 3 1 4) => knowledge 3 1 4 p) := refl
+law ring_two : Path (Control 4 -> Peer 4 1 2 -> Span 2) (fun (c : Control 4) => fun (p : Peer 4 1 2) => knowledge 4 1 2 (act 4 1 2 c p)) (fun (c : Control 4) => fun (p : Peer 4 1 2) => knowledge 4 1 2 p) := refl
+law full_two : Path (Control 6 -> Peer 6 1 2 -> Span 2) (fun (c : Control 6) => fun (p : Peer 6 1 2) => knowledge 6 1 2 (act 6 1 2 c p)) (fun (c : Control 6) => fun (p : Peer 6 1 2) => knowledge 6 1 2 p) := refl
+law full_four : Path (Control 6 -> Peer 6 1 4 -> Span 4) (fun (c : Control 6) => fun (p : Peer 6 1 4) => knowledge 6 1 4 (act 6 1 4 c p)) (fun (c : Control 6) => fun (p : Peer 6 1 4) => knowledge 6 1 4 p) := refl
+law grid_two : Path (Control 7 -> Peer 7 1 2 -> Span 2) (fun (c : Control 7) => fun (p : Peer 7 1 2) => knowledge 7 1 2 (act 7 1 2 c p)) (fun (c : Control 7) => fun (p : Peer 7 1 2) => knowledge 7 1 2 p) := refl
+law grid_four : Path (Control 7 -> Peer 7 1 4 -> Span 4) (fun (c : Control 7) => fun (p : Peer 7 1 4) => knowledge 7 1 4 (act 7 1 4 c p)) (fun (c : Control 7) => fun (p : Peer 7 1 4) => knowledge 7 1 4 p) := refl

@@ -1,0 +1,12 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "run_scene.rumor"
+import "run_log_steps.rumor"
+-- The events with their rows and ranks, and the ranks at the end. A coded row of peer 2 completes peer 3.
+law log : Path (List 4 (Event 4)) (cons e_1 (cons e_2 (cons e_3 (cons e_4 nil)))) (cons (some (pair (along 4 0) (pair (word_2 173 230) 1))) (cons (some (pair (back 4 3) (pair (word_2 216 202) 1))) (cons (some (pair (along 4 1) (pair (word_2 173 230) 1))) (cons (some (pair (along 4 2) (pair (word_2 173 230) 2))) nil)))) := refl
+law last_0 : Path (Count 2) (rank_2 (knowledge 4 1 2 (scene_5 0))) 2 := refl
+law last_1 : Path (Count 2) (rank_2 (knowledge 4 1 2 (scene_5 1))) 1 := refl
+law last_2 : Path (Count 2) (rank_2 (knowledge 4 1 2 (scene_5 2))) 1 := refl
+law last_3 : Path (Count 2) (rank_2 (knowledge 4 1 2 (scene_5 3))) 2 := refl

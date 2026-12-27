@@ -1,0 +1,13 @@
+import "../../../std/length.rumor" (Length)
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor"
+-- Different places, kinds of link and caps in one graph. Each fault is at a peer or an edge that is not the first.
+def path_4 : Edge 3 -> Arc 4 := fun (x : Edge 3) => select x {pair 0 1, pair 1 2, pair 3 2}
+def wires : Length -> Edge 3 -> Wire := fun (c : Length) => fun (x : Edge 3) => select x {pair tcp (pair 1500 16), pair ethernet (pair 1500 16), pair radio (pair c 16)}
+def sites : Place -> Place -> Links -> Sites 4 := fun (p : Place) => fun (q : Place) => fun (c : Links) => fun (i : Vertex 4) => select i {pair wasi 1, pair unikernel 2, pair p c, pair q 1}
+def look : Length -> Place -> Place -> Links -> Verdict 4 3 := fun (b : Length) => fun (p : Place) => fun (q : Place) => fun (c : Links) => review_4_3 1 2 2 (edges 4 3 path_4 (wires b)) (sites p q c) (all 4) (topic 1 2 2)
+law mixed : Path (Verdict 4 3) (look 52 device device 2) (accepted 4 3) := refl
+law first_end : Path (Verdict 4 3) (look 52 device wasi 2) (unusable 4 3 2) := refl
+law second_end : Path (Verdict 4 3) (look 52 wasi device 2) (unusable 4 3 1) := refl
+law later_frame : Path (Verdict 4 3) (look 51 device device 2) (too_small 4 3 2) := refl
+law later_links : Path (Verdict 4 3) (look 52 device device 1) (crowded 4 3 2) := refl

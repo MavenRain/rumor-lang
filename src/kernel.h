@@ -207,6 +207,10 @@ typedef struct {
     ItemPlace outermost;
     Text innermost;
     const Scope *innermost_sizes;
+    /* The type of the item whose body is open: its text and its value. Only
+       the text of a diagnostic uses them. */
+    const Term *claim;
+    const Value *claimed;
     jmp_buf stop;
     Cell cells[FILE_CELLS];
 } Kernel;
@@ -257,6 +261,13 @@ Global **global_slot(Kernel *k, Unit *unit, Text name);
 /* The item that the open text can use under this name, or NULL. The slot can
    have an item that is later than the open family. */
 const Global *visible_global(Kernel *k, Text name);
+
+/* Not 0 if this name in the open claim is an item with this hash. The claim is
+   already checked, so its names are in scope. This takes no fuel. */
+int names_item(const Kernel *k, Token name, const char *hash);
+
+/* The same for a HASH in the text of a stored item. */
+int names_hash(Text token, const char *hash);
 
 /* The innermost entry with this name, or NULL. It can be a size. */
 Scope *local_binding(Kernel *k, Scope *s, Text name);
@@ -322,8 +333,24 @@ const Global *stored_global(Kernel *k, Text token);
 void report_stored(Kernel *k);
 
 /* The parts of check_more in src/stored.c. */
-void load_fresh(Kernel *k, const char *hash);
+const Global *load_fresh(Kernel *k, const char *hash);
 const Fault *stored_fault(int *refused);
+
+/* A stored function with sizes, and the sizes at which with_stored uses it.
+   Without a hash there is no function. The fault other is for an item that
+   this reading does not permit. */
+enum { READING_SIZES = 3 };
+typedef struct {
+    const char *hash;
+    uint64_t sizes[READING_SIZES];
+    unsigned count;
+    const Fault *other;
+} Reading;
+
+/* Checks a stored item and gives its value to use, or the value of the
+   function of the reading at that item. The call closes the store. The value
+   is valid only in use, which can end with a fault. */
+const Fault *with_stored(const char *store, const char *hash, const Reading *reading, void (*use)(Kernel *k, Value *v, void *out), void *out);
 
 size_t folder_length(const char *path);
 

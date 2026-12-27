@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor"
+
+-- Each kind of link in the order of the type Link.
+def kinds_wire : Edge 5 -> Wire := fun (x : Edge 5) => select x {pair memory (pair 1 5), pair tcp (pair 2 4), pair webrtc (pair 3 3), pair ethernet (pair 4 2), pair radio (pair 5 1)}
+def one_arc (e : Size) : Edge e -> Arc 2 := fun (x : Edge e) => pair 0 1
+def kinds : Topology 2 5 := edges 2 5 (one_arc 5) kinds_wire
+
+-- A graph without edges, and the two sides of the limit of 4096 rows.
+def one_wire (e : Size) : Edge e -> Wire := fun (x : Edge e) => pair memory (pair 1 1)
+def bare : Topology 2 0 := edges 2 0 (one_arc 0) (one_wire 0)
+-- A constant edge leaves enough fuel to read 4095 loads and room for the total.
+def joint : Joint 2 := pair (pair 0 1) (pair memory (pair 1 1))
+def room : Topology 2 4095 := fun (x : Edge 4095) => joint
+def many : Topology 2 4096 := edges 2 4096 (one_arc 4096) (one_wire 4096)
+def above : Topology 2 4097 := edges 2 4097 (one_arc 4097) (one_wire 4097)

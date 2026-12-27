@@ -14,7 +14,7 @@ of cells and of cocells. The finite types `Fin n`, `Option A`, `List n A`,
 `Set n A`, `Map n K V` and some others are built in. The checker accepts
 `transport` and `hcomp` only in a small fragment, and `trunc` only at the
 level -1. It refuses a part of the language from a later slice with
-`NOT_YET`. There is no coder or network yet.
+`NOT_YET`.
 
 **S4 adds hashes, imports and a store.** `langc hash FILE` prints the
 SHA3-256 content hash and type hash of each item. `langc add FILE` adds the
@@ -56,6 +56,17 @@ program imports it by its path. `add` puts size families into the store,
 and `update` replaces them. These commands do not check them for all
 sizes. See the [store text](docs/STORE.md#size-families).
 
+**S7 adds the gossip model for the mode `decode`.** The module
+[std/gossip.rumor](std/gossip.rumor) has topics,
+[std/graph.rumor](std/graph.rumor) has graphs of peers and their checks,
+[std/peers.rumor](std/peers.rumor) has peers and mesh control, and
+[std/run.rumor](std/run.rumor) has a reference run. The checker refuses a
+false claim that a graph is accepted, and the code names the fault:
+`TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` or `FRAME_SMALL`. The queries
+`topology`, `width`, `memory` and `frames` read a topic or a graph from the
+store. No program sends packets on a real network yet. The plan lists
+[the gaps of S7](docs/PLAN.md#gaps-of-s7).
+
 ## When to use Rumor
 
 | Task | Fit for the planned language |
@@ -92,14 +103,16 @@ build/langc --db build/try.db add test/s4/store/base.rumor
 build/langc --db build/try.db check --json test/s4/from/module.rumor
 build/langc --db build/try.db query name base.two
 build/langc --db build/try.db export build/try
+build/langc --db build/net.db add test/s7/query/net.rumor
+build/langc --db build/net.db query topology net.net
 ```
 
 The gate prints one `gate: ok` line for each stage from s0 through s5,
-and then `s6 mod: ok`, `s6 store: ok` and `s6 coding: ok`. The
-version line is `rumor-lang 0.1.0 (S6 coding)`. The checker accepts the
-laws in `lattice.rumor` and the 9 laws about sets and maps in
-`set-table.rumor`. The command `hash` prints one line for each item. The
-checker accepts `all.rumor`, which imports a file. The six laws in
+and then `s6 mod: ok`, `s6 store: ok`, `s6 coding: ok` and
+`s7 gossip: ok`. The version line is `rumor-lang 0.1.0 (S7 gossip)`. The
+checker accepts the laws in `lattice.rumor` and the 9 laws about sets and
+maps in `set-table.rumor`. The command `hash` prints one line for each item.
+The checker accepts `all.rumor`, which imports a file. The six laws in
 `escapes.rumor` check the five escapes separately and together.
 `numeral-bound.rumor` checks zero and the largest allowed numerator. The
 checker accepts the 91 laws about packets in `laws.rumor`.
@@ -108,16 +121,21 @@ checker accepts the 91 laws about packets in `laws.rumor`.
 splits. See [the syntax guide](docs/SYNTAX.md) for the arithmetic bounds,
 the rules for widening and examples of proofs by cases.
 `make s5-packet TCC=tcc` checks the packet module, its laws and 26
-programs that the checker must refuse.
+programs that the checker must refuse. `make s7-gossip TCC=tcc` checks 168
+laws and 210 refused programs of the gossip model, and the four queries
+about a network.
 
 The command `add` checks `base.rumor` and puts its 3 items in the store
 `build/try.db`. It makes the store if there is none. A second run adds
 nothing and counts the 3 items as `known`. The next command accepts
 `module.rumor`, which imports the module `base` from that store. The
 command `query` prints the row of the item `two` of that module. Without
-`--db`, the store is `rumor.db` in the working folder. The last command
+`--db`, the store is `rumor.db` in the working folder. The command `export`
 writes the 3 items to `build/try/base.rumor`. It refuses a folder that is
-not empty, so a second run gives `EXPORT_FOLDER`.
+not empty, so a second run gives `EXPORT_FOLDER`. The last two commands put a
+graph of four peers in the store `build/net.db` and print one row for each of
+its 3 edges. See
+[Queries about a network](docs/STORE.md#queries-about-a-network).
 
 ## Design and limits
 

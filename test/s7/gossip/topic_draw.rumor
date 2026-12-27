@@ -1,0 +1,6 @@
+import "../../../std/coding.rumor"
+import "../../../std/draw.rumor"
+-- Four draws from the seed (1, 1), with the seed after them. The seed (2932, 882) never moves.
+law four : Path (Product (Vec 4) Seed) (draws_4 (pair 1 1)) (pair (table (fun (i : Fin 4) => select i {173, 230, 216, 202})) (pair 851 3720)) := refl
+def still : Seed := pair 2932 882
+law no_move : Path Seed (second (draw still)) still := refl

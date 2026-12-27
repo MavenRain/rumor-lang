@@ -22,10 +22,10 @@
 @ok@find-by-signature","rows":[@two.row@,@far.row@,@one.row@]@end@
 @ok@find-by-signature","rows":[@free.row@]@end@
 @ok@find-by-signature","rows":[]@end@
-@no@topology@none@@NOT_YET@
-@no@width@none@@NOT_YET@
-@no@memory@none@@NOT_YET@
-@no@frames@none@@NOT_YET@
+@no@topology@none@@GRAPH@
+@no@width@none@@TOPIC@
+@no@memory@none@@GRAPH@
+@no@frames@none@@EITHER@
 @no@name@none@@UNKNOWN@
 @no@name@none@@UNKNOWN@
 @no@name@none@@UNKNOWN@

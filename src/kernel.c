@@ -136,10 +136,27 @@ Global **global_slot(Kernel *k, Unit *unit, Text name)
 
 /* Each family sees only the items before it. Thus it does not see itself, and
    a later item does not change the meaning of a name in it. */
+static int in_scope(const Kernel *k, const Global *g)
+{
+    return k->limit == 0 || g->serial < k->limit;
+}
+
 const Global *visible_global(Kernel *k, Text name)
 {
     const Global *g = *global_slot(k, k->unit, name);
-    return g != NULL && k->limit != 0 && g->serial >= k->limit ? NULL : g;
+    return g != NULL && in_scope(k, g) ? g : NULL;
+}
+
+/* A built-in name has no slot. */
+int names_item(const Kernel *k, Token name, const char *hash)
+{
+    const Global *g;
+    if (name.kind == HASH)
+        return names_hash(name.text, hash);
+    g = k->unit->names[name_bucket(name.text)];
+    while (g != NULL && !same_text(g->name, name.text))
+        g = g->next;
+    return g != NULL && in_scope(k, g) && strcmp(g->identity->hash, hash) == 0;
 }
 
 /* Each variable has an env, because bind_local extends one. */
@@ -542,15 +559,22 @@ Global *checked_item(Kernel *k, const Item *item)
     return checked_text(k, NULL, item);
 }
 
-/* A size is not a variable, so the code is closed and its env is NULL. */
+/* A size is not a variable, so the code is closed and its env is NULL. The use
+   of a family in the body opens another claim, so put the outer one back. */
 Global *checked_text(Kernel *k, Scope *sizes, const Item *item)
 {
+    const Term *claim = k->claim;
+    const Value *claimed = k->claimed;
     Value *type = eval(k, formation(k, sizes, item->as.decl.type).code, NULL);
     Code *body;
     Global *g;
     if (item->start.kind != DEF && type->op != K_PATH)
         fault(k, item->as.decl.type->at, item->start.kind == CONTRACT ? &contract_type : &law_type);
+    k->claim = item->as.decl.type;
+    k->claimed = type;
     body = check(k, sizes, item->as.decl.body, type);
+    k->claim = claim;
+    k->claimed = claimed;
     g = &cell(k)->global;
     g->type = type;
     g->value = eval(k, body, NULL);
@@ -691,6 +715,8 @@ static void close_expansions(Kernel *k, Expansion *before)
     k->outermost.unit = NULL;
     k->innermost = none;
     k->innermost_sizes = NULL;
+    k->claim = NULL;
+    k->claimed = NULL;
 }
 
 /* No step changes before, so it has its value after a fault. A family gets only
@@ -707,4 +733,58 @@ const Fault *check_more(const Identity *row, int *refused)
     k->unit = &k->root;
     load_fresh(k, row->hash);
     return NULL;
+}
+
+/* An expansion keeps the numbers of its sizes and not these terms. The domain
+   of the function must be the type of the item, as in a checked use. */
+static Value *read_item(Kernel *k, const Global *item, const Reading *reading)
+{
+    const Global *g = load_fresh(k, reading->hash);
+    Term terms[READING_SIZES];
+    Arg list[READING_SIZES], *args = reading->count > 0 ? list : NULL;
+    Token name = {0};
+    const Expansion *function;
+    unsigned i;
+    if (g->family == 0)
+        fault(k, k->start, reading->other);
+    memset(terms, 0, sizeof terms);
+    for (i = 0; i < reading->count; i++) {
+        terms[i].form = ATOM;
+        terms[i].as.atom = size_numeral(k, k->start, reading->sizes[i]);
+        list[i].term = &terms[i];
+        list[i].next = i + 1 < reading->count ? &list[i + 1] : NULL;
+    }
+    refuel(k);
+    function = family_use(k, NULL, name, g, &args);
+    if (function->type->op != K_PI || !equal(k, function->type->a, item->type))
+        fault(k, k->start, reading->other);
+    return apply(k, function->value, item->value);
+}
+
+/* The root is a file without items. */
+const Fault *with_stored(const char *store, const char *hash, const Reading *reading, void (*use)(Kernel *k, Value *v, void *out), void *out)
+{
+    static File root;
+    Kernel *k = &kernel;
+    const Fault *why = NULL;
+    const Global *item;
+    memset(&root, 0, sizeof root);
+    root.store = store;
+    if (!check_begin(&root))
+        return root.error.fault;
+    if (setjmp(k->stop) != 0) {
+        int refused = 0;
+        why = k->unit == &k->root ? root.error.fault : stored_fault(&refused);
+        close_expansions(k, NULL);
+    } else {
+        k->unit = &k->root;
+        item = load_fresh(k, hash);
+        if (item->family != 0)
+            fault(k, k->start, reading->other);
+        refuel(k);
+        use(k, reading->hash != NULL ? read_item(k, item, reading) : item->value, out);
+    }
+    check_end();
+    store_done();
+    return why;
 }

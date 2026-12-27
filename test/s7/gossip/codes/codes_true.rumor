@@ -1,0 +1,7 @@
+import "../../../../std/graph.rumor"
+-- The accepted partners: a claim that names its fault is true, and it has no diagnostic.
+law split_named : Path (Verdict 4 2) (split 4 2 2) (split 4 2 2) := refl
+law crowded_named : Path (Verdict 4 2) (crowded 4 2 2) (crowded 4 2 2) := refl
+law unusable_named : Path (Verdict 4 2) (unusable 4 2 1) (unusable 4 2 1) := refl
+law small_named : Path (Verdict 2 1) (too_small 2 1 0) (too_small 2 1 0) := refl
+law accepted_named : Path (Verdict 4 2) (accepted 4 2) (accepted 4 2) := line (i : I) => accepted 4 2

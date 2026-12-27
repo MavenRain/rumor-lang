@@ -1,0 +1,40 @@
+import "coding.rumor"
+import "packet_mode.rumor"
+import "settle.rumor" (Hash, Signed)
+import "decode_program.rumor"
+import "length.rumor" (Length, length, Sizes, P, upto_256, short)
+-- A topic: its generation, its sizes, the width of its numbers and its source. The mode is decode.
+
+-- The number of symbols in a message. The type has one element and holds the number.
+def Columns (s : Size) : Type := box (power 0 (grid 0)) s
+
+-- A topic of generation g with k messages of s symbols. All its facts come from its type.
+def Topic (g : Size) (k : Size) (s : Size) : Type := Product (Mark g k) (Columns s)
+def topic (g : Size) (k : Size) (s : Size) : Topic g k s := pair (mark g k) (widen (one (power 0 (grid 0))))
+
+-- A number of the mode takes 2 bytes. The header has 44 bytes, and only this definition says so.
+def sizes_of (g : Size) (k : Size) (s : Size) : Topic g k s -> Sizes := fun (t : Topic g k s) => pair (length (mul k 2)) (pair (length (mul s 2)) (pair (length 44) (length (plus (plus (mul k 2) (mul s 2)) 44))))
+def packet_of (g : Size) (k : Size) (s : Size) : Topic g k s -> Length := fun (t : Topic g k s) => second (second (second (sizes_of g k s t)))
+
+-- The width: the mode, the bits of a value and the bits of its place in a packet.
+def Mode : Type := Sum Unit Unit
+def by_decode : Mode := inl unit
+def Bits : Type := Fin 17
+def bits (b : Size) : Bits := b
+def Width : Type := Product Mode (Product Bits Bits)
+def width_of (g : Size) (k : Size) (s : Size) : Topic g k s -> Width := fun (t : Topic g k s) => pair by_decode (pair 9 16)
+
+-- 8 bits give 256 values. The mode needs 257, so compare the bit count with 9.
+-- All the bit counts fit in the table, even when the number of values does not.
+def too_few (b : Size) : Bool := short (times P (nth (pick upto_256 0 1 17) (bits b)) (minus 9))
+
+-- What a query says about a topic.
+def Facts : Type := Product Width Sizes
+def facts (g : Size) (k : Size) (s : Size) : Topic g k s -> Facts := fun (t : Topic g k s) => pair (width_of g k s t) (sizes_of g k s t)
+
+-- The digest function and the signed digests. A Product takes no function, so they are not in `Topic`.
+def Source : Type 1 := (A : Type) -> (Hash -> Signed -> A) -> A
+def source : Hash -> Signed -> Source := fun (h : Hash) => fun (d : Signed) => fun (A : Type) => fun (use : Hash -> Signed -> A) => use h d
+
+-- A program gets the outcome and not the source. A caller can still open a source by hand.
+def run_2 (g : Size) : Source -> DReception g 2 2 2 -> (A : Type) -> DProgram A -> A := fun (w : Source) => fun (r : DReception g 2 2 2) => fun (A : Type) => fun (Q : DProgram A) => w A (fun (h : Hash) => fun (d : Signed) => drun_2 g h d r A Q)

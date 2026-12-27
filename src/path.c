@@ -1,5 +1,11 @@
 /* Path types, lines, refl, at and transport. */
-#include "kernel.h"
+#include "finite.h"
+#include "gossip.h"
+
+static const Fault topology_split = {"TOPO_SPLIT", "the subscribers of the topic are not connected", "add an edge between the parts, or subscribe a peer that joins them"};
+static const Fault topology_degree = {"TOPO_DEGREE", "a peer has more links than its cap", "remove an edge of this peer or raise its cap"};
+static const Fault topology_link = {"TOPO_LINK", "the ends of an edge cannot use its link kind", "use a link kind that both places have"};
+static const Fault frame_small = {"FRAME_SMALL", "a packet does not fit in the frame of an edge", "use fewer or shorter messages, or a larger frame cap"};
 
 static const Fault path_family = {"PATH_FAMILY", "expected a family of types", "give a function from I to a universe"};
 static const Fault wrong_left = {"PATH_BOUNDARY", "wrong path value at 0", "check the first endpoint"};
@@ -49,10 +55,41 @@ Judgement path_type(Kernel *k, Scope *s, Term *t)
     return f;
 }
 
+static int has_side(Value *v)
+{
+    return is_operation(v, F_LEFT) || is_operation(v, F_RIGHT);
+}
+
+/* The fault for a refused proof. It is otherwise, but for the claim that a
+   verdict of std/graph.rumor is accepted when its value is a fault. The checker
+   has calculated that value, and this only reads its case. */
+static const Fault *verdict_fault(const Kernel *k, Value *expected, const Fault *otherwise)
+{
+    static const Fault *const cases[2][2] = {
+        {&topology_split, &topology_degree},
+        {&topology_link, &frame_small}
+    };
+    const Term *family;
+    Value *verdict = expected->b, *side;
+    if (expected != k->claimed || k->claim->form != SIMPLE_PATH)
+        return otherwise;
+    if (!is_operation(expected->c, F_NONE) || !is_operation(verdict, F_SOME))
+        return otherwise;
+    family = k->claim->as.path.family;
+    if (family->form != APPLY || family->as.app.head->form != ATOM)
+        return otherwise;
+    if (!names_item(k, family->as.app.head->as.atom, VERDICT_HASH))
+        return otherwise;
+    side = verdict->a;
+    if (!has_side(side) || !has_side(side->a))
+        return otherwise;
+    return cases[is_operation(side, F_RIGHT)][is_operation(side->a, F_RIGHT)];
+}
+
 static void second_endpoint(Kernel *k, Position at, Value *right, Value *expected)
 {
     if (!equal(k, right, expected->c))
-        fault(k, at, &wrong_right);
+        fault(k, at, verdict_fault(k, expected, &wrong_right));
 }
 
 Judgement reflection(Kernel *k, Term *t, Value *expected)
@@ -96,7 +133,7 @@ Judgement line_term(Kernel *k, Scope *s, Term *t, Value *expected)
     /* Do not use the remaining fuel for the second endpoint when the
        first one is already wrong. */
     if (inferred == NULL && !equal(k, left, expected->b))
-        fault(k, t->at, &wrong_left);
+        fault(k, t->at, verdict_fault(k, expected, &wrong_left));
     right = project(k, fn, &k->one);
     if (inferred != NULL)
         expected = path_value(k, inferred, left, right);

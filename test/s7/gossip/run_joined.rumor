@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+-- The full mesh has each edge open, for 3, 4, 6, 7 and 8 edges.
+def edges_3 : Open 3 -> Open 3 := fun (f : Open 3) => fun (x : Edge 3) => select x {f 0, f 1, f 2}
+def edges_4 : Open 4 -> Open 4 := fun (f : Open 4) => fun (x : Edge 4) => select x {f 0, f 1, f 2, f 3}
+def edges_6 : Open 6 -> Open 6 := fun (f : Open 6) => fun (x : Edge 6) => select x {f 0, f 1, f 2, f 3, f 4, f 5}
+def edges_7 : Open 7 -> Open 7 := fun (f : Open 7) => fun (x : Edge 7) => select x {f 0, f 1, f 2, f 3, f 4, f 5, f 6}
+def edges_8 : Open 8 -> Open 8 := fun (f : Open 8) => fun (x : Edge 8) => select x {f 0, f 1, f 2, f 3, f 4, f 5, f 6, f 7}
+law joined_all_3 : Path (Open 3) (edges_3 (live 3 joined_3)) (edges_3 (always 3)) := refl
+law joined_all_4 : Path (Open 4) (edges_4 (live 4 joined_4)) (edges_4 (always 4)) := refl
+law joined_all_6 : Path (Open 6) (edges_6 (live 6 joined_6)) (edges_6 (always 6)) := refl
+law joined_all_7 : Path (Open 7) (edges_7 (live 7 joined_7)) (edges_7 (always 7)) := refl
+law joined_all_8 : Path (Open 8) (edges_8 (live 8 joined_8)) (edges_8 (always 8)) := refl

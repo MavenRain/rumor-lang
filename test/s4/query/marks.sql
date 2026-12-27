@@ -23,7 +23,9 @@ INSERT INTO faults VALUES
 ('NAME','STORE_NAME','the new name is not a name or is a reserved word','use a name that a def can have'),
 ('CONFLICT','STORE_CONFLICT','the module has an item with the new name','choose a name that this module does not have'),
 ('LIMIT','QUERY_LIMIT','the answer is above the limit of a query','see the limits of a query in docs/STORE.md'),
-('NOT_YET','NOT_YET','there is no network to ask about','topologies arrive in S7; see docs/PLAN.md'),
+('GRAPH','QUERY_TYPE','this query cannot read an item of this type','give an item of type Topology; see docs/STORE.md'),
+('TOPIC','QUERY_TYPE','this query cannot read an item of this type','give an item of type Topic; see docs/STORE.md'),
+('EITHER','QUERY_TYPE','this query cannot read an item of this type','give an item of type Topology or Topic; see docs/STORE.md'),
 ('INVALID','STORE_INVALID','the file is not a Rumor store or it is damaged','give the path of an intact rumor.db'),
 ('IO','IO','an earlier write to the store stopped in the middle','run add on this store once; keep the -journal file');
 INSERT INTO marks(mark,value) SELECT '@'||k||'@','"diagnostics":[{"code":"'||code||'","def":"","line":0,"col":0,"message":"'||message||'","hint":"'||hint||'"}]}' FROM faults;

@@ -1,0 +1,34 @@
+import "coding.rumor"
+-- Coefficients from a seed. The same seed gives the same draws. No law says how well they are spread.
+def A : Monoid := mod 4093
+def B : Monoid := mod 4091
+def Seed : Type := Product (carrier A) (carrier B)
+
+-- One step of a seed. The seed (2932, 882) never moves, so do not start with it.
+def by_a : carrier A := 209
+def by_b : carrier B := 219
+def after : Seed -> Seed := fun (s : Seed) => pair (times A (repeat by_a (first s)) 1) (times B (repeat by_b (second s)) 1)
+
+-- The table of i modulo 257. Each step has two times as many entries.
+def stretch (n : Size) : F -> Vec n -> Vec (plus n n) := fun (c : F) => fun (v : Vec n) => concat v (table (fun (i : Fin n) => times Field c (nth v i)))
+def rest_16 : Vec 16 := stretch 8 8 (stretch 4 4 (stretch 2 2 (stretch 1 1 (zeros 1))))
+def rest_256 : Vec 256 := stretch 128 128 (stretch 64 64 (stretch 32 32 (stretch 16 16 rest_16)))
+def rest_4096 : Vec 4096 := stretch 2048 249 (stretch 1024 253 (stretch 512 255 (stretch 256 256 rest_256)))
+def of_a : Vec 4093 := pick rest_4096 0 1 4093
+def of_b : Vec 4091 := pick rest_4096 0 1 4091
+
+-- The coefficient of a seed: the sum of its two numbers, modulo 257.
+def Coefficient : Type := F
+def value : Seed -> Coefficient := fun (s : Seed) => times Field (nth of_a (index (first s))) (nth of_b (index (second s)))
+def Drawn : Type := Product Coefficient Seed
+def drawn : Seed -> Drawn := fun (s : Seed) => pair (value s) s
+
+-- The next seed and its coefficient.
+def draw : Seed -> Drawn := fun (s : Seed) => drawn (after s)
+
+-- n coefficients, one after the other, and the seed after them.
+def Draws (n : Size) : Type := Seed -> Product (Vec n) Seed
+def draws_1 : Draws 1 := fun (s : Seed) => let d : Drawn := draw s in pair (table (fun (i : Fin 1) => first d)) (second d)
+def draws_twice (n : Size) : Draws n -> Draws (plus n n) := fun (d : Draws n) => fun (s : Seed) => let x : Product (Vec n) Seed := d s in let y : Product (Vec n) Seed := d (second x) in pair (concat (first x) (first y)) (second y)
+def draws_2 : Draws 2 := draws_twice 1 draws_1
+def draws_4 : Draws 4 := draws_twice 2 draws_2

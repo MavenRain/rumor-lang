@@ -1,0 +1,4 @@
+import "../../../../../std/graph.rumor"
+import "m.rumor"
+
+law clear : Path (Verdict 4 2) net (accepted 4 2) := refl

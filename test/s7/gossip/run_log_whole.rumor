@@ -1,0 +1,5 @@
+import "../../../std/graph.rumor"
+import "run_scene.rumor"
+import "../../../std/run.rumor"
+-- The whole log of the crowd on ring 4, after the review.
+law log : Path (Sum (Fault 4 4) (List 4 (Event 4))) (log_run 1 2 (ring_4 plain) (hosts 4 2) news scene_1 plan) (inr (cons (some (pair (along 4 0) (pair (word_2 173 230) 1))) (cons (some (pair (back 4 3) (pair (word_2 216 202) 1))) (cons (some (pair (along 4 1) (pair (word_2 173 230) 1))) (cons (some (pair (along 4 2) (pair (word_2 173 230) 2))) nil))))) := refl

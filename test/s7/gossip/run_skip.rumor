@@ -1,0 +1,17 @@
+import "../../../std/each.rumor" (each_8)
+import "../../../std/draw.rumor" (Seed, Draws, draws_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/run.rumor"
+import "run_scene.rumor" (apart, news, scene_1, scene_cut, plan)
+
+-- Forcing one step costs more than one item. A split graph needs no step.
+def eight : (Way 4 -> Way 4) -> Way 4 -> Way 4 := fun (f : Way 4 -> Way 4) => each_8 (Way 4) (fun (i : Fin 8) => f)
+def many : (Way 4 -> Way 4) -> Way 4 -> Way 4 := fun (f : Way 4 -> Way 4) => eight (eight f)
+def costly : Schedule 4 4 := fun (i : Fin 4) => many (many (many (fun (w : Way 4) => w))) (plan i)
+-- A closed edge needs no draw. There is no event and every peer stays the same.
+def with_step : Schedule 4 4 -> Draws 2 := fun (p : Schedule 4 4) => fun (z : Seed) => let w : Way 4 := p 0 in draws_2 z
+def slow_draw : Draws 2 := with_step costly
+law closed : Path (Vertex 4 -> Product (Event 4) (Peer 4 1 2)) (fun (i : Vertex 4) => pair (event_by 4 4 1 learn_2 slow_draw apart (plan 0) scene_cut) (after_by 4 4 1 learn_2 slow_draw apart (plan 0) scene_cut i)) (fun (i : Vertex 4) => pair none (scene_cut i)) := refl
+law skip : Path (Sum (Fault 4 4) (List 4 (Event 4))) (log_run 1 2 apart (hosts 4 3) news scene_1 costly) (inl (inl (inl 2))) := refl

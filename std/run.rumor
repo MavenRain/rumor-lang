@@ -1,0 +1,146 @@
+import "coding.rumor"
+import "span_type.rumor" (Span, Word, Words, nothing, Learn, learn_2, learn_4)
+import "settle.rumor" (both, Count, Status, Outcome, Messages, zero_rows)
+import "draw.rumor" (Seed, Draws, draws_2)
+import "gossip.rumor" (Topic)
+import "each.rumor"
+import "graph.rumor"
+import "peers.rumor"
+-- Runs: the outcomes, the crowd of peers, the events of a schedule, and rounds without loss.
+
+-- How a run ends: it is lost, or it has the status of the topic.
+def Ending (k : Size) : Type := Sum Lost (Status k)
+def Result : Type := Product (Ending 2) Messages
+def lost : Lost -> Result := fun (w : Lost) => pair (inl w) zero_rows
+def ended : Outcome -> Result := fun (o : Outcome) => pair (inr (first o)) (second o)
+
+-- An edge and its direction. `along` goes from the first end to the second, `back` the other way.
+def Way (e : Size) : Type := Product (Edge e) Bool
+def along (e : Size) : Edge e -> Way e := fun (x : Edge e) => pair x false
+def back (e : Size) : Edge e -> Way e := fun (x : Edge e) => pair x true
+def sender (n : Size) (e : Size) : Topology n e -> Way e -> Vertex n := fun (net : Topology n e) => fun (w : Way e) => let a : Arc n := first (net (first w)) in select (second w) {first a, second a}
+def receiver (n : Size) (e : Size) : Topology n e -> Way e -> Vertex n := fun (net : Topology n e) => fun (w : Way e) => let a : Arc n := first (net (first w)) in select (second w) {second a, first a}
+
+-- All peers of a graph, in one generation.
+def Crowd (n : Size) (e : Size) (g : Size) : Type := Vertex n -> Peer e g 2
+
+-- The open edges. An edge is open when its two ends have it on.
+def Open (e : Size) : Type := Edge e -> Bool
+def subs_in (n : Size) (e : Size) (g : Size) : Crowd n e g -> Subs n := fun (C : Crowd n e g) => fun (i : Vertex n) => subscribed e g 2 (C i)
+def open_in (n : Size) (e : Size) (g : Size) : Topology n e -> Crowd n e g -> Open e := fun (net : Topology n e) => fun (C : Crowd n e g) => fun (x : Edge e) => let a : Arc n := first (net x) in both (live e (mesh_of e g 2 (C (first a))) x) (live e (mesh_of e g 2 (C (second a))) x)
+
+-- An edge is used when it is open and its two ends subscribe.
+def used (n : Size) (e : Size) : Topology n e -> Subs n -> Open e -> Open e := fun (net : Topology n e) => fun (subs : Subs n) => fun (on : Open e) => fun (x : Edge e) => let a : Arc n := first (net x) in both (on x) (both (subs (first a)) (subs (second a)))
+
+-- The row that a peer sends: its rows with the drawn coefficients.
+def combined : Vec 2 -> Span 2 -> Word 2 := fun (c : Vec 2) => fun (S : Span 2) => table (fun (j : Fin 2) => dot_2 c (column 2 2 S j))
+
+-- What happens on one way: nothing, or the row that was sent and the rank of the receiver after it.
+def Event (e : Size) : Type := Option (Product (Way e) (Product (Word 2) (Count 2)))
+
+-- The order of the ways.
+def Schedule (e : Size) (c : Size) : Type := Fin c -> Way e
+
+-- A set of messages, by number.
+def Names (k : Size) : Type := Set k (Fin k)
+
+-- The messages that each peer has.
+def Stock (n : Size) (k : Size) : Type := Vertex n -> Names k
+def Board (n : Size) (k : Size) : Type := Map n (Vertex n) (Names k)
+def board (n : Size) (k : Size) : (peers : Each n) -> Fair n peers -> Stock n k -> Board n k := fun (peers : Each n) => fun (one_n : Fair n peers) => fun (X : Stock n k) => peers (Board n k) (fun (i : Vertex n) => fun (b : Board n k) => put i (X i) b) blank
+def Ranks (n : Size) (k : Size) : Type := Map n (Vertex n) (Count k)
+def ranks (n : Size) (k : Size) : (peers : Each n) -> Fair n peers -> (Vertex n -> Count k) -> Ranks n k := fun (peers : Each n) => fun (one_n : Fair n peers) => fun (r : Vertex n -> Count k) => peers (Ranks n k) (fun (i : Vertex n) => fun (b : Ranks n k) => put i (r i) b) blank
+def always (e : Size) : Open e := fun (x : Edge e) => true
+def gain (n : Size) (k : Size) : Stock n k -> Bool -> Vertex n -> Names k -> Names k := fun (X : Stock n k) => fun (b : Bool) => fun (j : Vertex n) => fun (r : Names k) => select b {r, union r (X j)}
+def relay (n : Size) (k : Size) (e : Size) : (links : Each e) -> Fair e links -> Topology n e -> Subs n -> Open e -> Stock n k -> Stock n k := fun (links : Each e) => fun (one_e : Fair e links) => fun (net : Topology n e) => fun (subs : Subs n) => fun (on : Open e) => fun (X : Stock n k) => fun (i : Vertex n) =>
+  links (Names k) (fun (x : Edge e) => fun (r : Names k) => let a : Arc n := first (net x) in let u : Bool := used n e net subs on x in gain n k X (both u (same_number n i (first a))) (second a) (gain n k X (both u (same_number n i (second a))) (first a) r)) (X i)
+def names_4 : Names 4 := union (union (only 0) (only 1)) (union (only 2) (only 3))
+def Later (m : Size) : Type := Span m -> Count m
+def with_row (m : Size) : Learn m -> Words m m -> Names m -> Fin m -> Later m -> Later m := fun (learn : Learn m) => fun (M : Words m m) => fun (s : Names m) => fun (r : Fin m) => fun (rest : Later m) => fun (S : Span m) => let b : Bool := select (member r s) {false, false, true} in select b {rest S, rest (learn S (nth M r))}
+def rank_of_2 : Names 2 -> Count 2 := fun (s : Names 2) => with_row 2 learn_2 unit_2 s 0 (with_row 2 learn_2 unit_2 s 1 rank_2) (nothing 2)
+
+-- The rank of the span that the rows of these messages make, from `nothing`.
+def rank_of : Names 4 -> Count 4 := fun (s : Names 4) => with_row 4 learn_4 unit_4 s 0 (with_row 4 learn_4 unit_4 s 1 (with_row 4 learn_4 unit_4 s 2 (with_row 4 learn_4 unit_4 s 3 rank_4))) (nothing 4)
+
+-- These read each subscription and each edge one time.
+def held_subs_4 : Subs 4 -> Subs 4 := fun (s : Subs 4) => let a : Bool := s 0 in let b : Bool := s 1 in let c : Bool := s 2 in let d : Bool := s 3 in fun (i : Vertex 4) => select i {a, b, c, d}
+def held_open_4 : Open 4 -> Open 4 := fun (s : Open 4) => let a : Bool := s 0 in let b : Bool := s 1 in let c : Bool := s 2 in let d : Bool := s 3 in fun (x : Edge 4) => select x {a, b, c, d}
+def open_way (n : Size) (e : Size) (g : Size) : Topology n e -> Way e -> Crowd n e g -> Bool := fun (net : Topology n e) => fun (w : Way e) => fun (C : Crowd n e g) => used n e net (subs_in n e g C) (open_in n e g net C) (first w)
+
+-- One event and the crowd after it. Only an open way needs a draw or a learn step.
+def event_by (n : Size) (e : Size) (g : Size) : Learn 2 -> Draws 2 -> Topology n e -> Way e -> Crowd n e g -> Event e := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology n e) => fun (w : Way e) => fun (C : Crowd n e g) =>
+  select (open_way n e g net w C) {none,
+    let p : Peer e g 2 := C (sender n e net w) in
+    let d : Product (Vec 2) Seed := draw (seed_of e g 2 p) in
+    let r : Word 2 := combined (first d) (knowledge e g 2 p) in
+    let T : Span 2 := learn (knowledge e g 2 (C (receiver n e net w))) r in
+    some (pair w (pair r (rank_2 T)))}
+def after_by (n : Size) (e : Size) (g : Size) : Learn 2 -> Draws 2 -> Topology n e -> Way e -> Crowd n e g -> Crowd n e g := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology n e) => fun (w : Way e) => fun (C : Crowd n e g) =>
+  let on : Bool := open_way n e g net w C in
+  let i : Vertex n := sender n e net w in let j : Vertex n := receiver n e net w in
+  let p : Peer e g 2 := C i in
+  let q : Peer e g 2 := C j in
+  let ends : Product (Peer e g 2) (Peer e g 2) := select on {pair p q,
+    let d : Product (Vec 2) Seed := draw (seed_of e g 2 p) in
+    let r : Word 2 := combined (first d) (knowledge e g 2 p) in
+    let left : Peer e g 2 := pair (first p) (pair (first (second p)) (pair (first (second (second p))) (second d))) in
+    let now : Peer e g 2 := pair (pair (first (first q)) (learn (knowledge e g 2 q) r)) (select (same_number n i j) {second q, second left}) in
+    pair left now} in
+  fun (k : Vertex n) => select on {C k, select (same_number n k j) {select (same_number n k i) {C k, first ends}, second ends}}
+def held_crowd (g : Size) : Crowd 4 4 g -> Crowd 4 4 g := fun (C : Crowd 4 4 g) => let a : Peer 4 g 2 := C 0 in let b : Peer 4 g 2 := C 1 in let c : Peer 4 g 2 := C 2 in let d : Peer 4 g 2 := C 3 in fun (i : Vertex 4) => select i {a, b, c, d}
+def next_by (g : Size) : Learn 2 -> Draws 2 -> Topology 4 4 -> Way 4 -> Crowd 4 4 g -> Crowd 4 4 g := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (w : Way 4) => fun (C : Crowd 4 4 g) => held_crowd g (after_by 4 4 g learn draw net w C)
+def log_by (g : Size) : Learn 2 -> Draws 2 -> Topology 4 4 -> Schedule 4 4 -> Crowd 4 4 g -> List 4 (Event 4) := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (s : Schedule 4 4) => fun (C : Crowd 4 4 g) =>
+  let C_1 : Crowd 4 4 g := next_by g learn draw net (s 0) C in
+  let C_2 : Crowd 4 4 g := next_by g learn draw net (s 1) C_1 in
+  let C_3 : Crowd 4 4 g := next_by g learn draw net (s 2) C_2 in
+  cons (event_by 4 4 g learn draw net (s 0) C) (cons (event_by 4 4 g learn draw net (s 1) C_1) (cons (event_by 4 4 g learn draw net (s 2) C_2) (cons (event_by 4 4 g learn draw net (s 3) C_3) nil)))
+def joined_3 : Mesh 3 := joined_all 3 each_3 fair_3
+def joined_4 : Mesh 4 := joined_all 4 each_4 fair_4
+def joined_6 : Mesh 6 := joined_all 6 each_6 fair_6
+def joined_7 : Mesh 7 := joined_all 7 each_7 fair_7
+def joined_8 : Mesh 8 := joined_all 8 each_8 fair_8
+def ranks_4 (k : Size) : (Vertex 4 -> Count k) -> Ranks 4 k := ranks 4 k each_4 fair_4
+def ranks_6 (k : Size) : (Vertex 6 -> Count k) -> Ranks 6 k := ranks 6 k each_6 fair_6
+
+-- These read the set of each peer one time.
+def once_4 (k : Size) : Stock 4 k -> Stock 4 k := fun (X : Stock 4 k) => let a : Names k := X 0 in let b : Names k := X 1 in let c : Names k := X 2 in let d : Names k := X 3 in fun (i : Vertex 4) => select i {a, b, c, d}
+def once_6 (k : Size) : Stock 6 k -> Stock 6 k := fun (X : Stock 6 k) => let a : Names k := X 0 in let b : Names k := X 1 in let c : Names k := X 2 in let d : Names k := X 3 in let u : Names k := X 4 in let v : Names k := X 5 in fun (i : Vertex 6) => select i {a, b, c, d, u, v}
+def once_8 (k : Size) : Stock 8 k -> Stock 8 k := fun (X : Stock 8 k) => let a : Names k := X 0 in let b : Names k := X 1 in let c : Names k := X 2 in let d : Names k := X 3 in let u : Names k := X 4 in let v : Names k := X 5 in let w : Names k := X 6 in let z : Names k := X 7 in fun (i : Vertex 8) => select i {a, b, c, d, u, v, w, z}
+
+-- One round: each subscriber sends all its rows on each open edge to subscribers. No loss and no recoding.
+def relay_4_2 (k : Size) : Topology 4 2 -> Subs 4 -> Open 2 -> Stock 4 k -> Stock 4 k := fun (net : Topology 4 2) => fun (subs : Subs 4) => fun (on : Open 2) => fun (X : Stock 4 k) => once_4 k (relay 4 k 2 each_2 fair_2 net subs on X)
+def relay_4_3 (k : Size) : Topology 4 3 -> Subs 4 -> Open 3 -> Stock 4 k -> Stock 4 k := fun (net : Topology 4 3) => fun (subs : Subs 4) => fun (on : Open 3) => fun (X : Stock 4 k) => once_4 k (relay 4 k 3 each_3 fair_3 net subs on X)
+def relay_4_4 (k : Size) : Topology 4 4 -> Subs 4 -> Open 4 -> Stock 4 k -> Stock 4 k := fun (net : Topology 4 4) => fun (subs : Subs 4) => fun (on : Open 4) => fun (X : Stock 4 k) => once_4 k (relay 4 k 4 each_4 fair_4 net subs on X)
+def relay_4_6 (k : Size) : Topology 4 6 -> Subs 4 -> Open 6 -> Stock 4 k -> Stock 4 k := fun (net : Topology 4 6) => fun (subs : Subs 4) => fun (on : Open 6) => fun (X : Stock 4 k) => once_4 k (relay 4 k 6 each_6 fair_6 net subs on X)
+def relay_6_7 (k : Size) : Topology 6 7 -> Subs 6 -> Open 7 -> Stock 6 k -> Stock 6 k := fun (net : Topology 6 7) => fun (subs : Subs 6) => fun (on : Open 7) => fun (X : Stock 6 k) => once_6 k (relay 6 k 7 each_7 fair_7 net subs on X)
+def relay_8_8 (k : Size) : Topology 8 8 -> Subs 8 -> Open 8 -> Stock 8 k -> Stock 8 k := fun (net : Topology 8 8) => fun (subs : Subs 8) => fun (on : Open 8) => fun (X : Stock 8 k) => once_8 k (relay 8 k 8 each_8 fair_8 net subs on X)
+def names_2 : Names 2 := union (only 0) (only 1)
+def from_4 (k : Size) : Names k -> Stock 4 k := fun (s : Names k) => fun (i : Vertex 4) => select i {s, void, void, void}
+def from_6 (k : Size) : Names k -> Stock 6 k := fun (s : Names k) => fun (i : Vertex 6) => select i {s, void, void, void, void, void}
+def from_8 (k : Size) : Names k -> Stock 8 k := fun (s : Names k) => fun (i : Vertex 8) => select i {s, void, void, void, void, void, void, void}
+def pairs_4 : Stock 4 2 -> Ranks 4 2 := fun (X : Stock 4 2) => ranks_4 2 (fun (i : Vertex 4) => rank_of_2 (X i))
+def pairs_6 : Stock 6 2 -> Ranks 6 2 := fun (X : Stock 6 2) => ranks_6 2 (fun (i : Vertex 6) => rank_of_2 (X i))
+def two_4 : Ranks 4 2 := ranks_4 2 (fun (i : Vertex 4) => 2)
+def two_6 : Ranks 6 2 := ranks_6 2 (fun (i : Vertex 6) => 2)
+def held_subs : Subs 4 -> Subs 4 := held_subs_4
+def Judge (g : Size) (s : Size) : Type := Topology 4 4 -> Sites 4 -> Topic g 2 s -> Crowd 4 4 g -> Verdict 4 4
+
+-- The review of a graph with the subscribers of the crowd.
+def review_run (g : Size) (s : Size) : Topology 4 4 -> Sites 4 -> Topic g 2 s -> Crowd 4 4 g -> Verdict 4 4 := fun (net : Topology 4 4) => fun (sites : Sites 4) => fun (t : Topic g 2 s) => fun (C : Crowd 4 4 g) => review_4_4 g 2 s net sites (held_subs (subs_in 4 4 g C)) t
+-- Ask for the log only after the graph passes the review.
+def gate_with : Verdict 4 4 -> (Unit -> List 4 (Event 4)) -> Sum (Fault 4 4) (List 4 (Event 4)) := fun (v : Verdict 4 4) => fun (log : Unit -> List 4 (Event 4)) =>
+  select v {inr (log unit),
+    inl (inl (inl 0)), inl (inl (inl 1)), inl (inl (inl 2)), inl (inl (inl 3)),
+    inl (inl (inr 0)), inl (inl (inr 1)), inl (inl (inr 2)), inl (inl (inr 3)),
+    inl (inr (inl 0)), inl (inr (inl 1)), inl (inr (inl 2)), inl (inr (inl 3)),
+    inl (inr (inr 0)), inl (inr (inr 1)), inl (inr (inr 2)), inl (inr (inr 3))}
+def gate_log : Verdict 4 4 -> List 4 (Event 4) -> Sum (Fault 4 4) (List 4 (Event 4)) := fun (v : Verdict 4 4) => fun (a : List 4 (Event 4)) => gate_with v (fun (u : Unit) => a)
+
+-- The event and the next crowd for a program. The learn step and the draws are fixed. The seeds and the spans are those of the crowd that the caller gives.
+def event_in (g : Size) : Topology 4 4 -> Way 4 -> Crowd 4 4 g -> Event 4 := fun (net : Topology 4 4) => fun (w : Way 4) => fun (C : Crowd 4 4 g) => event_by 4 4 g learn_2 draws_2 net w C
+def next_in (g : Size) : Topology 4 4 -> Way 4 -> Crowd 4 4 g -> Crowd 4 4 g := fun (net : Topology 4 4) => fun (w : Way 4) => fun (C : Crowd 4 4 g) => next_by g learn_2 draws_2 net w C
+def run_by (g : Size) (s : Size) : Judge g s -> Learn 2 -> Draws 2 -> Topology 4 4 -> Sites 4 -> Topic g 2 s -> Crowd 4 4 g -> Schedule 4 4 -> Sum (Fault 4 4) (List 4 (Event 4)) := fun (look : Judge g s) => fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sites : Sites 4) => fun (t : Topic g 2 s) => fun (C : Crowd 4 4 g) => fun (p : Schedule 4 4) =>
+  gate_with (look net sites t C) (fun (u : Unit) => log_by g learn draw net p C)
+
+-- The log of a schedule. A graph that is not accepted gives its fault and no log.
+def log_run (g : Size) (s : Size) : Topology 4 4 -> Sites 4 -> Topic g 2 s -> Crowd 4 4 g -> Schedule 4 4 -> Sum (Fault 4 4) (List 4 (Event 4)) := run_by g s (review_run g s) learn_2 draws_2

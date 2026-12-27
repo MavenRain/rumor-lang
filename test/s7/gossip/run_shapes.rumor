@@ -1,0 +1,31 @@
+import "../../../std/each.rumor"
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- One round on each shape. Each peer has its own set at the start. Peer 2 does not subscribe, and some edges are closed.
+-- Only an open edge between two subscribers changes a set. All other peers keep the set that they have.
+def ids_01 : Names 4 := union (only 0) (only 1)
+def ids_02 : Names 4 := union (only 0) (only 2)
+def ids_03 : Names 4 := union (only 0) (only 3)
+def ids_013 : Names 4 := union ids_01 (only 3)
+def own_4 : Stock 4 4 := fun (i : Vertex 4) => select i {only 0, only 1, only 2, only 3}
+def met_4 : Stock 4 4 := fun (i : Vertex 4) => select i {ids_01, ids_01, only 2, only 3}
+def subs_4 : Subs 4 := fun (i : Vertex 4) => select i {true, true, false, true}
+def two_net : Topology 4 2 := even 4 2 (fun (x : Edge 2) => select x {pair 0 1, pair 2 3}) plain
+def on_two : Stock 4 4 := relay_4_2 4 two_net subs_4 (fun (x : Edge 2) => select x {false, true}) own_4
+def on_star : Stock 4 4 := relay_4_3 4 (star_4 plain) subs_4 (fun (x : Edge 3) => select x {true, true, false}) own_4
+def on_full : Stock 4 4 := relay_4_6 4 (complete_4 plain) subs_4 (fun (x : Edge 6) => select x {true, true, false, true, false, true}) own_4
+law rounds_4 : Path (Vertex 4 -> Product (Names 4) (Product (Names 4) (Names 4))) (fun (i : Vertex 4) => pair (on_two i) (pair (on_star i) (on_full i))) (fun (i : Vertex 4) => pair (own_4 i) (pair (met_4 i) (met_4 i))) := refl
+def own_6 : Stock 6 4 := fun (i : Vertex 6) => select i {only 0, only 1, only 2, only 3, ids_01, ids_02}
+def subs_6 : Subs 6 := fun (i : Vertex 6) => select i {true, true, false, true, true, true}
+def on_grid : Stock 6 4 := relay_6_7 4 (grid_2_3 plain) subs_6 (fun (x : Edge 7) => select x {true, true, true, false, false, false, true}) own_6
+law rounds_6 : Path (Stock 6 4) on_grid (fun (i : Vertex 6) => select i {ids_01, ids_01, only 2, ids_013, ids_013, ids_02}) := refl
+def own_8 : Stock 8 4 := fun (i : Vertex 8) => select i {only 0, only 1, only 2, only 3, ids_01, ids_02, ids_03, void}
+def subs_8 : Subs 8 := fun (i : Vertex 8) => select i {true, true, false, true, true, true, true, true}
+def on_ring : Stock 8 4 := relay_8_8 4 (ring_8 plain) subs_8 (fun (x : Edge 8) => select x {true, true, false, true, false, false, false, false}) own_8
+law rounds_8 : Path (Stock 8 4) on_ring (fun (i : Vertex 8) => select i {ids_01, ids_01, only 2, ids_013, ids_013, ids_02, ids_03, void}) := refl
+-- A board has the set of each peer, and a table of ranks has the rank of each peer.
+law boards : Path (Product (Board 4 4) (Ranks 4 4)) (pair (board 4 4 each_4 fair_4 own_4) (ranks_4 4 (fun (i : Vertex 4) => select i {0, 1, 2, 3}))) (pair (put 0 (only 0) (put 1 (only 1) (put 2 (only 2) (put 3 (only 3) blank)))) (put 0 0 (put 1 1 (put 2 2 (put 3 3 blank))))) := refl
+-- What reads each peer or each edge one time keeps its place.
+def Flags : Type := Product Bool (Product Bool (Product Bool Bool))
+def flags : (Fin 4 -> Bool) -> Flags := fun (s : Fin 4 -> Bool) => pair (s 0) (pair (s 1) (pair (s 2) (s 3)))
+law held : Path (Subs 4 -> Open 4 -> Product Flags (Product Flags Flags)) (fun (s : Subs 4) => fun (o : Open 4) => pair (flags (held_subs_4 s)) (pair (flags (held_subs s)) (flags (held_open_4 o)))) (fun (s : Subs 4) => fun (o : Open 4) => pair (flags s) (pair (flags s) (flags o))) := refl

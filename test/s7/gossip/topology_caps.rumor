@@ -1,0 +1,17 @@
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/each.rumor"
+import "../../../std/graph.rumor"
+-- The limits of links, frames and kinds of link: the last value that passes and the first that does not.
+def two : Topology 4 2 := even 4 2 (fun (x : Edge 2) => select x {pair 0 1, pair 2 3}) plain
+def poor : Wire := pair webrtc (pair 10 16)
+law links : Path (Verdict 4 3) (review 4 3 1 2 2 each_4 fair_4 each_3 fair_3 (star_4 plain) (hosts 4 2) (all 4) (topic 1 2 2)) (crowded 4 3 0) := refl
+law frame : Path (Verdict 4 4) (review 4 4 1 2 2 each_4 fair_4 each_4 fair_4 (ring_4 (pair memory (pair 52 16))) (hosts 4 2) (all 4) (topic 1 2 2)) (accepted 4 4) := refl
+law byte_less : Path (Verdict 4 4) (review 4 4 1 2 2 each_4 fair_4 each_4 fair_4 (ring_4 (pair memory (pair 51 16))) (hosts 4 2) (all 4) (topic 1 2 2)) (too_small 4 4 0) := refl
+law longer : Path (Verdict 4 4) (review 4 4 1 4 1 each_4 fair_4 each_4 fair_4 (ring_4 (pair memory (pair 52 16))) (hosts 4 2) (all 4) (topic 1 4 1)) (too_small 4 4 0) := refl
+law kind : Path (Verdict 4 4) (review 4 4 1 2 2 each_4 fair_4 each_4 fair_4 (ring_4 (pair webrtc (pair 1500 16))) (hosts 4 2) (all 4) (topic 1 2 2)) (unusable 4 4 0) := refl
+law split_first : Path (Verdict 4 2) (review 4 2 1 2 2 each_4 fair_4 each_2 fair_2 two (hosts 4 0) (all 4) (topic 1 2 2)) (split 4 2 2) := refl
+law degree_next : Path (Verdict 4 3) (review 4 3 1 2 2 each_4 fair_4 each_3 fair_3 (star_4 poor) (hosts 4 2) (all 4) (topic 1 2 2)) (crowded 4 3 0) := refl
+law link_next : Path (Verdict 4 4) (review 4 4 1 2 2 each_4 fair_4 each_4 fair_4 (ring_4 poor) (hosts 4 2) (all 4) (topic 1 2 2)) (unusable 4 4 0) := refl
+-- Peer 0 has an edge to itself and an edge to peer 1. That is 3 ends, so a cap of 2 links is not sufficient.
+def looped : Topology 4 4 := even 4 4 (fun (x : Edge 4) => select x {pair 0 0, pair 0 1, pair 1 2, pair 2 3}) plain
+law loops : Path (Product (Verdict 4 4) (Verdict 4 4)) (pair (review_4_4 1 2 2 looped (hosts 4 2) (all 4) (topic 1 2 2)) (review_4_4 1 2 2 looped (hosts 4 3) (all 4) (topic 1 2 2))) (pair (crowded 4 4 0) (accepted 4 4)) := refl

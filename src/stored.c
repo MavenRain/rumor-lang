@@ -142,6 +142,13 @@ static void lower_hash(char out[HASH_LEN + 1], Text token)
     out[HASH_LEN] = '\0';
 }
 
+int names_hash(Text token, const char *hash)
+{
+    char name[HASH_LEN + 1];
+    lower_hash(name, token);
+    return strcmp(name, hash) == 0;
+}
+
 static Stored *find(const char *hash)
 {
     Text key = {hash, HASH_LEN};
@@ -355,13 +362,13 @@ int resolved_hashes(Text text, Identity *made)
     return hash_is(text, made->hash);
 }
 
-void load_fresh(Kernel *k, const char *hash)
+const Global *load_fresh(Kernel *k, const char *hash)
 {
     loader.importer = k->unit;
     loader.at = (Position){0, 0};
     k->start = loader.at;
     refuse_unless(k, store_read(k->root.file->store));
-    load(k, hash, &store_invalid);
+    return &load(k, hash, &store_invalid)->global;
 }
 
 /* As in report_stored, but the checker can refuse an affected definition.

@@ -1,0 +1,4 @@
+{"schema":"rumor-query-v1","ok":true,"form":"width","rows":[{"mode":"decode","value_bits":9,"packet_bits":16}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":false,"form":"frames","rows":[],"diagnostics":[{"code":"FINITE_INDEX","def":"","line":0,"col":0,"message":"index outside the finite type","hint":"use a number below the size of the type"}]}
+{"schema":"rumor-query-v1","ok":true,"form":"width","rows":[{"mode":"decode","value_bits":9,"packet_bits":16}],"diagnostics":[]}
+{"schema":"rumor-query-v1","ok":true,"form":"frames","rows":[{"coefficients":8,"symbols":1994,"header":44,"packet":2046}],"diagnostics":[]}

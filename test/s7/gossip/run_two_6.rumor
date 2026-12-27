@@ -1,0 +1,8 @@
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Grid of 2 and 3 with 2 messages: each subscriber comes to rank 2.
+def go : Stock 6 2 -> Stock 6 2 := relay_6_7 2 (grid_2_3 plain) (all 6) (always 7)
+def round_1 : Stock 6 2 := go (from_6 2 names_2)
+def round_2 : Stock 6 2 := go round_1
+def round_3 : Stock 6 2 := go round_2
+law on_grid : Path (Ranks 6 2) (pairs_6 round_3) two_6 := refl

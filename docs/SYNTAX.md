@@ -1,4 +1,4 @@
-# Rumor syntax (S3 to S6)
+# Rumor syntax (S3 to S7)
 
 A file is a list of imports and then a list of declarations. White space
 has no meaning between tokens. The parser reads the whole file. It does
@@ -28,13 +28,15 @@ tabs.
 | Punctuation | `(` `)` `{` `}` `,` `:` `:=` `->` `=>` `=`, and `-` before a digit |
 | Item keywords | `import` `as` `def` `law` `contract` |
 | Term keywords | `fun` `Type` `Fin` `Path` `PathP` `I` `meet` `join` `refl` `quot` `cell` `cocell` `by` `let` `in` `line` `at` `transport` `hcomp` `monoid` `present` `push` `observe` `select` `trunc` |
-| Reserved | `topology` and `peer` (S7), `prove` (S13) |
+| Reserved | `topology`, `peer` and `prove` |
 
 A keyword is never a name. In a dotted name only the full word counts,
 so `std.peer` is valid. A reserved word gives `NOT_YET` where the parser
-finds it, with a hint that names its slice. Only a face uses `=`. S3 adds
-the keywords `monoid`, `present`, `push`, `observe`, `select` and
-`trunc`, and the token `-`. Only the level of `trunc` uses `-`.
+finds it. The hint for `prove` names its slice, S13. The words `topology`
+and `peer` have no syntax of their own. Their hints name the types
+`Topology` in `std/graph.rumor` and `Peer` in `std/peers.rumor`. Only a
+face uses `=`. S3 adds the keywords `monoid`, `present`, `push`, `observe`,
+`select` and `trunc`, and the token `-`. Only the level of `trunc` uses `-`.
 
 The keywords `meet` and `join` are operations of the interval. A
 definition cannot use the bare name `join` for the packet operation of
@@ -142,7 +144,8 @@ atom        = reference | NUM | STRING | HASH | "Type" | "I" | "refl"
   `read : Id -> Post := {0 -> 1, 2 -> 0}`.
 - `push c x q` adds the cell c with argument x to q. `observe q {o x}`
   asks q for its observations in order. `select x {a, b}` has one term for
-  each index of the finite type of x.
+  each index of the finite type of x. The checker checks every branch.
+  When the index is known, evaluation needs only the selected branch.
 - `trunc -1 A` has a level and a type. The `-` touches its digits.
 - An import path has content. The four import forms are in
   [design section 10](DESIGN.md#10-modules-and-imports). The two forms
@@ -1180,6 +1183,11 @@ for the total and `kernel limit reached` for each other limit.
 | `CHECK_FUEL` | A declaration or an import above a limit of the checker, or a check above its total of fuel. The message tells which. |
 | `PATH_FAMILY` | The family of `PathP` or `transport` is not a function from `I` to a universe. |
 | `PATH_BOUNDARY` | A path does not have the stated end. The message names 0 or 1. |
+| `TOPO_SPLIT` | A path claims that the review of a graph is `accepted`, but the subscribers of the topic are not connected. |
+| `TOPO_DEGREE` | The same claim, but a peer has more links than its cap. |
+| `TOPO_LINK` | The same claim, but the ends of an edge cannot use its link kind. |
+| `FRAME_SMALL` | The same claim, but a packet does not fit in the frame of an edge. |
+| `QUERY_TYPE` | A form of `query` cannot read an item of this type. See [Queries about a network](STORE.md#queries-about-a-network). |
 | `PATH_EXPECT` | The first argument of `at` is not a path. |
 | `REFL_EXPECT` | `refl` without an expected path, or with a family that is not constant. |
 | `TRANSPORT_FILL` | A `transport` outside the fragment. |
@@ -1187,20 +1195,34 @@ for the total and `kernel limit reached` for each other limit.
 | `FACE_BASE` | A tube that does not start at the base on its face. |
 | `FACE_OVERLAP` | Two tubes that do not agree on the part that their faces share. |
 | `HCOMP_FILL` | An `hcomp` outside the fragment. |
-| `NOT_YET` | A part that this version does not have. The hint names the slice that adds it, tells you to import the item, or names uses of a cut quotient that are refused. |
+| `NOT_YET` | A part that this version does not have. The hint names the slice that adds it, names a type in `std` to use instead, tells you to import the item, or names uses of a cut quotient that are refused. |
 | `FMT_DIFF` | `fmt --check` found a file that is not canonical. It gives the first difference. |
 | `IO` | The command cannot read FILE or DB, or cannot write DB or the output. |
 
 DB is the file of the store. The [store text](STORE.md#database) gives
 more about its codes.
 
+For a claim of the form `Path (Verdict n e) result (accepted n e)`, a
+boundary error can give `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` or
+`FRAME_SMALL`. The first endpoint must give a known fault. It can come
+from `review` in `std/graph.rumor`, a closed review such as `review_4_4`,
+or a fault such as `split n e i` written directly. The checker names the
+fault that the value already has.
+
+The claim must use `Path` at the outside and name the `Verdict` family
+directly. Reversing the endpoints, using `PathP` or putting the verdict in
+a product leaves the code `PATH_BOUNDARY`. Examples are in
+`test/s7/gossip/codes/refused-codes.cases`.
+
 These parts give `NOT_YET`, and the hint names the slice:
 
 | Slice | Parts |
 | --- | --- |
-| S7 | `topology` and `peer`, and the query forms `topology`, `width`, `memory` and `frames`. |
 | S13 | `prove`. |
 | S19 | `trunc` with a level that is not -1. |
+
+The reserved words `topology` and `peer` also give `NOT_YET`. Their hints
+name no slice: use the types `Topology` and `Peer`.
 
 A hash in a term also gives `NOT_YET`, and so does a dotted name that no
 earlier declaration and no import gives. The hint names no slice. Import
@@ -1266,10 +1288,27 @@ in `std`:
   has `Span` for the mode `exact` yet. See
   [DESIGN.md section 3.5](DESIGN.md#35-network-values-as-quotients).
 
-A name that a later slice adds is not in scope yet, so it gives
-`NAME_UNKNOWN`. An example is `Topology` (S7). The names of the packet
-model, such as `Dyadic`, are in scope only after an import of
-`std/packet.rumor`.
+S7 adds the gossip model for the mode `decode`, in these modules of `std`:
+
+- `length.rumor`: `Length`, a number of bytes from 0 to 2046.
+- `draw.rumor`: `draw`, and `draws_1`, `draws_2` and `draws_4` for more
+  numbers. Each one takes a seed and gives the next seed too.
+- `gossip.rumor`: `Topic g k s`, a topic with `k` messages of `s` bytes, the
+  function `topic`, and `width_of` and `facts` for its widths and sizes.
+- `each.rumor`: `Each k`, a fold over `k` numbers, and `Fair`, the proof that
+  a fold visits each number one time.
+- `graph.rumor`: `Topology n e`, the builders `ring_4`, `star_4`,
+  `complete_4`, `grid_2_3` and `ring_8`, the builders `edges` and `even` for
+  a table of edges, `review` with its closed forms, and `loads`.
+- `peers.rumor`: `Peer`, `new_peer`, `publish_2`, `publish_4`, and the
+  control operations `subscribe`, `unsubscribe`, `graft` and `prune`.
+- `run.rumor`: the reference run. `log_run` reviews the graph first.
+
+The [gaps of S7](PLAN.md#gaps-of-s7) say what these modules do not have.
+
+A name of a module in `std` is in scope only after an import of that module.
+Without the import it gives `NAME_UNKNOWN`. Examples are `Dyadic` of
+`std/packet.rumor` and `Topology` of `std/graph.rumor`.
 
 A diagnostic of an import has one of these positions:
 

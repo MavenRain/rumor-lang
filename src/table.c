@@ -881,6 +881,22 @@ static unsigned rank_value(Kernel *k, Schema *p, Value *v)
     return rank;
 }
 
+/* select_term checks every branch. Once the index is known, only the chosen
+   branch needs a value. An open index still needs all the values for choose. */
+Code *selected_branch(Kernel *k, Schema *p, Value *index, Code *branches)
+{
+    unsigned rank = rank_value(k, p, index);
+    if (rank == OPEN_RANK)
+        return NULL;
+    for (; branches != NULL && branches->op == K_FINITE && branches->key == F_BRANCH; branches = branches->b) {
+        spend(k);
+        if (rank == 0)
+            return branches->a;
+        rank--;
+    }
+    return NULL;
+}
+
 /* At an open index, equal branches give that branch, and a choice of present
    values is present. NULL is a neutral choice. */
 Value *choose(Kernel *k, Schema *p, Value *index, Value *branches, Value *type)

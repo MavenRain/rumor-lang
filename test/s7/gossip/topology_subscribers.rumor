@@ -1,0 +1,14 @@
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/each.rumor"
+import "../../../std/graph.rumor"
+-- A path uses only subscribers.
+def no_hub : Subs 4 := fun (i : Vertex 4) => select i {false, true, true, true}
+law hub : Path (Verdict 4 3) (review 4 3 1 2 2 each_4 fair_4 each_3 fair_3 (star_4 plain) (hosts 4 3) no_hub (topic 1 2 2)) (split 4 3 2) := refl
+law round : Path (Verdict 4 4) (review 4 4 1 2 2 each_4 fair_4 each_4 fair_4 (ring_4 plain) (hosts 4 2) no_hub (topic 1 2 2)) (accepted 4 4) := refl
+law empty_topic : Path (Verdict 4 3) (review 4 3 1 2 2 each_4 fair_4 each_3 fair_3 (star_4 plain) (hosts 4 3) (fun (i : Vertex 4) => false) (topic 1 2 2)) (accepted 4 3) := refl
+def ends_only : Subs 4 := fun (i : Vertex 4) => select i {true, false, false, true}
+def look : (Edge 3 -> Arc 4) -> Verdict 4 3 := fun (a : Edge 3 -> Arc 4) => review_4_3 1 2 2 (even 4 3 a plain) (hosts 4 3) ends_only (topic 1 2 2)
+law both_ends : Path (Product (Verdict 4 3) (Verdict 4 3)) (pair (look (fun (x : Edge 3) => select x {pair 0 2, pair 3 2, pair 0 1})) (look (fun (x : Edge 3) => select x {pair 2 0, pair 2 3, pair 1 0}))) (pair (split 4 3 3) (split 4 3 3)) := refl
+-- A path of eight peers. Its edges are in the order in which each pass reaches one peer more. In the second graph each edge has its ends in the other order.
+def judge_8 : (Edge 8 -> Arc 8) -> Verdict 8 8 := fun (a : Edge 8 -> Arc 8) => review_8_8 1 2 2 (even 8 8 a plain) (hosts 8 3) (all 8) (topic 1 2 2)
+law far_8 : Path (Product (Verdict 8 8) (Verdict 8 8)) (pair (judge_8 (fun (x : Edge 8) => select x {pair 0 1, pair 1 2, pair 2 3, pair 3 4, pair 4 5, pair 5 6, pair 6 7, pair 6 7})) (judge_8 (fun (x : Edge 8) => select x {pair 1 0, pair 2 1, pair 3 2, pair 4 3, pair 5 4, pair 6 5, pair 7 6, pair 7 6}))) (pair (accepted 8 8) (accepted 8 8)) := refl

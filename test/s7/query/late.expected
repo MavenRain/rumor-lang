@@ -1,0 +1,3 @@
+{"schema":"rumor-query-v1","ok":false,"form":"topology","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"frames","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"memory","rows":[],"diagnostics":[{"code":"CHECK_FUEL","def":"","line":0,"col":0,"message":"kernel limit reached","hint":"simplify the item or split the work"}]}

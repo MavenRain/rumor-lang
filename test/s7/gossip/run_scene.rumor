@@ -1,0 +1,19 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/gossip.rumor" (Topic, topic)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+-- The peers of the tests. Peer 0 has the two rows, the others have nothing, and all edges are on.
+def word_2 (a : Size) (b : Size) : Word 2 := table (fun (j : Fin 2) => select j {a, b})
+def news : Topic 1 2 2 := topic 1 2 2
+def ready : Seed -> Peer 4 1 2 := fun (z : Seed) => act 4 1 2 (graft 4 3) (act 4 1 2 (graft 4 2) (act 4 1 2 (graft 4 1) (act 4 1 2 (graft 4 0) (act 4 1 2 (subscribe 4) (new_peer 4 1 2 2 news z)))))
+def with_rows : Seed -> Peer 4 1 2 := fun (z : Seed) => publish_2 4 1 (parcel 1 2 2 news (nth unit_2 1)) (publish_2 4 1 (parcel 1 2 2 news (nth unit_2 0)) (ready z))
+def scene_of : Seed -> Crowd 4 4 1 := fun (z : Seed) => fun (i : Vertex 4) => select i {with_rows z, ready z, ready z, ready z}
+def scene_1 : Crowd 4 4 1 := scene_of (pair 1 1)
+def scene_cut : Crowd 4 4 1 := fun (i : Vertex 4) => select i {scene_1 0, act 4 1 2 (prune 4 0) (scene_1 1), scene_1 2, scene_1 3}
+def plan : Schedule 4 4 := fun (j : Fin 4) => select j {along 4 0, back 4 3, along 4 1, along 4 2}
+def apart : Topology 4 4 := even 4 4 (fun (x : Edge 4) => select x {pair 0 1, pair 1 0, pair 2 3, pair 3 2}) plain
+law scene_ranks : Path (Product (Count 2) (Count 2)) (pair (rank_2 (knowledge 4 1 2 (scene_1 0))) (rank_2 (knowledge 4 1 2 (scene_1 1)))) (pair 2 0) := refl

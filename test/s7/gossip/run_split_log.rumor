@@ -1,0 +1,15 @@
+import "../../../std/peers.rumor"
+import "../../../std/graph.rumor"
+import "run_scene.rumor"
+import "../../../std/run.rumor"
+-- A split graph gives its fault and no log.
+law log : Path (Sum (Fault 4 4) (List 4 (Event 4))) (log_run 1 2 apart (hosts 4 3) news scene_1 plan) (inl (inl (inl 2))) := refl
+def quiet : Crowd 4 4 1 := fun (i : Vertex 4) => select i {ready (pair 1 1), act 4 1 2 (unsubscribe 4) (ready (pair 1 1)), ready (pair 1 1), act 4 1 2 (unsubscribe 4) (ready (pair 1 1))}
+law judged : Path (Product (Verdict 4 4) (Verdict 4 4)) (pair (review_run 1 2 (ring_4 plain) (hosts 4 2) news scene_1) (review_run 1 2 (ring_4 plain) (hosts 4 2) news quiet)) (pair (accepted 4 4) (split 4 4 2)) := refl
+-- Only an accepted graph gives the log. Each of the 16 faults of a graph with 4 peers and 4 edges comes out as it is.
+def Log : Type := List 4 (Event 4)
+def Answer : Type := Sum (Fault 4 4) Log
+def Answers : Type := Product Answer (Product Answer (Product Answer Answer))
+def asked : (Fin 4 -> Verdict 4 4) -> Log -> Answers := fun (v : Fin 4 -> Verdict 4 4) => fun (a : Log) => pair (gate_log (v 0) a) (pair (gate_log (v 1) a) (pair (gate_log (v 2) a) (gate_log (v 3) a)))
+def told : (Fin 4 -> Fault 4 4) -> Answers := fun (f : Fin 4 -> Fault 4 4) => pair (inl (f 0)) (pair (inl (f 1)) (pair (inl (f 2)) (inl (f 3))))
+law gate : Path (Log -> Product Answer (Product (Product Answers Answers) (Product Answers Answers))) (fun (a : Log) => pair (gate_log (accepted 4 4) a) (pair (pair (asked (split 4 4) a) (asked (crowded 4 4) a)) (pair (asked (unusable 4 4) a) (asked (too_small 4 4) a)))) (fun (a : Log) => pair (inr a) (pair (pair (told (fun (i : Fin 4) => inl (inl i))) (told (fun (i : Fin 4) => inl (inr i)))) (pair (told (fun (i : Fin 4) => inr (inl i))) (told (fun (i : Fin 4) => inr (inr i)))))) := refl

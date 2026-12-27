@@ -1,0 +1,5 @@
+import "../../../std/settle.rumor" (decoded, zero_rows)
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+-- A late run is lost. A decoded run keeps its messages.
+law ending : Path (Product Result Result) (pair (lost late) (ended (decoded (pair (pair 1 2) (pair 3 4))))) (pair (pair (inl (inr (inr unit))) zero_rows) (pair (inr (inr unit)) (pair (pair 1 2) (pair 3 4)))) := refl

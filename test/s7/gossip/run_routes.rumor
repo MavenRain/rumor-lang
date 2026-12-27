@@ -1,0 +1,10 @@
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor" (Way, along, back, sender, receiver)
+-- On each edge of ring 4 the sender of one way is the receiver of the other.
+def Route : Type := Arc 4
+def Turn : Type := Product Route Route
+def Turns : Type := Product (Product Turn Turn) (Product Turn Turn)
+def route : Way 4 -> Route := fun (w : Way 4) => pair (sender 4 4 (ring_4 plain) w) (receiver 4 4 (ring_4 plain) w)
+def turn : Edge 4 -> Turn := fun (x : Edge 4) => pair (route (along 4 x)) (route (back 4 x))
+def turns : Turns := pair (pair (turn 0) (turn 1)) (pair (turn 2) (turn 3))
+law routes : Path Turns turns (pair (pair (pair (pair 0 1) (pair 1 0)) (pair (pair 1 2) (pair 2 1))) (pair (pair (pair 2 3) (pair 3 2)) (pair (pair 3 0) (pair 0 3)))) := refl

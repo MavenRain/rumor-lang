@@ -1,0 +1,4 @@
+import "../../../std/gossip.rumor"
+-- The packet of `long` has 2048 bytes, and a Length stops at 2046. The packet of `last` has 2046 bytes.
+def long : Topic 1 4 998 := topic 1 4 998
+def last : Topic 1 4 997 := topic 1 4 997

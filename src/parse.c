@@ -7,8 +7,8 @@ const Fault limit_parts = {"LIMIT_SIZE", "the file has more than 65536 syntax pa
 
 const Fault limit_depth = {"PARSE_DEPTH", "the term nests more than 128 levels", "move an inner term to its own def"};
 static const Fault late_import = {"IMPORT_ORDER", "an import comes after another item", "move each import above the first def, law or contract"};
-static const Fault topology_later = {"NOT_YET", "topology is a reserved word", "topology arrives in S7; see docs/PLAN.md"};
-static const Fault peer_later = {"NOT_YET", "peer is a reserved word", "peer arrives in S7; see docs/PLAN.md"};
+static const Fault topology_later = {"NOT_YET", "topology is a reserved word", "a topology is a value of type Topology; see std/graph.rumor"};
+static const Fault peer_later = {"NOT_YET", "peer is a reserved word", "a peer is a value of type Peer; see std/peers.rumor"};
 static const Fault prove_later = {"NOT_YET", "prove is a reserved word", "prove arrives in S13; see docs/PLAN.md"};
 
 static const Fault want_item = {"PARSE_EXPECT", "expected an item", "start with import, def, law or contract"};

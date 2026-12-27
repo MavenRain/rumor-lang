@@ -1,0 +1,3 @@
+import "../../../std/length.rumor"
+-- A size that is equal to the cap is not too long. One byte more is too long. The same at the two ends of the lengths.
+law compared : Path (Product Bool (Product Bool (Product Bool Bool))) (pair (short (gap 44 44)) (pair (short (gap 44 45)) (pair (short (gap 0 2046)) (short (gap 2046 0))))) (pair false (pair true (pair true false))) := refl

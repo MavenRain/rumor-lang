@@ -1,0 +1,4 @@
+{"schema":"rumor-query-v1","ok":false,"form":"topology","rows":[],"diagnostics":[{"code":"STORE_INVALID","def":"","line":0,"col":0,"message":"the file is not a Rumor store or it is damaged","hint":"give the path of an intact rumor.db"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"frames","rows":[],"diagnostics":[{"code":"STORE_INVALID","def":"","line":0,"col":0,"message":"the file is not a Rumor store or it is damaged","hint":"give the path of an intact rumor.db"}]}
+{"schema":"rumor-query-v1","ok":false,"form":"memory","rows":[],"diagnostics":[{"code":"STORE_INVALID","def":"","line":0,"col":0,"message":"the file is not a Rumor store or it is damaged","hint":"give the path of an intact rumor.db"}]}
+{"schema":"rumor-query-v1","ok":true,"form":"topology","rows":[],"diagnostics":[]}

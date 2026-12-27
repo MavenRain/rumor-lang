@@ -1,0 +1,3 @@
+import "../../../../../std/graph.rumor"
+
+def net : Verdict 4 2 := accepted 4 2

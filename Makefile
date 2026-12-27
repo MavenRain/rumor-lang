@@ -3,7 +3,7 @@ CFLAGS ?= -Wall -Werror
 BUILD := build
 LANGC := $(BUILD)/langc
 SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/grid.c src/vector.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/family.c src/update.c src/query.c src/export.c
-HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h
+HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h src/gossip.h
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -138,7 +138,7 @@ S5_FAMILY_NAMES := $(patsubst $(S5_FAMILY)/%.expected,%,$(wildcard $(S5_FAMILY)/
 S5_FAMILY_VALID := $(patsubst %,$(S5)/family-%.valid,$(filter-out $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 S5_FAMILY_REFUSED := $(patsubst %,$(S5)/family-%.refused,$(filter $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding clean
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding s7-gossip clean
 
 build: $(LANGC)
 
@@ -150,7 +150,7 @@ $(ITEM_LANGC): $(SOURCES) $(HEADERS) Makefile
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
 
-check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding
+check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding s7-gossip
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -2060,6 +2060,168 @@ $(S6_CODING)/refused.ok: $(S6_CODING_IN)/refused.expected $(S6_CODING_IN) $(S6_C
 	@diff $< $@.groups || { echo "wrong: the number of refused cases is not the number in refused.expected"; exit 1; }
 	@all=0; for n in $$(cat $(S6_CODING_REFUSED)); do all=$$((all + n)); done; \
 	echo "s6 coding refused: $$all cases, 0 wrong"; echo $$all > $@
+
+# The gossip model: laws, refused programs, the hashes in src/gossip.h, and the
+# queries about a network. Each law file, each file of refused programs and each
+# query group is one target, so that make -j can share them.
+S7 := $(BUILD)/s7
+S7_STD := $(wildcard std/*.rumor) std
+S7_HEADER := src/gossip.h
+S7_GOSSIP := $(S7)/gossip
+S7_GOSSIP_IN := test/s7/gossip
+# Track the directories too. A removed file drops out of a wildcard.
+S7_GOSSIP_DIRS := $(S7_GOSSIP_IN) $(S7_GOSSIP_IN)/codes
+S7_GOSSIP_FILES := $(wildcard $(addsuffix /*.rumor,$(S7_GOSSIP_DIRS)))
+S7_GOSSIP_LAWS := $(patsubst $(S7_GOSSIP_IN)/%.rumor,$(S7_GOSSIP)/%.laws,$(S7_GOSSIP_FILES))
+S7_GOSSIP_CASES := $(wildcard $(addsuffix /refused-*.cases,$(S7_GOSSIP_DIRS)))
+S7_GOSSIP_REFUSED := $(patsubst $(S7_GOSSIP_IN)/%.cases,$(S7_GOSSIP)/%.refused,$(S7_GOSSIP_CASES))
+S7_UPDATE := $(S7_GOSSIP_IN)/codes/update
+S7_QUERY := $(S7)/query
+S7_QUERY_IN := test/s7/query
+S7_QUERY_PLAIN := net edge late heavy long
+S7_QUERY_SQL := lone damaged other wrong
+S7_QUERY_OK := $(patsubst %,$(S7_QUERY)/%.ok,$(S7_QUERY_PLAIN) $(S7_QUERY_SQL))
+
+s7-gossip: $(S7_GOSSIP)/laws.ok $(S7_GOSSIP)/refused.ok $(S7_GOSSIP)/update.ok $(S7)/hashes.ok $(S7_QUERY_OK) $(S7_QUERY)/many.ok
+	@echo "s7 gossip: ok"
+
+$(S7) $(S7_QUERY):
+	mkdir -p $@
+
+$(S7_GOSSIP):
+	mkdir -p $@/codes
+
+# Each constant of src/gossip.h is the hash of its item in the standard files.
+# The last search takes each line with a name such as X_HASH and each line with
+# 64 hex digits. So a constant that this rule does not name is a difference too.
+$(S7)/hashes.ok: $(S7_HEADER) $(S7_STD) $(LANGC) Makefile | $(S7)
+	$(LANGC) hash std/graph.rumor > $@.graph
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Verdict$$/#define VERDICT_HASH "\1"/p' $@.graph > $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Topology$$/#define TOPOLOGY_HASH "\1"/p' $@.graph >> $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* loads$$/#define LOADS_HASH "\1"/p' $@.graph >> $@.want
+	$(LANGC) hash std/gossip.rumor > $@.gossip
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Topic$$/#define TOPIC_HASH "\1"/p' $@.gossip >> $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* width_of$$/#define WIDTH_HASH "\1"/p' $@.gossip >> $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* facts$$/#define FACTS_HASH "\1"/p' $@.gossip >> $@.want
+	grep -e '_HASH' -e '[0-9A-Fa-f]\{64\}' $(S7_HEADER) > $@.got
+	cmp $@.want $@.got
+	touch $@
+
+# The folders are prerequisites, so a removed import starts this rule again.
+$(S7_GOSSIP_LAWS): $(S7_GOSSIP)/%.laws: $(S7_GOSSIP_IN)/%.rumor $(S7_GOSSIP_DIRS) $(S7_GOSSIP_FILES) $(S7_STD) $(LANGC) Makefile | $(S7_GOSSIP)
+	@$(LANGC) check --json $< > $@.json 2> $@.err || { echo "wrong: $<"; cut -c 1-200 $@.err; exit 1; }
+	test ! -s $@.err
+	grep -q '"ok":true,' $@.json
+	sed -n 's/.*"laws_discharged":\([0-9][0-9]*\),.*/\1/p' $@.json > $@.count
+	test -s $@.count
+	mv $@.count $@
+
+# The form of the .cases files is the one of test/s6/coding. Each program is
+# written in build/s7/gossip, and its imports start there.
+$(S7_GOSSIP_REFUSED): $(S7_GOSSIP)/%.refused: $(S7_GOSSIP_IN)/%.cases $(S7_GOSSIP_DIRS) $(S7_GOSSIP_FILES) $(S7_STD) $(LANGC) Makefile | $(S7_GOSSIP)
+	@for f in 1 3-; do cut -d '|' -f $$f $< | LC_ALL=C sort | uniq -d; done > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a name or a program two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		name=$${row%%|*}; row=$${row#*|}; want=$${row%%|*}; program=$${row#*|}; \
+		all=$$((all + 1)); \
+		case "$$name" in *[![:space:]]*) ;; *) echo "wrong: $< line $$all needs a name"; exit 1;; esac; \
+		if test -z "$$want" || test -z "$$program" || test "$$row" = "$$program"; then \
+			echo "wrong: $< line $$all needs an error and a program"; exit 1; \
+		fi; \
+		printf '%b\n' "$$program" > $(S7_GOSSIP)/$(notdir $*).rumor; \
+		printf '%s\n' "$$want" > $@.want; \
+		$(LANGC) check --json $(S7_GOSSIP)/$(notdir $*).rumor > $@.json 2> $@.err; \
+		if test $$? -ne 1 || ! cmp -s $@.err $@.want; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$name"; cut -c 1-200 $@.err; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s7 $*: $$all cases, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+# laws.expected and refused.expected have one line for each file: the name in
+# test/s7/gossip and the exact number of its laws or of its refused programs.
+# The arguments are the names, the ending of the results and the word to print.
+define s7_counts
+@printf '%s\n' $(1) | LC_ALL=C sort > $@.files
+@cut -d ' ' -f 1 $< | LC_ALL=C sort > $@.names
+@diff $@.files $@.names || { echo "wrong: $< needs one line for each file"; exit 1; }
+@all=0; sum=0; bad=0; while read -r file want || test -n "$$file"; do \
+	all=$$((all + 1)); \
+	got=$$(cat $(S7_GOSSIP)/$${file%.*}.$(2)); \
+	sum=$$((sum + got)); \
+	if test "$$got" != "$$want"; then \
+		bad=$$((bad + 1)); echo "wrong: $$file has $$got $(3) and not $$want"; \
+	fi; \
+done < $<; \
+echo "s7 gossip: $$all files, $$sum $(3), $$bad wrong"; \
+test $$all -gt 0 && test $$bad -eq 0
+touch $@
+endef
+
+$(S7_GOSSIP)/laws.ok: $(S7_GOSSIP_IN)/laws.expected $(S7_GOSSIP_DIRS) $(S7_GOSSIP_LAWS) Makefile
+	$(call s7_counts,$(patsubst $(S7_GOSSIP_IN)/%,%,$(S7_GOSSIP_FILES)),laws,laws)
+
+$(S7_GOSSIP)/refused.ok: $(S7_GOSSIP_IN)/refused.expected $(S7_GOSSIP_DIRS) $(S7_GOSSIP_REFUSED) Makefile
+	$(call s7_counts,$(patsubst $(S7_GOSSIP_IN)/%,%,$(S7_GOSSIP_CASES)),refused,refused programs)
+
+# An update that makes a graph law of another module false. The error names the
+# fault of the graph, and the store stays as it is.
+$(S7_GOSSIP)/update.ok: $(S7_UPDATE)/user.rumor $(S7_UPDATE)/m.rumor $(S7_UPDATE)/next/m.rumor $(S7_UPDATE)/refused.stderr $(S7_STD) $(LANGC) Makefile | $(S7_GOSSIP)
+	rm -f $@.db $@.copy
+	$(LANGC) --db $@.db add $(S7_UPDATE)/user.rumor > $@.json 2> $@.err
+	test ! -s $@.err
+	cp $@.db $@.copy
+	$(LANGC) --db $@.db update $(S7_UPDATE)/next/m.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cmp $@.err $(S7_UPDATE)/refused.stderr
+	cmp $@.db $@.copy
+	rm -f $@.copy
+	$(s4_passed)
+	touch $@
+
+# A group in S7_QUERY_SQL has the store edge, and its .sql file changes it.
+$(patsubst %,$(S7_QUERY)/%.db,$(S7_QUERY_PLAIN)): $(S7_QUERY)/%.db: $(S7_QUERY_IN)/%.rumor $(S7_STD) $(LANGC) Makefile | $(S7_QUERY)
+	rm -f $@.new
+	$(LANGC) --db $@.new add $< > $@.json 2> $@.err
+	test ! -s $@.err
+	mv $@.new $@
+
+$(patsubst %,$(S7_QUERY)/%.db,$(S7_QUERY_SQL)): $(S7_QUERY)/%.db: $(S7_QUERY)/edge.db $(S7_QUERY_IN)/%.sql
+	cp $< $@.new
+	sqlite3 -bail $@.new < $(S7_QUERY_IN)/$*.sql
+	mv $@.new $@
+
+# Each line of a .cases file has the exit status, the form and the item of one
+# query. The queries leave the store as it is, and leave no journal.
+define s7_ask
+rm -f $@.wrong; : > $@.out; : > $@.err
+cp $(1) $@.db
+while read -r want form item || test -n "$$want"; do \
+	$(LANGC) --db $@.db query "$$form" "$$item" >> $@.out 2>> $@.err; \
+	test $$? -eq "$$want" || echo "$(2): $$want $$form $$item" >> $@.wrong; \
+done < $(S7_QUERY_IN)/$(2).cases
+test ! -e $@.wrong || { cat $@.wrong; exit 1; }
+test -s $@.out
+cmp $@.db $(1)
+test ! -e $@.db-journal
+endef
+
+$(S7_QUERY_OK): $(S7_QUERY)/%.ok: $(S7_QUERY)/%.db $(S7_QUERY_IN)/%.cases $(S7_QUERY_IN)/%.expected $(S7_QUERY_IN)/%.stderr $(LANGC) Makefile
+	$(call s7_ask,$<,$*)
+	cmp $@.out $(S7_QUERY_IN)/$*.expected
+	cmp $@.err $(S7_QUERY_IN)/$*.stderr
+	$(s4_passed)
+	touch $@
+
+# Fill all 4096 rows of each answer. Memory uses one row for the total.
+$(S7_QUERY)/many.ok: $(S7_QUERY)/edge.db $(S7_QUERY_IN)/many.cases $(S7_QUERY_IN)/many.expected.sql $(LANGC) Makefile
+	$(call s7_ask,$<,many)
+	test ! -s $@.err
+	sqlite3 -bail :memory: '.read $(S7_QUERY_IN)/many.expected.sql' > $@.want
+	cmp $@.out $@.want
+	$(s4_passed)
+	touch $@
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
 # use s4_add_all, s4_want, s4_state and s4_update.

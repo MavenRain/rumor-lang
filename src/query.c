@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sqlite3.h>
+#include "finite.h"
+#include "gossip.h"
 #include "kernel.h"
 #include "query.h"
 #include "store.h"
@@ -10,12 +12,16 @@ static const Fault unknown = {"STORE_UNKNOWN", "the store has no such item", "wr
 static const Fault bad_name = {"STORE_NAME", "the new name is not a name or is a reserved word", "use a name that a def can have"};
 static const Fault taken = {"STORE_CONFLICT", "the module has an item with the new name", "choose a name that this module does not have"};
 static const Fault too_large = {"QUERY_LIMIT", "the answer is above the limit of a query", "see the limits of a query in docs/STORE.md"};
-static const Fault later = {"NOT_YET", "there is no network to ask about", "topologies arrive in S7; see docs/PLAN.md"};
+static const Fault want_graph = {"QUERY_TYPE", "this query cannot read an item of this type", "give an item of type Topology; see docs/STORE.md"};
+static const Fault want_topic = {"QUERY_TYPE", "this query cannot read an item of this type", "give an item of type Topic; see docs/STORE.md"};
+static const Fault want_either = {"QUERY_TYPE", "this query cannot read an item of this type", "give an item of type Topology or Topic; see docs/STORE.md"};
+static const Fault open_value = {"QUERY_TYPE", "a part of the value is not a pair, a case or a number", "give an item with a value that has only these parts"};
 
 enum { MAX_FOUND = 4096, MAX_ANSWER = 4 * MAX_BYTES };
 
 /* The rows stay here until the end, so a late fault prints none of them. */
 static struct {
+    const char *path;
     sqlite3 *db;
     const Fault *why;
     jmp_buf stop;
@@ -579,7 +585,225 @@ static void answer_affected(const char *arg)
         put_found(walk.order[i], 1);
 }
 
-/* A form without a function comes with a later slice. */
+/* Returns 0 for a text with another character and for a number above SIZE_BOUND. */
+static int read_size(Text digits, uint64_t *size)
+{
+    size_t i;
+    *size = 0;
+    for (i = 0; i < digits.len; i++) {
+        if (digits.data[i] < '0' || digits.data[i] > '9' || *size > SIZE_BOUND / 10)
+            return 0;
+        *size = *size * 10 + (uint64_t)(digits.data[i] - '0');
+    }
+    return *size <= SIZE_BOUND;
+}
+
+/* Is the type of the item this family at closed sizes? The sizes go into the
+   reading. */
+static int has_family(const char *hash, const char *family, unsigned count, Reading *reading)
+{
+    Definition d;
+    Lexer lexer;
+    Token token;
+    int same;
+    if (!read_definition(hash, &d))
+        refuse(&store_invalid);
+    lexer = lexer_of(d.type);
+    token = lex(&lexer);
+    same = token.kind == HASH && token.text.len == HASH_LEN + 1 && memcmp(token.text.data + 1, family, HASH_LEN) == 0;
+    for (reading->count = 0; same && reading->count < count; reading->count++) {
+        token = lex(&lexer);
+        same = token.kind == NUMBER && read_size(token.text, &reading->sizes[reading->count]);
+    }
+    same = same && lex(&lexer).kind == END;
+    sqlite3_finalize(d.q);
+    return same;
+}
+
+/* with_stored closes the store, so no statement is open here and the answer
+   has no more questions to the store. */
+static void read_value(const char *hash, const Reading *reading, void (*use)(Kernel *k, Value *v, void *out), void *out)
+{
+    const Fault *why;
+    Definition d;
+    if (reading->hash != NULL) {
+        if (!read_definition(reading->hash, &d))
+            refuse(&unknown);
+        sqlite3_finalize(d.q);
+    }
+    why = with_stored(answer.path, hash, reading, use, out);
+    if (why != NULL)
+        refuse(why);
+}
+
+/* The functions from here to put_edges run in the check of with_stored, so
+   they stop with fault. refuse would leave that check open. It cannot occur:
+   a row has less than 256 bytes, and find_edges counts the rows first. */
+static Value *part_of(Kernel *k, Value *v, int second)
+{
+    if (!is_operation(v, F_PAIR))
+        fault(k, k->start, &open_value);
+    return second ? v->b : v->a;
+}
+
+static void put_number(Kernel *k, const char *key, Value *v)
+{
+    if (!is_literal(v, L_NUMBER) || v->literal.number->form != DECIMAL)
+        fault(k, k->start, &open_value);
+    put_word(key);
+    put_text(v->literal.number->digits);
+}
+
+/* The cases of Link in std/graph.rumor. The last one has no F_LEFT. */
+static void put_link(Kernel *k, Value *v)
+{
+    static const char *const links[] = {"memory", "tcp", "webrtc", "ethernet", "radio"};
+    size_t i, last = sizeof links / sizeof links[0] - 1;
+    for (i = 0; i < last && is_operation(v, F_RIGHT); i++)
+        v = v->a;
+    if (i < last && !is_operation(v, F_LEFT))
+        fault(k, k->start, &open_value);
+    put_word(",\"link\":\"");
+    put_word(links[i]);
+    put_word("\"");
+}
+
+/* A Joint has the two ends and the wire: the link, the frame cap and the queue cap. */
+static void put_joint(Kernel *k, Value *v)
+{
+    Value *ends = part_of(k, v, 0), *wire = part_of(k, v, 1), *caps = part_of(k, wire, 1);
+    put_number(k, ",\"from\":", part_of(k, ends, 0));
+    put_number(k, ",\"to\":", part_of(k, ends, 1));
+    put_link(k, part_of(k, wire, 0));
+    put_number(k, ",\"frame\":", part_of(k, caps, 0));
+    put_number(k, ",\"queue\":", part_of(k, caps, 1));
+}
+
+static void put_frame(Kernel *k, Value *v)
+{
+    put_number(k, ",\"frame\":", part_of(k, part_of(k, part_of(k, v, 1), 1), 0));
+}
+
+/* A Load has the number of queues, the packets of each queue and the bytes of each packet. */
+static void put_load(Kernel *k, Value *v)
+{
+    Value *caps = part_of(k, v, 1);
+    put_number(k, ",\"queues\":", part_of(k, v, 0));
+    put_number(k, ",\"packets\":", part_of(k, caps, 0));
+    put_number(k, ",\"bytes_each\":", part_of(k, caps, 1));
+}
+
+/* A Width has the mode, the bits of a value and the bits of its place in a packet. */
+static void put_width(Kernel *k, Value *v, void *out)
+{
+    Value *bits = part_of(k, v, 1);
+    (void)out;
+    /* Only the mode decode has a Topic. */
+    if (!is_operation(part_of(k, v, 0), F_LEFT))
+        fault(k, k->start, &open_value);
+    begin_row();
+    put_number(k, "{\"mode\":\"decode\",\"value_bits\":", part_of(k, bits, 0));
+    put_number(k, ",\"packet_bits\":", part_of(k, bits, 1));
+    put_word("}");
+}
+
+/* Facts are the Width and the Sizes of a topic. */
+static void put_sizes(Kernel *k, Value *v, void *out)
+{
+    Value *sizes = part_of(k, v, 1), *more = part_of(k, sizes, 1), *last = part_of(k, more, 1);
+    (void)out;
+    begin_row();
+    put_number(k, "{\"coefficients\":", part_of(k, sizes, 0));
+    put_number(k, ",\"symbols\":", part_of(k, more, 0));
+    put_number(k, ",\"header\":", part_of(k, last, 0));
+    put_number(k, ",\"packet\":", part_of(k, last, 1));
+    put_word("}");
+}
+
+/* The value is a function on the edges. */
+typedef struct {
+    unsigned edges;
+    void (*put)(Kernel *k, Value *v);
+} Rows;
+
+static void put_edges(Kernel *k, Value *v, void *out)
+{
+    const Rows *rows = out;
+    Schema *edge = index_schema(k, natural(k, rows->edges));
+    unsigned i;
+    for (i = 0; i < rows->edges; i++) {
+        Value *x = element(k, edge, i);
+        begin_row();
+        put_number(k, "{\"edge\":", x);
+        rows->put(k, apply(k, v, x));
+        put_word("}");
+    }
+}
+
+/* The second size of a Topology is the number of its edges. */
+static unsigned find_edges(const Reading *reading, unsigned max)
+{
+    if (reading->sizes[1] > max)
+        refuse(&too_large);
+    return (unsigned)reading->sizes[1];
+}
+
+static void answer_topology(const char *arg)
+{
+    char hash[HASH_LEN + 1];
+    Reading reading = {NULL, {0}, 0, &want_graph};
+    Rows rows = {0, put_joint};
+    find_item(arg, hash);
+    if (!has_family(hash, TOPOLOGY_HASH, 2, &reading))
+        refuse(&want_graph);
+    rows.edges = find_edges(&reading, MAX_FOUND);
+    read_value(hash, &reading, put_edges, &rows);
+}
+
+static void answer_frames(const char *arg)
+{
+    char hash[HASH_LEN + 1];
+    Reading reading = {NULL, {0}, 0, &want_either};
+    Rows rows = {0, put_frame};
+    find_item(arg, hash);
+    if (has_family(hash, TOPIC_HASH, 3, &reading)) {
+        reading.hash = FACTS_HASH;
+        read_value(hash, &reading, put_sizes, NULL);
+        return;
+    }
+    if (!has_family(hash, TOPOLOGY_HASH, 2, &reading))
+        refuse(&want_either);
+    rows.edges = find_edges(&reading, MAX_FOUND);
+    read_value(hash, &reading, put_edges, &rows);
+}
+
+/* The width does not need the sizes. Thus a topic with a packet that is too
+   long for a Length has a width, but no frames. */
+static void answer_width(const char *arg)
+{
+    char hash[HASH_LEN + 1];
+    Reading reading = {WIDTH_HASH, {0}, 0, &want_topic};
+    find_item(arg, hash);
+    if (!has_family(hash, TOPIC_HASH, 3, &reading))
+        refuse(&want_topic);
+    read_value(hash, &reading, put_width, NULL);
+}
+
+/* The last row says what the store cannot know. */
+static void answer_memory(const char *arg)
+{
+    char hash[HASH_LEN + 1];
+    Reading reading = {LOADS_HASH, {0}, 0, &want_graph};
+    Rows rows = {0, put_load};
+    find_item(arg, hash);
+    if (!has_family(hash, TOPOLOGY_HASH, 2, &reading))
+        refuse(&want_graph);
+    rows.edges = find_edges(&reading, MAX_FOUND - 1);
+    read_value(hash, &reading, put_edges, &rows);
+    begin_row();
+    put_word("{\"total\":\"not known before S8\"}");
+}
+
 typedef struct {
     const char *word;
     void (*answer)(const char *arg);
@@ -595,10 +819,10 @@ static const Query queries[] = {
     {"affected", answer_affected},
     {"history", answer_history},
     {"find-by-signature", answer_signature},
-    {"topology", NULL},
-    {"width", NULL},
-    {"memory", NULL},
-    {"frames", NULL}
+    {"topology", answer_topology},
+    {"width", answer_width},
+    {"memory", answer_memory},
+    {"frames", answer_frames}
 };
 
 static const Query *find_query(const char *form)
@@ -629,8 +853,9 @@ const Fault *store_query(const char *path, const char *form, const char *arg, Te
     const Fault *why;
     rows->data = "";
     rows->len = 0;
-    if (query == NULL || query->answer == NULL)
-        return &later;
+    if (query == NULL)
+        return &unknown;
+    answer.path = path;
     answer.rows = 0;
     answer.used = 0;
     why = store_open(path, 0, &answer.db);

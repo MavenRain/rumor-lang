@@ -1,0 +1,6 @@
+import "../../../std/gossip.rumor" (topic)
+import "../../../std/graph.rumor"
+-- The reviews for a program: 4 peers, the grid with 6 peers and the ring with 8 peers have no fault.
+law four : Path (Product (Verdict 4 4) (Product (Verdict 4 3) (Verdict 4 6))) (pair (review_4_4 1 2 2 (ring_4 plain) (hosts 4 2) (all 4) (topic 1 2 2)) (pair (review_4_3 1 2 2 (star_4 plain) (hosts 4 3) (all 4) (topic 1 2 2)) (review_4_6 1 4 1 (complete_4 plain) (hosts 4 3) (all 4) (topic 1 4 1)))) (pair (accepted 4 4) (pair (accepted 4 3) (accepted 4 6))) := refl
+law grid : Path (Verdict 6 7) (review_6_7 1 2 2 (grid_2_3 plain) (hosts 6 3) (all 6) (topic 1 2 2)) (accepted 6 7) := refl
+law ring : Path (Verdict 8 8) (review_8_8 1 2 2 (ring_8 plain) (hosts 8 2) (all 8) (topic 1 2 2)) (accepted 8 8) := refl

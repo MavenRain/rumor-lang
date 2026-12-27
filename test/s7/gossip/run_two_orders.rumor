@@ -1,0 +1,26 @@
+import "../../../std/span_type.rumor" (Span, learn_2)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "run_scene.rumor"
+-- Two schedules deliver the same two rows in another order. The spans are equal and have full rank.
+-- At full rank a law does not see which rows came. The law same_part has rank 1, and another row gives another span.
+def net : Topology 4 4 := ring_4 plain
+def c_1 : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (along 4 0) scene_1
+def c_2 : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (back 4 3) c_1
+def c_left : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (along 4 1) c_2
+def c_right : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (back 4 2) c_2
+def left_first : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (back 4 2) c_left
+def right_first : Crowd 4 4 1 := after_by 4 4 1 learn_2 draws_2 net (along 4 1) c_right
+law same_span : Path (Span 2) (knowledge 4 1 2 (left_first 2)) (knowledge 4 1 2 (right_first 2)) := refl
+law full_rank : Path (Count 2) (rank_2 (knowledge 4 1 2 (left_first 2))) 2 := refl
+-- Peer 0 has one row. Two schedules bring peer 2 to the span of peer 0, which has rank 1.
+def go : Way 4 -> Crowd 4 4 1 -> Crowd 4 4 1 := next_in 1 (ring_4 plain)
+def half : Crowd 4 4 1 := fun (i : Vertex 4) => select i {publish_2 4 1 (parcel 1 2 2 news (word_2 3 5)) (ready (pair 1 1)), ready (pair 1 1), ready (pair 1 1), ready (pair 1 1)}
+def h_2 : Crowd 4 4 1 := go (back 4 3) (go (along 4 0) half)
+def h_left : Crowd 4 4 1 := go (back 4 2) (go (along 4 1) h_2)
+def h_right : Crowd 4 4 1 := go (along 4 1) (go (back 4 2) h_2)
+law same_part : Path (Product (Span 2) (Span 2)) (pair (knowledge 4 1 2 (h_left 2)) (knowledge 4 1 2 (h_right 2))) (let S : Span 2 := knowledge 4 1 2 (half 0) in pair S S) := refl
+law part_rank : Path (Count 2) (rank_2 (knowledge 4 1 2 (half 0))) 1 := refl

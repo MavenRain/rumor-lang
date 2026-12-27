@@ -1,0 +1,8 @@
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor"
+-- A closed edge is heard in time, and a late tick is lost.
+law notices : Path (Product (Heard 4 1 2) (Heard 4 1 2)) (pair (wait 4 1 2 30 30 (peerDown 4 1 2 1)) (wait 4 1 2 30 31 (tick 4 1 2 31))) (pair (inr (peerDown 4 1 2 1)) (inl late)) := refl
+-- An edge that opens and an edge that closes are two kinds of notice, for each edge.
+law up_down : Path (Edge 4 -> Product (Notice 4 1 2) (Notice 4 1 2)) (fun (x : Edge 4) => pair (peerUp 4 1 2 x) (peerDown 4 1 2 x)) (fun (x : Edge 4) => pair (inl (inr x)) (inr (inl x))) := refl
+-- The three causes of a loss are three different values.
+law causes : Path (Product Lost (Product Lost Lost)) (pair link_down (pair peer_gone late)) (pair (inl unit) (pair (inr (inl unit)) (inr (inr unit)))) := refl

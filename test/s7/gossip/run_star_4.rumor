@@ -1,0 +1,12 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+-- Star 4 from a leaf: two rounds bring each subscriber to rank 4.
+def leaf : Stock 4 4 := fun (i : Vertex 4) => select i {void, names_4, void, void}
+def go : Stock 4 4 -> Stock 4 4 := relay_4_3 4 (star_4 plain) (all 4) (always 3)
+def round_1 : Stock 4 4 := go leaf
+def round_2 : Stock 4 4 := go round_1
+law at_0 : Path (Count 4) (rank_of (round_2 0)) 4 := refl
+law at_1 : Path (Count 4) (rank_of (round_2 1)) 4 := refl
+law at_2 : Path (Count 4) (rank_of (round_2 2)) 4 := refl
+law at_3 : Path (Count 4) (rank_of (round_2 3)) 4 := refl

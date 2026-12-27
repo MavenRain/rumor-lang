@@ -1,0 +1,109 @@
+import "settle.rumor" (both)
+import "length.rumor" (P, Number, Numbers, Length, number, upto_256, gap, short)
+import "gossip.rumor" (Topic, packet_of)
+import "each.rumor"
+-- The graph of the peers, and a review of its paths, its links and its frames.
+
+-- The number of a peer and the number of an edge. An edge has two ends and stands for the two directions.
+def Vertex (n : Size) : Type := Fin n
+def Edge (e : Size) : Type := Fin e
+def Arc (n : Size) : Type := Product (Vertex n) (Vertex n)
+
+-- The kinds of link and the kinds of place.
+def Link : Type := Sum Unit (Sum Unit (Sum Unit (Sum Unit Unit)))
+def memory : Link := inl unit
+def tcp : Link := inr (inl unit)
+def webrtc : Link := inr (inr (inl unit))
+def ethernet : Link := inr (inr (inr (inl unit)))
+def radio : Link := inr (inr (inr (inr unit)))
+def Place : Type := Sum Unit (Sum Unit (Sum Unit (Sum Unit Unit)))
+def host : Place := inl unit
+def wasi : Place := inr (inl unit)
+def browser : Place := inr (inr (inl unit))
+def unikernel : Place := inr (inr (inr (inl unit)))
+def device : Place := inr (inr (inr (inr unit)))
+
+-- The places that can use a link. A wasi peer cannot use webrtc.
+def usable : Link -> Place -> Bool := fun (l : Link) => fun (p : Place) => select l {select p {true, false, false, false, false}, select p {false, true, false, true, false}, select p {false, false, true, false, false}, select p {false, false, false, true, true}, select p {false, false, false, false, true}}
+
+-- A wire: the kind of link, the frame cap in bytes and the queue cap in packets (0 to 256). No check reads the queue cap.
+def Queue : Type := Fin 257
+def Wire : Type := Product Link (Product Length Queue)
+def Joint (n : Size) : Type := Product (Arc n) Wire
+
+-- The ends and the wire of each edge. A single select can list up to 64 edges.
+-- An edge function can also describe a larger graph.
+def Topology (n : Size) (e : Size) : Type := Edge e -> Joint n
+def edges (n : Size) (e : Size) : (Edge e -> Arc n) -> (Edge e -> Wire) -> Topology n e := fun (a : Edge e -> Arc n) => fun (w : Edge e -> Wire) => fun (x : Edge e) => pair (a x) (w x)
+def even (n : Size) (e : Size) : (Edge e -> Arc n) -> Wire -> Topology n e := fun (a : Edge e -> Arc n) => fun (w : Wire) => edges n e a (fun (x : Edge e) => w)
+
+-- Graphs with one wire for all edges.
+def ring_4 : Wire -> Topology 4 4 := even 4 4 (fun (x : Edge 4) => select x {pair 0 1, pair 1 2, pair 2 3, pair 3 0})
+def star_4 : Wire -> Topology 4 3 := even 4 3 (fun (x : Edge 3) => select x {pair 0 1, pair 0 2, pair 0 3})
+def complete_4 : Wire -> Topology 4 6 := even 4 6 (fun (x : Edge 6) => select x {pair 0 1, pair 0 2, pair 0 3, pair 1 2, pair 1 3, pair 2 3})
+def grid_2_3 : Wire -> Topology 6 7 := even 6 7 (fun (x : Edge 7) => select x {pair 0 1, pair 1 2, pair 3 4, pair 4 5, pair 0 3, pair 1 4, pair 2 5})
+def ring_8 : Wire -> Topology 8 8 := even 8 8 (fun (x : Edge 8) => select x {pair 0 1, pair 1 2, pair 2 3, pair 3 4, pair 4 5, pair 5 6, pair 6 7, pair 7 0})
+
+-- The place of each peer with the cap of its links (0 to 64), and the peers that subscribe.
+def Links : Type := Fin 65
+def Site : Type := Product Place Links
+def Sites (n : Size) : Type := Vertex n -> Site
+def Subs (n : Size) : Type := Vertex n -> Bool
+
+-- A verdict has no fault or one: `split` and `crowded` name a peer, `unusable` and `too_small` name an edge.
+def Fault (n : Size) (e : Size) : Type := Sum (Sum (Vertex n) (Vertex n)) (Sum (Edge e) (Edge e))
+def Verdict (n : Size) (e : Size) : Type := Option (Fault n e)
+def accepted (n : Size) (e : Size) : Verdict n e := none
+def split (n : Size) (e : Size) : Vertex n -> Verdict n e := fun (i : Vertex n) => some (inl (inl i))
+def crowded (n : Size) (e : Size) : Vertex n -> Verdict n e := fun (i : Vertex n) => some (inl (inr i))
+def unusable (n : Size) (e : Size) : Edge e -> Verdict n e := fun (x : Edge e) => some (inr (inl x))
+def too_small (n : Size) (e : Size) : Edge e -> Verdict n e := fun (x : Edge e) => some (inr (inr x))
+
+-- The subscribers that the lowest subscriber reaches. A path uses only subscribers.
+def Group (n : Size) : Type := Set n (Vertex n)
+def within (n : Size) : Vertex n -> Group n -> Bool := fun (i : Vertex n) => fun (g : Group n) => select (member i g) {false, false, true}
+def widen_by (n : Size) : Vertex n -> Vertex n -> Group n -> Group n := fun (a : Vertex n) => fun (b : Vertex n) => fun (g : Group n) => select (within n a g) {select (within n b g) {g, union g (only a)}, union g (only b)}
+def cross (n : Size) (e : Size) : Topology n e -> Subs n -> Edge e -> Group n -> Group n := fun (net : Topology n e) => fun (subs : Subs n) => fun (x : Edge e) => fun (g : Group n) =>
+  let a : Arc n := first (net x) in select (both (subs (first a)) (subs (second a))) {g, widen_by n (first a) (second a) g}
+def start (n : Size) : Each n -> Subs n -> Group n := fun (peers : Each n) => fun (subs : Subs n) => peers (Group n) (fun (i : Vertex n) => fun (g : Group n) => select (subs i) {g, only i}) void
+def reached (n : Size) (e : Size) : Each n -> Each e -> Topology n e -> Subs n -> Group n := fun (peers : Each n) => fun (links : Each e) => fun (net : Topology n e) => fun (subs : Subs n) =>
+  peers (Group n) (fun (i : Vertex n) => fun (g : Group n) => links (Group n) (cross n e net subs) g) (start n peers subs)
+
+-- A check gives its own fault or the verdict of the checks after it. With the folds each_2 to each_8 the lowest number comes first.
+def Check (n : Size) (e : Size) : Type := Verdict n e -> Verdict n e
+def split_check (n : Size) (e : Size) : Each n -> Each e -> Topology n e -> Subs n -> Check n e := fun (peers : Each n) => fun (links : Each e) => fun (net : Topology n e) => fun (subs : Subs n) => fun (rest : Verdict n e) =>
+  let g : Group n := reached n e peers links net subs in peers (Verdict n e) (fun (i : Vertex n) => fun (v : Verdict n e) => select (subs i) {v, select (within n i g) {split n e i, v}}) rest
+def cap_table : Numbers 65 := pick upto_256 0 1 65
+def at_end (n : Size) : Vertex n -> Vertex n -> Number := fun (i : Vertex n) => fun (j : Vertex n) => select (same_number n i j) {0, 1}
+
+-- The number of ends at a peer. An edge from a peer to itself counts 2.
+def degree (n : Size) (e : Size) : Each e -> Topology n e -> Vertex n -> Number := fun (links : Each e) => fun (net : Topology n e) => fun (i : Vertex n) => links Number (fun (x : Edge e) => fun (c : Number) => times P c (times P (at_end n i (first (first (net x)))) (at_end n i (second (first (net x)))))) 0
+def degree_check (n : Size) (e : Size) : Each n -> Each e -> Topology n e -> Sites n -> Check n e := fun (peers : Each n) => fun (links : Each e) => fun (net : Topology n e) => fun (sites : Sites n) => fun (rest : Verdict n e) =>
+  peers (Verdict n e) (fun (i : Vertex n) => fun (v : Verdict n e) => select (short (times P (nth cap_table (second (sites i))) (minus (degree n e links net i)))) {v, crowded n e i}) rest
+def link_check (n : Size) (e : Size) : Each e -> Topology n e -> Sites n -> Check n e := fun (links : Each e) => fun (net : Topology n e) => fun (sites : Sites n) => fun (rest : Verdict n e) =>
+  links (Verdict n e) (fun (x : Edge e) => fun (v : Verdict n e) => let j : Joint n := net x in select (both (usable (first (second j)) (first (sites (first (first j))))) (usable (first (second j)) (first (sites (second (first j)))))) {unusable n e x, v}) rest
+def frame_check (n : Size) (e : Size) : Each e -> Topology n e -> Length -> Check n e := fun (links : Each e) => fun (net : Topology n e) => fun (packet : Length) => fun (rest : Verdict n e) =>
+  links (Verdict n e) (fun (x : Edge e) => fun (v : Verdict n e) => select (short (gap (first (second (second (net x)))) packet)) {v, too_small n e x}) rest
+
+-- The order of the faults: split, crowded, unusable, too_small. A fold is accepted only with its proof.
+def review (n : Size) (e : Size) (g : Size) (k : Size) (s : Size) : (peers : Each n) -> Fair n peers -> (links : Each e) -> Fair e links -> Topology n e -> Sites n -> Subs n -> Topic g k s -> Verdict n e :=
+  fun (peers : Each n) => fun (one_n : Fair n peers) => fun (links : Each e) => fun (one_e : Fair e links) => fun (net : Topology n e) => fun (sites : Sites n) => fun (subs : Subs n) => fun (t : Topic g k s) =>
+  split_check n e peers links net subs (degree_check n e peers links net sites (link_check n e links net sites (frame_check n e links net (packet_of g k s t) (accepted n e))))
+
+-- All peers subscribe. All peers are hosts with the cap c. One wire in memory.
+def all (n : Size) : Subs n := fun (i : Vertex n) => true
+def hosts (n : Size) : Links -> Sites n := fun (c : Links) => fun (i : Vertex n) => pair host c
+def plain : Wire := pair memory (pair 1500 16)
+
+-- The load of an edge: one queue for each direction, the cap of a queue and the frame cap.
+def Load : Type := Product (Fin 3) (Product Queue Length)
+def Loads (e : Size) : Type := Edge e -> Load
+def loads (n : Size) (e : Size) : Topology n e -> Loads e := fun (net : Topology n e) => fun (x : Edge e) => let w : Wire := second (net x) in pair 2 (pair (second (second w)) (first (second w)))
+
+-- The reviews for a program. No argument is a fold, so a caller cannot change the verdict.
+def review_4_2 (g : Size) (k : Size) (s : Size) : Topology 4 2 -> Sites 4 -> Subs 4 -> Topic g k s -> Verdict 4 2 := review 4 2 g k s each_4 fair_4 each_2 fair_2
+def review_4_3 (g : Size) (k : Size) (s : Size) : Topology 4 3 -> Sites 4 -> Subs 4 -> Topic g k s -> Verdict 4 3 := review 4 3 g k s each_4 fair_4 each_3 fair_3
+def review_4_4 (g : Size) (k : Size) (s : Size) : Topology 4 4 -> Sites 4 -> Subs 4 -> Topic g k s -> Verdict 4 4 := review 4 4 g k s each_4 fair_4 each_4 fair_4
+def review_4_6 (g : Size) (k : Size) (s : Size) : Topology 4 6 -> Sites 4 -> Subs 4 -> Topic g k s -> Verdict 4 6 := review 4 6 g k s each_4 fair_4 each_6 fair_6
+def review_6_7 (g : Size) (k : Size) (s : Size) : Topology 6 7 -> Sites 6 -> Subs 6 -> Topic g k s -> Verdict 6 7 := review 6 7 g k s each_6 fair_6 each_7 fair_7
+def review_8_8 (g : Size) (k : Size) (s : Size) : Topology 8 8 -> Sites 8 -> Subs 8 -> Topic g k s -> Verdict 8 8 := review 8 8 g k s each_8 fair_8 each_8 fair_8
