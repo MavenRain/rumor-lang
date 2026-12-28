@@ -142,6 +142,7 @@ its 3 edges. See
 Read the [request](docs/USER-ASK.md), [design](docs/DESIGN.md) and
 [plan and gates](docs/PLAN.md). [AGENTS.md](AGENTS.md) gives the change
 rules. The open owner decisions are in design section 14.
+The [IR text](docs/IR.md) defines the lowering, which does not exist yet.
 
 ## Licence and funding
 
