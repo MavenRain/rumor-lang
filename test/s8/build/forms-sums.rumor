@@ -1,0 +1,19 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The tag, then the arm that is taken, then 0 in each cell of the other arm.
+def net : Topology 4 4 := ring_4 plain
+def Two : Type := Sum Bool (Option (Edge 4))
+def Row : Type := Sum Unit (Vec 2)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let o : Option (Edge 4) := some x in
+  let n : Option (Edge 4) := none in
+  let a : Two := inl true in
+  let b : Two := inr (some x) in
+  let c : Row := inr (nth s 0) in
+  let d : Row := inl unit in
+  let q : Option F := some (times Field (nth (nth s 0) 1) (nth (nth s 1) 0)) in
+  let r : Two := b in
+  true

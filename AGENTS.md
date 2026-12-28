@@ -76,9 +76,10 @@ Rumor targets gossip networks that send coded packets. See the
 
 Run `make check TCC=tcc`. Require exit 0, `s0 gate: ok`, `s1 gate: ok`,
 `s2 gate: ok`, `s3 gate: ok`, `s4 gate: ok`, `s5 gate: ok`, `s6 mod: ok`,
-`s6 store: ok`, `s6 coding: ok` and `s7 gossip: ok`. Start the last run
-before a change is accepted from a clean build, because `make` compares only
-file times.
+`s6 store: ok`, `s6 coding: ok`, `s7 gossip: ok` and a line such as
+`s8 wasm: ok` for each of the 17 targets of S8. Start the last run before a
+change is accepted from a clean build, because `make` compares only file
+times.
 The gate builds C99 with TinyCC and `-Wall -Werror`.
 Each fixture pairs an input with its expected output. The parser
 accepts a `.rumor` file and refuses a `.bad` file. In `test/s2/`,

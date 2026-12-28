@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Topology, plain, complete_4)
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says, hears)
+import "../../../std/entry.rumor" (Ready, Send, Receive)
+-- A build file: 4 peers, each joined to each other, with 6 edges, 1 generation, 2 messages.
+def net : Topology 4 6 := complete_4 plain
+def ready : Ready 6 1 2 := ready_at 6 1 2
+def send : Send 6 1 2 := says 6 1 2 draws_2 combined
+def receive : Receive 6 1 2 := hears 6 1 2 learn_2 rank_2

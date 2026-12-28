@@ -1,0 +1,103 @@
+# One `send` and two calls of `receive` of the build file entry.rumor, lowered for the
+# entries ready, send and receive. Addresses by hand from docs/IR.md, section 6, and the
+# list of objects in peer.ir. `const`: k1 0, k2 8186. `state`: span 16368 16370 16372 16374
+# (2 bytes each), sub 16376, mesh 16377 to 16380, over 16381, seed_a 16382, seed_b 16384
+# (2 bytes each). `work` from 16386. `in`: edge 16578, row 16580 16582 (2 bytes each).
+# `out`: answer 16584, sent 16586 16588 (2 bytes each), rank 16590. The end is 16591.
+# The wanted numbers are the right sides of the laws in once.rumor. All 12 cells of the
+# state are read after each call. Before each call, each byte after the state is 85.
+pages 1
+test send
+fill 16386 205 85
+poke 16368 2 1
+poke 16370 2 2
+poke 16372 2 3
+poke 16374 2 4
+poke 16376 1 1
+poke 16377 1 2
+poke 16378 1 0
+poke 16379 1 1
+poke 16380 1 2
+poke 16381 1 0
+poke 16382 2 1
+poke 16384 2 1
+call send
+peek 16586 2
+peek 16588 2
+peek 16368 2
+peek 16370 2
+peek 16372 2
+peek 16374 2
+peek 16376 1
+peek 16377 1
+peek 16378 1
+peek 16379 1
+peek 16380 1
+peek 16381 1
+peek 16382 2
+peek 16384 2
+want 0 92 238 1 2 3 4 1 2 0 1 2 0 2961 3180
+# The row 5 20 is new, so the rank becomes 2.
+test receive_new
+fill 16386 205 85
+poke 16368 2 1
+poke 16370 2 2
+poke 16372 2 0
+poke 16374 2 0
+poke 16376 1 0
+poke 16377 1 1
+poke 16378 1 2
+poke 16379 1 0
+poke 16380 1 1
+poke 16381 1 0
+poke 16382 2 4092
+poke 16384 2 4090
+poke 16580 2 5
+poke 16582 2 20
+call receive
+peek 16590 1
+peek 16368 2
+peek 16370 2
+peek 16372 2
+peek 16374 2
+peek 16376 1
+peek 16377 1
+peek 16378 1
+peek 16379 1
+peek 16380 1
+peek 16381 1
+peek 16382 2
+peek 16384 2
+want 0 2 1 0 0 1 0 1 2 0 1 0 4092 4090
+# The row 3 6 is in the span, so the span and the rank stay.
+test receive_old
+fill 16386 205 85
+poke 16368 2 1
+poke 16370 2 2
+poke 16372 2 0
+poke 16374 2 0
+poke 16376 1 1
+poke 16377 1 0
+poke 16378 1 1
+poke 16379 1 2
+poke 16380 1 0
+poke 16381 1 0
+poke 16382 2 7
+poke 16384 2 11
+poke 16580 2 3
+poke 16582 2 6
+call receive
+peek 16590 1
+peek 16368 2
+peek 16370 2
+peek 16372 2
+peek 16374 2
+peek 16376 1
+peek 16377 1
+peek 16378 1
+peek 16379 1
+peek 16380 1
+peek 16381 1
+peek 16382 2
+peek 16384 2
+want 0 1 1 2 0 0 1 0 1 2 0 0 7 11

@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+-- Two names for one text: one definition, so one constant.
+def fives (w : Size) : Vec w := table (fun (i : Fin w) => 5)
+def others (w : Size) : Vec w := table (fun (i : Fin w) => 5)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let u : Vec 4 := concat (fives 2) (nth (second (first p)) 0) in
+  let v : Vec 4 := concat (others 2) (nth (second (first p)) 1) in
+  true

@@ -1,0 +1,5 @@
+import "../../../std/coding.rumor" (F)
+import "../../../std/draw.rumor" (of_a, of_b)
+-- Control: the last cell of the first table is 237 and not 238. Refused.
+def Ends : Type := Product F F
+law ends : Path Ends (pair (nth of_a 4092) (nth of_b 4090)) (pair 238 235) := refl

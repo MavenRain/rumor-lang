@@ -1,0 +1,9 @@
+import "../../../std/graph.rumor" (Topology, plain, ring_4)
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/lossy.rumor" (ready_at, hears)
+import "../../../std/entry.rumor" (Ready, Receive)
+-- The checker accepts this file, but the entry `send` is missing.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def receive : Receive 4 1 2 := hears 4 1 2 learn_2 rank_2

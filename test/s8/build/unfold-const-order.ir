@@ -1,0 +1,48 @@
+const k1 2 256 { 5 5 }
+const k2 2 256 { 7 7 }
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 2 256
+work w2 4 256
+work w3 4 256
+work w4 4 256
+work w5 4 256
+work w6 1 1
+in edge 1 3
+out answer 1 1
+fun f1 ( w1 ) ( w2 ) {
+  for x1 < 2 {
+    w2[x1] := k1[x1]
+  }
+  for x2 < 2 {
+    w2[2 + x2] := w1[x2]
+  }
+}
+entry ready tests ( edge ) {
+  for x1 < 2 {
+    w3[x1] := k2[x1]
+  }
+  for x2 < 2 {
+    w3[2 + x2] := span[x2]
+  }
+  for x3 < 2 {
+    w1[x3] := span[2 + x3]
+  }
+  call f1
+  for x4 < 4 {
+    w4[x4] := w2[x4]
+  }
+  for x5 < 2 {
+    w1[x5] := span[x5]
+  }
+  call f1
+  for x6 < 4 {
+    w5[x6] := w2[x6]
+  }
+  w6[0] := 1
+  answer[0] := w6[0]
+}

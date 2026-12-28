@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- In `inner` the name `double` stands first in a constant, which does not count for the order. So `twice` is
+-- taken before `double`, which then has two places and stays.
+def net : Topology 4 4 := ring_4 plain
+def twice : (F -> F) -> F -> F := fun (f : F -> F) => fun (u : F) => f (f u)
+def double : F -> F := fun (u : F) => times Field u u
+def inner : F -> F := fun (u : F) => times Field (double 3) (twice double u)
+def outer : F -> F := fun (u : F) => inner (times Field u 1)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let c : F := outer (nth (nth s 0) 0) in
+  true

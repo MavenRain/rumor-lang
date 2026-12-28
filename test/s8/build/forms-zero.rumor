@@ -1,0 +1,9 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/settle.rumor" (is_zero)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) => is_zero (nth (nth (second (first p)) 0) 0)
+-- The numbers in forms-zero.calls are the right sides.
+def Trio : Type := Product Bool (Product Bool Bool)
+law zero_values : Path Trio (pair (is_zero 0) (pair (is_zero 1) (is_zero 256))) (pair true (pair false false)) := refl

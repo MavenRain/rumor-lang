@@ -1,0 +1,7 @@
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says)
+import "../../../std/entry.rumor" (Ready, Send)
+-- `send` has a size parameter, and the build gives no sizes.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send (g : Size) : Send 4 g 2 := says 4 g 2 draws_2 combined

@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Topology, plain, ring_4)
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says, hears)
+import "../../../std/entry.rumor" (Ready, Send, Receive)
+-- A build file has these four names. The two sizes and the generation are in their types.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Send 4 1 2 := says 4 1 2 draws_2 combined
+def receive : Receive 4 1 2 := hears 4 1 2 learn_2 rank_2

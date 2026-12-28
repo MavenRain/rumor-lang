@@ -1,0 +1,5 @@
+state a 65535 255
+out r 1 1
+entry one tests ( ) {
+  r[0] := 1
+}

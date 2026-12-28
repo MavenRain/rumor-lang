@@ -1,0 +1,7 @@
+import "../../../std/peers.rumor" (rank_4)
+import "../../../std/span_type.rumor" (learn_4)
+import "../../../std/lossy.rumor" (ready_at, hears)
+import "../../../std/entry.rumor" (Ready, Receive)
+-- The two entries have different numbers of messages.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def receive : Receive 4 1 4 := hears 4 1 4 learn_4 rank_4

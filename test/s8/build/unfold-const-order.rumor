@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The text of a `fun` stands before the entry, so its constant is the first one.
+def net : Topology 4 4 := ring_4 plain
+def mark : Vec 2 -> Vec 4 := fun (a : Vec 2) => concat (table (fun (i : Fin 2) => 5)) a
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let u : Vec 4 := concat (table (fun (i : Fin 2) => 7)) (nth s 0) in
+  let v : Vec 4 := mark (nth s 1) in
+  let w : Vec 4 := mark (nth s 0) in
+  true

@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A function that starts with a `let` and gets its argument at once: the argument, then the value of the `let`, then the body.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let c : F := (let k : F := times Field (nth (nth s 0) 0) (nth (nth s 0) 1) in fun (v : F) => times Field k v) (times Field (nth (nth s 1) 0) (nth (nth s 1) 1)) in
+  let a : Vec 2 := repeat c (nth s 1) in
+  true

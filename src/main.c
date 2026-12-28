@@ -10,6 +10,7 @@
 #include "kernel.h"
 #include "store.h"
 #include "update.h"
+#include "build/command.h"
 
 #define VERSION "rumor-lang 0.1.0 (S7 gossip)"
 
@@ -329,7 +330,7 @@ static int update(const char *store, const char *path)
 
 static int usage(void)
 {
-    fputs("usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR\n", stderr);
+    fputs("usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR | langc [--db DB] build --memory BYTES FILE FOLDER\n", stderr);
     return IO_FAULT;
 }
 
@@ -349,7 +350,8 @@ int main(int argc, char **argv)
         argv += 2;
         argc -= 2;
         if (strcmp(argv[1], "check") != 0 && strcmp(argv[1], "hash") != 0 && strcmp(argv[1], "add") != 0 && strcmp(argv[1], "update") != 0 &&
-            strcmp(argv[1], "rename") != 0 && strcmp(argv[1], "query") != 0 && strcmp(argv[1], "export") != 0)
+            strcmp(argv[1], "rename") != 0 && strcmp(argv[1], "query") != 0 && strcmp(argv[1], "export") != 0 &&
+            strcmp(argv[1], "build") != 0)
             return usage();
     }
     if (argc == 4 && strcmp(argv[1], "check") == 0 && strcmp(argv[2], "--json") == 0)
@@ -370,5 +372,7 @@ int main(int argc, char **argv)
         return query(store, argv[2], argv[3]);
     if (argc == 3 && strcmp(argv[1], "export") == 0)
         return export(store, argv[2]);
+    if (argc >= 2 && strcmp(argv[1], "build") == 0)
+        return finish(build_command(argc, argv, store));
     return usage();
 }

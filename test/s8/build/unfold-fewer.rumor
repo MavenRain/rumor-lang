@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A use with fewer arguments: its argument is calculated one time.
+def net : Topology 4 4 := ring_4 plain
+def apart (w : Size) : F -> F -> F := fun (u : F) => fun (v : F) => times Field u v
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let f : F -> F := apart 1 (times Field (nth (nth s 0) 0) (nth (nth s 0) 1)) in
+  let c : F := f (f (nth (nth s 1) 0)) in
+  let a : Vec 2 := repeat c (nth s 1) in
+  true

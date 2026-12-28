@@ -1,0 +1,21 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+-- The number of a value with more than one cell: for a select, and for the two
+-- sides of a member.
+def net : Topology 4 4 := ring_4 plain
+def Two : Type := Sum Bool (Option Bool)
+def Late : Type := Sum Unit Bool
+def Three : Type := Option (Product Bool (Fin 3))
+def one_two : Two -> Set 1 Two := fun (b : Two) => only b
+def one_three : Three -> Set 1 Three := fun (o : Three) => only o
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let m : Option Bool := some (first (second p)) in
+  let b : Two := inr m in
+  let c : Late := inr (first (second p)) in
+  let d : Bool := select b {true, false, false, false, true} in
+  let e : Bool := select c {true, false, true} in
+  let o : Three := none in
+  let f : Option Bool := member o (one_three o) in
+  let g : Option Bool := member b (one_two b) in
+  e

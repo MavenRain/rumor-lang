@@ -7,9 +7,10 @@ the IR. A fault in the lowering or in a writer can give a wrong artifact,
 but it can never make a false law pass. Section 10 says how tests find such
 a fault.
 
-Status: the lowering, the WASM writer and `langc build` do not exist yet.
-So this text is a definition and not a description of code. These three
-parts must be C99 in files of their own, and the checker never calls them.
+Status: the lowering, the WASM writer and `langc build` exist, in
+`src/build/`. This text is still the definition: the tests compare the code
+with texts and bytes that were made by hand from it. These three parts are
+C99 in files of their own, and the checker never calls them.
 
 This text is for the mode `decode`. For the mode `exact` it says only that
 packets have wider rows.
@@ -46,8 +47,9 @@ the second list its result objects. All of them are `work` objects.
 `*` and `%` bind first, then `+` and `-`, then `==`. Operators of one level
 group from the left: `a * b % c` is `(a * b) % c`. A `const` object has
 exactly len constants, each at most max. No two objects, functions or
-entries have the same name. A program that breaks a rule of this section is
-refused with `IR_RULE`.
+entries have the same name. No entry has the name `memory`, because the module
+exports its memory with this name. A program that breaks a rule of this section
+is refused with `IR_RULE`.
 
 ## 3. Static check
 
@@ -237,15 +239,16 @@ These rules are fixed, because the hash of an artifact depends on them.
    of the names, and it does not bring the definition into the list.
 
    A definition is kept as a `fun` if it has two or more places of use at the
-   time when it is taken, and if none of its arguments and not its result is a
-   function, a type, a size or a proof. The type that the definition has in its
+   time when it is taken, counted in all entries together, and if none of its
+   arguments and not its result is a function, a type, a size or a proof. The type that the definition has in its
    file or in the store decides this, with all names of types unfolded. So a
    definition with a size parameter, for example `scaled`, is never a `fun`,
    also after the size has a value. A definition whose type has no arguments is
    never a `fun`.
    - An argument, or the value of a `let`, that is a function, a type, a size
      or a proof is put into each place that names it, before the next
-     definition is taken.
+     definition is taken. A definition that gives a type or a proof, also with
+     arguments, has no code, and a `let` inside it has none.
    - A use with fewer arguments than the type has, for example `hole 2 S`, is
      also a place of use. Its arguments that are values are calculated one
      time, as arguments of the body that gets the function. If a `let` names
@@ -260,8 +263,10 @@ These rules are fixed, because the hash of an artifact depends on them.
    - Each other argument, and each other value of a `let`, is calculated one
      time, directly before the body that uses it. The arguments go from left to
      right, and a `Product` goes part by part. A constant, a local name and a
-     stored object are read where they are. Each other single cell becomes a
-     `let`, each other part a `work` object.
+     stored object are read where they are. The argument counts as what it is
+     when the names in it are unfolded: a name for a part of the peer is a
+     stored object. Each other single cell becomes a `let`, each other part a
+     `work` object.
    - Such arguments are also: a vector operand of `times`, `repeat`, `minus`,
      `concat`, `nth` or `pick`, the operand of `first` or `second`, an operand
      of `select` with more than one cell, and the second operand of `get` and
@@ -319,7 +324,10 @@ These rules are fixed, because the hash of an artifact depends on them.
      other, the outer index first. The limit of 4096 turns is for each loop, not
      for the product.
    - `none`, `some`, `inl` and `inr` store the tag, then the cells of the arm
-     that is taken, then 0 in each other cell.
+     that is taken, then 0 in each other cell. These 0 go part by part, each
+     part with the loops of a copy. `blank`, the `Map` without items, is such a
+     form too: it stores 0 in each cell of the map, because each key has no value
+     and `over` is 0. These 0 go part by part, as for `none`.
    - `get x m`, `member x s` and `member x (only y)` always put the number of x
      into a new `let`, and then the number of y, also if it is a constant. In
      `get x m` and `member x s`, if the type of x holds a `Sum`, the `let` of x
@@ -432,7 +440,7 @@ like each other definition.
 | `IR_FORM` | a built-in form that is left after step 2 and has no rule in step 3 or step 4, for example `fold`, `unfold`, `append`, `push`, `observe`, `put`, `union`, `squash`, `residue`, or a type that needs an object and has no row in section 6, for example a large `Set` or `Map`. A definition is never refused for its name: `next` in the library is a definition, and `receive` needs it. |
 | `IR_WIDTH` | a maximum or a condition of the table in section 3 fails, or a number is signed or dyadic |
 | `IR_LOOP` | a loop above 4096 turns |
-| `IR_ENTRY` | an entry is missing or does not have its type of section 8 |
+| `IR_ENTRY` | an entry or `net` is missing or does not have its type of section 8 |
 | `IR_RULE` | a program that breaks a rule of section 2 or a condition in the list of section 3 |
 | `MEM_OVER` | more memory than the cap. The message gives both numbers. |
 | `IR_LIMIT` | a program that is too large for this build. The message gives the name of the cap, the number and the cap. |
@@ -458,16 +466,17 @@ is the number of edges, g of generations, k of messages:
 | `send` | `Peer e g k -> Product (Word k) (Peer e g k)` | | a row | draws coefficients, combines the span, moves the seed. It does not test `ready`. |
 | `receive` | `Word k -> Peer e g k -> Product (Count k) (Peer e g k)` | a row | the rank | learns the row. It does not test `ready`. |
 
-The planned command is `langc build --memory BYTES FILE FOLDER`. The memory
-cap is required. FILE defines the graph `net` and the three Rumor entries.
+The command is `langc build --memory BYTES FILE FOLDER`. The memory cap is
+required. FILE defines the graph `net` and the three Rumor entries.
 Peers of the same type use separate instances of one `peer.wasm` file.
 
 The table shows the types after expansion. In FILE, write `Ready e g k`,
 `Send e g k` and `Receive e g k` with the same sizes, for example
-`Ready 4 1 2`. These type families belong to the planned `std/entry.rumor`.
+`Ready 4 1 2`. These type families belong to `std/entry.rumor`.
 The build checks the [content hash](STORE.md#resolved-text) of the family
 before expansion. A renamed import keeps that hash. Writing out the function
 type or using a separate definition that wraps the family gives `IR_ENTRY`.
+The same rule holds for `net`: its type is a use of `Topology`.
 
 The table uses [`Edge`](../std/graph.rumor), [`Peer`](../std/peers.rumor),
 [`Word`](../std/span_type.rumor) and [`Count`](../std/settle.rumor).

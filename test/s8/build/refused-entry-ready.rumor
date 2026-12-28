@@ -1,0 +1,4 @@
+import "../../../std/lossy.rumor" (ready_at)
+import "../../../std/entry.rumor" (Ready)
+-- A peer with vectors of length 4 is not a peer with vectors of length 2.
+def ready : Ready 4 1 2 := ready_at 4 1 4

@@ -1,0 +1,6 @@
+import "../../../std/run.rumor" (back, next_in)
+import "../../../std/lossy_run.rumor" (Quad, quad)
+import "../../../test/s7/gossip/run_log_steps.rumor" (net, scene_4)
+import "run_4.rumor" (end_4)
+-- Control: the row of step 4 goes to peer 1. The checker must refuse the same end with PATH_BOUNDARY.
+law list_wrong : Path (Quad 4 1 2) (quad 4 1 2 (next_in 1 net (back 4 1) scene_4)) end_4 := refl

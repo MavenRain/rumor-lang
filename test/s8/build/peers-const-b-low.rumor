@@ -1,0 +1,12 @@
+import "../../../std/coding.rumor" (Field, F, Vec)
+import "../../../std/draw.rumor" (of_b)
+-- The first half of the table b, cells 0 to 2056. See peers-const-cells.rumor.
+def Counted (n : Size) : Type := Product F (Vec n)
+law table_b_0 : Path (Counted 257) (pair (nth of_b 0) (pick of_b 1 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 0 1 257) i) 1))) := refl
+law table_b_1 : Path (Counted 257) (pair (nth of_b 257) (pick of_b 258 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 257 1 257) i) 1))) := refl
+law table_b_2 : Path (Counted 257) (pair (nth of_b 514) (pick of_b 515 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 514 1 257) i) 1))) := refl
+law table_b_3 : Path (Counted 257) (pair (nth of_b 771) (pick of_b 772 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 771 1 257) i) 1))) := refl
+law table_b_4 : Path (Counted 257) (pair (nth of_b 1028) (pick of_b 1029 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 1028 1 257) i) 1))) := refl
+law table_b_5 : Path (Counted 257) (pair (nth of_b 1285) (pick of_b 1286 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 1285 1 257) i) 1))) := refl
+law table_b_6 : Path (Counted 257) (pair (nth of_b 1542) (pick of_b 1543 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 1542 1 257) i) 1))) := refl
+law table_b_7 : Path (Counted 257) (pair (nth of_b 1799) (pick of_b 1800 1 257)) (pair 0 (table (fun (i : Fin 257) => times Field (nth (pick of_b 1799 1 257) i) 1))) := refl

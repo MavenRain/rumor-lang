@@ -1,0 +1,5 @@
+import "../../../std/lossy_run.rumor" (Quad, quad)
+import "run_4.rumor" (peer_at, whole)
+import "run_4_seeds.rumor" (one_237, seeds_5)
+-- Control: the peers 1 and 2 are exchanged at the end. The checker must refuse this with PATH_BOUNDARY.
+law banks_wrong : Path (Quad 4 1 2) (quad 4 1 2 seeds_5) (pair (pair (peer_at whole (pair 851 2398)) (peer_at one_237 (pair 277 3878))) (pair (peer_at one_237 (pair 1619 918)) (peer_at whole (pair 4 5)))) := refl

@@ -1,0 +1,5 @@
+import "peers-ring-4-cells.rumor" (word, Rest, spanned, two_rows, three_rows, Got)
+import "peers-ring-4.rumor" (receive)
+-- Control: the rank after a new row is 2 and not 3. Refused.
+def Heard : Type := Rest -> Got
+law received_new : Path Heard (fun (o : Rest) => receive (word 2 7 4 7) (spanned two_rows o)) (fun (o : Rest) => pair 2 (spanned three_rows o)) := refl

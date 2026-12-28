@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+-- A body with numbers that are not 0 or 1. Each number + 1 would give a different answer.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let n : Fin 5 := select x {0, 3, 1, 2} in select n {false, true, false, true, false}
+-- The answers for the edges 0 to 3. The numbers in literal.calls are the right side.
+def Answers : Type := Peer 4 1 2 -> List 4 Bool
+def answers : Answers := fun (p : Peer 4 1 2) => cons (ready 0 p) (cons (ready 1 p) (cons (ready 2 p) (cons (ready 3 p) nil)))
+law literal : Path Answers answers (fun (p : Peer 4 1 2) => cons false (cons true (cons true (cons false nil)))) := refl

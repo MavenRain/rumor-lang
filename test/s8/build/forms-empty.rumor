@@ -1,0 +1,16 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- An empty vector needs no object or loop, even at the end of a row.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := concat (pick (nth s 0) 2 1 0) (nth s 1) in
+  let b : Vec 2 := concat (nth s 0) (pick a 0 (minus 1) 0) in
+  let z : Vec 0 := one (power 0 Field) in
+  let c : Vec 2 := concat (times (power 0 Field) z z) b in
+  let t : Table 2 0 := table (fun (i : Fin 2) => pick (nth s i) 2 (minus 1) 0) in
+  let d : Vec 0 := concat (nth t 1) (pick z 0 1 0) in
+  let e : Vec 0 := repeat (nth a 0) (minus d) in
+  true

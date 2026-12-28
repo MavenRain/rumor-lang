@@ -1,0 +1,46 @@
+cell_fin: 4; bytes 1; values 5
+cell_bool: 1; bytes 1; values 2
+cell_count: 2; bytes 1; values 3
+cell_mod: 256; bytes 2; values 257
+cell_unit: none; bytes 0; values 1
+cell_mark: none; bytes 0; values 1
+cell_columns: none; bytes 0; values 1
+cell_topic: none; bytes 0; values 1
+cell_product: 4, 1, 299; bytes 4; values 3000
+cell_vec: [3] 256; bytes 6; values 16974593
+cell_table: [2][3] 256; bytes 12; values IR_WIDTH
+cell_cube: [2][3][4] 256; bytes 48; values IR_WIDTH
+cell_option: 1, 299; bytes 3; values 301
+cell_sum: 1, 1, 4, 69999; bytes 7; values 350002
+cell_tag: 1; bytes 1; values 2
+cell_set: [4] 1, 1; bytes 5; values IR_FORM
+cell_map: [4] 2, 1; bytes 5; values IR_FORM
+cell_keys: [8] 1, 1; bytes 9; values IR_FORM
+cell_peer: [2][2] 256, 1, [4] 2, 1, 4092, 4090; bytes 18; values IR_WIDTH
+byte_1: 255; bytes 1; values 256
+byte_2: 256; bytes 2; values 257
+byte_2_last: 65535; bytes 2; values 65536
+byte_4: 65536; bytes 4; values 65537
+byte_4_last: 4294967295; bytes 4; values 4294967296
+wide: IR_WIDTH; values IR_WIDTH
+wide_64: IR_WIDTH; values IR_WIDTH
+wide_pair: 4294967295, 4294967295; bytes 8; values IR_WIDTH
+wide_option: 1, 4294967295; bytes 5; values IR_WIDTH
+signed_one: IR_WIDTH; values IR_WIDTH
+signed_two: IR_WIDTH; values IR_WIDTH
+no_value: IR_FORM; values 0
+keys_64: [64] 1, 1; bytes 65; values IR_FORM
+keys_65: IR_FORM; values IR_FORM
+keys_none: 1; bytes 1; values IR_FORM
+keys_set: IR_FORM; values IR_FORM
+keys_wide: IR_FORM; values IR_FORM
+map_wide_keys: IR_FORM; values IR_FORM
+map_last: [3] 4294967295, 1; bytes 13; values IR_FORM
+map_wide: IR_WIDTH; values IR_FORM
+map_two: IR_FORM; values IR_FORM
+map_unit: IR_FORM; values IR_FORM
+parts_4: 1, 1, 1, 1; bytes 4; values 16
+parts_16: 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1; bytes 16; values 65536
+parts_32: 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1; bytes 32; values 4294967296
+parts_64: 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1; bytes 64; values IR_WIDTH
+parts_65: IR_LIMIT; values IR_WIDTH

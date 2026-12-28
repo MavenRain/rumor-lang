@@ -1,0 +1,85 @@
+# langc build: the refusals, and the accepted cases beside them.
+# id | before | words after langc | exit | code | name | numbers
+# before: what is at OUT before the run. new: nothing. empty: an empty folder.
+#   keep: a folder with the file keep. hidden: a folder with the file .keep. file: a file.
+#   folder: a folder that has only an empty folder.
+#   long: OUT is a path of 4097 bytes. above: the folder above OUT is not there.
+#   again: the same words ran one time before, and that run was good.
+# words: OUT is the folder of the case, R is test/s8/build/entry.rumor, D is test/s8/build,
+#   '' is an empty word, and ~ is a space in a word.
+# After a refusal the folder of the case has the same files with the same bytes.
+# After an accepted run OUT has peer.wasm and topology.json, and no other file.
+
+# Only digits are a number, and 2^32 is the largest one. 2^64 + 65536 is not cut.
+u01 | new | build | 2 | usage | - | -
+u02 | new | build R OUT | 2 | usage | - | -
+u03 | new | build --memory | 2 | usage | - | -
+u04 | new | build --memory R OUT | 2 | usage | - | -
+u05 | new | build --memory +65536 R OUT | 2 | usage | - | -
+u06 | new | build --memory -65536 R OUT | 2 | usage | - | -
+u07 | new | build --memory 65536 | 2 | usage | - | -
+u08 | new | build --memory 65536 R | 2 | usage | - | -
+u09 | new | build --memory 65536 R OUT more | 2 | usage | - | -
+u10 | new | build --memory 4294967297 R OUT | 2 | usage | - | -
+u11 | new | build --memory 18446744073709617152 R OUT | 2 | usage | - | -
+u12 | new | build --memory 0x10000 R OUT | 2 | usage | - | -
+u13 | new | build --memory '' R OUT | 2 | usage | - | -
+u14 | new | build --memory 65536~ R OUT | 2 | usage | - | -
+u15 | new | build R --memory 65536 OUT | 2 | usage | - | -
+a01 | new | build --memory 4294967296 R OUT | 0 | accepted | - | -
+a02 | new | build --memory 00065536 R OUT | 0 | accepted | - | -
+
+# A program that the checker refuses, and a file that is not there.
+c01 | new | build --memory 65536 D/fault-own.rumor OUT | 1 | TYPE_MISMATCH | ready | 2:29
+c02 | new | build --memory 65536 build/no-such.rumor OUT | 2 | IO | - | -
+
+# The checker accepts these programs, but they are not build files.
+e01 | new | build --memory 65536 D/command-no-net.rumor OUT | 1 | IR_ENTRY | net | -
+e02 | new | build --memory 65536 D/command-no-ready.rumor OUT | 1 | IR_ENTRY | ready | -
+e03 | new | build --memory 65536 D/command-no-send.rumor OUT | 1 | IR_ENTRY | send | -
+e04 | new | build --memory 65536 D/command-no-receive.rumor OUT | 1 | IR_ENTRY | receive | -
+e05 | new | build --memory 65536 D/command-sizes-g.rumor OUT | 1 | IR_ENTRY | receive | -
+e06 | new | build --memory 65536 D/command-sizes-e.rumor OUT | 1 | IR_ENTRY | receive | -
+e07 | new | build --memory 65536 D/command-sizes-k.rumor OUT | 1 | IR_ENTRY | receive | -
+e08 | new | build --memory 65536 D/command-net-edges.rumor OUT | 1 | IR_ENTRY | net | -
+e09 | new | build --memory 65536 D/command-net-written.rumor OUT | 1 | IR_ENTRY | net | -
+e10 | new | build --memory 65536 D/command-net-wrapped.rumor OUT | 1 | IR_ENTRY | net | -
+
+# 4096 peers are good, and 4097 are too many.
+p01 | new | build --memory 65536 D/command-peers-cap.rumor OUT | 0 | accepted | - | -
+p02 | new | build --memory 65536 D/command-peers-over.rumor OUT | 1 | IR_LIMIT | peers | 4097 4096
+
+# topology.json has at most 1 MiB. IR_FORM fits too, because a mesh has at most 64
+# edges. So no accepted build comes near this cap, and the graph is read first.
+p03 | new | build --memory 65536 D/command-edges-over.rumor OUT | 1 | IR_LIMIT | bytes of topology.json | 1048577 1048576
+
+# The objects of entry.rumor end at byte 16609. This number is made by hand.
+m01 | new | build --memory 16608 R OUT | 1 | MEM_OVER | - | 16609 16608
+m02 | new | build --memory 16609 R OUT | 0 | accepted | - | -
+m03 | new | build --memory 0 R OUT | 1 | MEM_OVER | - | 16609 0
+
+# The folder.
+f01 | keep | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+f02 | hidden | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+f03 | file | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+f04 | long | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+f05 | empty | build --memory 65536 R OUT | 0 | accepted | - | -
+f06 | again | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+f07 | above | build --memory 65536 R OUT | 2 | IO | - | -
+
+# An empty folder stays after a refusal, because the build did not make it.
+f08 | empty | build --memory 16608 R OUT | 1 | MEM_OVER | - | 16609 16608
+
+# A folder that has only a folder is not empty.
+f09 | folder | build --memory 65536 R OUT | 1 | BUILD_FOLDER | - | -
+
+# A write that fails. A number after the word of `before` is the largest file, in bytes,
+# that the run can write. 512 cuts peer.wasm, which has more than 16368 bytes. 65536 cuts
+# topology.json, the second file, because 4096 peers need more than 16 bytes each. After
+# the refusal no file is left, also not the complete peer.wasm. A new folder is removed,
+# and an empty folder that was there before stays. With 1 MiB both files fit.
+w01 | new 512 | build --memory 65536 R OUT | 2 | IO | - | -
+w02 | empty 512 | build --memory 65536 R OUT | 2 | IO | - | -
+w03 | new 65536 | build --memory 65536 D/command-peers-cap.rumor OUT | 2 | IO | - | -
+w04 | empty 65536 | build --memory 65536 D/command-peers-cap.rumor OUT | 2 | IO | - | -
+w05 | new 1048576 | build --memory 65536 D/command-peers-cap.rumor OUT | 0 | accepted | - | -

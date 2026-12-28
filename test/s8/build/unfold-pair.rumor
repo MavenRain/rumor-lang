@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A Product is calculated part by part.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let q : Product F F := pair (times Field (nth (nth s 0) 0) (nth (nth s 0) 1)) (times Field (nth (nth s 1) 0) (nth (nth s 1) 1)) in
+  let a : Vec 2 := repeat (times Field (second q) (first q)) (nth s 1) in
+  true

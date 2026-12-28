@@ -1,0 +1,87 @@
+# span 0 (the rows u and v), sum 18, scale 22, negative 26, w4 30, edge 31, answer 32.
+# The numbers are the right sides of the laws in forms-values.rumor.
+pages 1
+test values_1
+poke 0 2 0
+poke 2 2 0
+poke 4 2 0
+poke 6 2 1
+poke 18 2 99
+poke 20 2 99
+poke 22 2 99
+poke 24 2 99
+poke 26 2 99
+poke 28 2 99
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 0 1 0 0 0 0
+test values_2
+poke 0 2 0
+poke 2 2 1
+poke 4 2 256
+poke 6 2 1
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 256 2 0 0 0 256
+test values_3
+poke 0 2 1
+poke 2 2 256
+poke 4 2 0
+poke 6 2 1
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 1 0 0 1 256 1
+test values_4
+poke 0 2 1
+poke 2 2 0
+poke 4 2 256
+poke 6 2 1
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 0 1 256 1 256 0
+test values_5
+poke 0 2 256
+poke 2 2 1
+poke 4 2 0
+poke 6 2 1
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 256 2 0 256 1 256
+test values_6
+poke 0 2 256
+poke 2 2 256
+poke 4 2 256
+poke 6 2 1
+call ready
+peek 18 2
+peek 20 2
+peek 22 2
+peek 24 2
+peek 26 2
+peek 28 2
+want 0 255 0 1 256 1 1

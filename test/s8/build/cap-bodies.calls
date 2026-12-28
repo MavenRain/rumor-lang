@@ -1,0 +1,6 @@
+# 255 funs, each adds 1, and 1 entry
+pages 1
+test each
+call one
+peek 0 4
+want 0 255

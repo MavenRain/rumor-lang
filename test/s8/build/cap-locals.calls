@@ -1,0 +1,6 @@
+# the last of 32768 names is 0, and the cell is 1 - 0
+pages 1
+test each
+call one
+peek 0 4
+want 0 1

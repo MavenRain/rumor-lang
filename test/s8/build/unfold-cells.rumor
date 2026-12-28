@@ -1,0 +1,21 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The `let`s for the cells in the indexes stand before all stores of a call. The
+-- type name of `mix` hides its arrows. A family is never a `fun`.
+def net : Topology 4 4 := ring_4 plain
+def Mix : Type := F -> Vec 2 -> Vec 2
+def mix : Mix := fun (c : F) => fun (v : Vec 2) => repeat c v
+def take : F -> F -> F := fun (a : F) => fun (b : F) => times Field a b
+def scaled (n : Size) : F -> Vec n -> Vec n := fun (c : F) => fun (v : Vec n) => repeat c v
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let t : Table 4 2 := table (fun (i : Fin 4) => nth s 0) in
+  let a : Vec 2 := mix (times Field (nth (nth s 0) 0) 1) (nth t x) in
+  let b : Vec 2 := mix (nth (nth t x) 1) (nth t x) in
+  let c : F := take (times Field (nth a 0) 1) (nth (nth t x) 1) in
+  let d : F := take c (nth b 0) in
+  let e : Vec 2 := scaled 2 d a in
+  let f : Vec 2 := scaled 2 d b in
+  true

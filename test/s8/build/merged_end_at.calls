@@ -1,0 +1,9 @@
+# The bank begins at the end of the peer of ring_4, so merge.c takes it.
+pages 1
+end 16609
+bank 16609 1
+test bank_at_the_end
+poke 16609 1 7
+copy 16602 16609 1
+peek 16602 1
+want 7

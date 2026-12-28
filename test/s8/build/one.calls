@@ -1,0 +1,7 @@
+# r is at 0
+pages 1
+test first
+call one
+peek 0 1
+peek 1 1
+want 0 1 0

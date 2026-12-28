@@ -1,0 +1,16 @@
+import stored_part
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+import "stored_part.rumor" (after)
+-- As stored-both.rumor, but the import from the store is the first one.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let r : Vec 2 := nth s 0 in
+  let v : Vec 4 := mark (nth s 1) in
+  let w : Vec 4 := again r in
+  let q : Product (Vec 2) (Vec 2) := beside 2 r in
+  let t : Vec 4 := after (second q) in
+  true

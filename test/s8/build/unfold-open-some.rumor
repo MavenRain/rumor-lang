@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- `some a` stands in a definition where the type of `a` is an argument.
+def net : Topology 4 4 := ring_4 plain
+def wrap : (A : Type) -> A -> Option A := fun (A : Type) => fun (a : A) => some a
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Option F := wrap F (nth (nth s 0) 0) in
+  true

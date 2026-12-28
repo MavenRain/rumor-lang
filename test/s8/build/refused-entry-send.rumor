@@ -1,0 +1,6 @@
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/lossy.rumor" (hears)
+import "../../../std/entry.rumor" (Send)
+-- The function that takes a word is not the function that makes a word.
+def send : Send 4 1 2 := hears 4 1 2 learn_2 rank_2

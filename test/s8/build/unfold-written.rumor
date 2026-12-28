@@ -1,0 +1,17 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- As unfold-type, but each type is written out and is not the name of a
+-- definition. It goes to each place that names it, so no type is left.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : Type := carrier Field in
+  let u : Type := Product t (carrier (power 2 Field)) in
+  let v : Type := u in
+  let f : Type := t -> t in
+  let s : Table 2 2 := second (first p) in
+  let q : v := pair (nth (nth s 0) 1) (nth s 1) in
+  let g : f := fun (y : t) => y in
+  let a : Vec 2 := repeat (g (first q)) (second q) in
+  true

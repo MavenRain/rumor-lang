@@ -1,0 +1,4 @@
+# The test `half` of ready.calls with one wrong number at the end: both engines
+# must give a different number.
+test half
+want 0 0 1 1 0 1

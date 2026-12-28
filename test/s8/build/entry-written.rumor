@@ -1,0 +1,5 @@
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/lossy.rumor" (ready_at)
+-- The type is that of `Ready 4 1 2` in other words. The build wants the name `Ready` of std/entry.rumor.
+def ready : Edge 4 -> Peer 4 1 2 -> Bool := ready_at 4 1 2

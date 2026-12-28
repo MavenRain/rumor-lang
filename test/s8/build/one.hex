@@ -1,0 +1,12 @@
+# The 61 bytes of one.ir, by hand from docs/IR.md.
+00 61 73 6d 01 00 00 00
+# type: () -> (), () -> i32
+01 08 02 60 00 00 60 00 01 7f
+# function: one function of type 1
+03 02 01 01
+# memory: 1 page, at most 1 page
+05 04 01 01 01 01
+# export: memory, one
+07 10 02 06 6d 65 6d 6f 72 79 02 00 03 6f 6e 65 00 00
+# code: no locals, r[0] := 1, i32.const 0
+0a 0d 01 0b 00 41 00 41 01 3a 00 00 41 00 0b

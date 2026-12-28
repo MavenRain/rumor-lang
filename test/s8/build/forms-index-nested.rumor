@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Vec)
+import "../../../std/entry.rumor" (Ready)
+-- `x` in `nth w x` belongs to the `let` of that cell. In `b` the cell has two uses in one
+-- statement, and in `c` the statement also reads `x` for itself.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let v : Vec 257 := table (fun (i : Fin 257) => nth (nth (second (first p)) 0) 1) in
+  let w : Vec 4 := table (fun (i : Fin 4) => nth (nth (second (first p)) 0) 0) in
+  let a : Vec 2 := table (fun (j : Fin 2) => nth v (index (nth w x))) in
+  let b : Vec 2 := table (fun (j : Fin 2) => times Field (nth v (index (nth w x))) (nth v (index (nth w x)))) in
+  let c : Vec 2 := table (fun (j : Fin 2) => times Field (nth w x) (nth v (index (nth w x)))) in
+  true

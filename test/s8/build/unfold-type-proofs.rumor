@@ -1,0 +1,17 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- Arguments without code: the name of a law, `refl`, and a type that is written out.
+def net : Topology 4 4 := ring_4 plain
+law same : Path (Fin 2) 0 0 := refl
+def after_proof : Path (Fin 2) 0 0 -> F -> F :=
+  fun (e : Path (Fin 2) 0 0) => fun (u : F) => times Field u u
+def after_type : (A : Type) -> A -> F -> F :=
+  fun (A : Type) => fun (y : A) => fun (u : F) => times Field u u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : F := after_proof same (nth (nth s 0) 0) in
+  let b : F := after_proof refl a in
+  let c : F := after_type Bool true b in
+  true

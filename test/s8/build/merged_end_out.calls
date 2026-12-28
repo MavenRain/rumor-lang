@@ -1,0 +1,8 @@
+# The last byte is one byte after the bank.
+pages 1
+end 16609
+bank 16612 8
+test after_the_bank
+poke 16617 4 7
+peek 16602 1
+want 0

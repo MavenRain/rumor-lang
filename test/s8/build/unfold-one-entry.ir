@@ -1,0 +1,54 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 1 1
+work w2 2 256
+work w3 4 256
+work w4 1 1
+work w5 4 2
+work w6 1 1
+work w7 1 4092
+work w8 1 4090
+in edge 1 3
+out answer 1 1
+out sent 2 256
+entry ready tests ( edge ) {
+  w1[0] := 1
+  answer[0] := w1[0]
+}
+entry send tests ( ) {
+  let x1 = (span[1] + 1) % 257
+  for x2 < 2 {
+    w2[x2] := span[2 + x2]
+  }
+  for x3 < 2 {
+    for x4 < 2 {
+      w3[x3 * 2 + x4] := span[x3 * 2 + x4]
+    }
+  }
+  w4[0] := sub[0]
+  for x5 < 4 {
+    w5[x5] := mesh[x5]
+  }
+  w6[0] := over[0]
+  w7[0] := seed_a[0]
+  w8[0] := seed_b[0]
+  for x6 < 2 {
+    sent[x6] := w2[x6]
+  }
+  for x7 < 2 {
+    for x8 < 2 {
+      span[x7 * 2 + x8] := w3[x7 * 2 + x8]
+    }
+  }
+  sub[0] := w4[0]
+  for x9 < 4 {
+    mesh[x9] := w5[x9]
+  }
+  over[0] := w6[0]
+  seed_a[0] := w7[0]
+  seed_b[0] := w8[0]
+}

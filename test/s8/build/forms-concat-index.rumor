@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The two copies of one `concat` are two statements: each has the `let`s for its index, also if the
+-- operands are the same term.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let w : Vec 4 := table (fun (i : Fin 4) => nth (nth (second (first p)) 0) 0) in
+  let t : Table 257 2 := table (fun (i : Fin 257) => table (fun (j : Fin 2) => nth (nth (second (first p)) 0) 1)) in
+  let d : Vec 4 := concat (nth t (index (nth w x))) (nth t (index (nth w x))) in
+  true

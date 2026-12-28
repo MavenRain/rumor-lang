@@ -1,0 +1,10 @@
+import "../../../std/coding.rumor" (F)
+import "../../../std/draw.rumor" (of_a, of_b)
+-- The two tables of a peer. Cell 0 is 0 and each next cell is one more in the field, so cell i is i modulo 257.
+-- The laws stand in the four files peers-const-a-low, peers-const-a-high, peers-const-b-low and peers-const-b-high,
+-- because all laws in one file need more steps than the checker has.
+-- Each law has one part: the cell 257 * j, which is 0, and the cells after it.
+-- The last cell of a part is the first cell of the next part, so no cell is left out.
+-- The last cells: 4092 - 15 * 257 and 4090 - 15 * 257.
+def Ends : Type := Product F F
+law ends : Path Ends (pair (nth of_a 4092) (nth of_b 4090)) (pair 237 235) := refl

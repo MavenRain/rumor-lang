@@ -1,0 +1,7 @@
+# This write would be lost when the first test begins.
+pages 1
+end 16609
+poke 0 1 7
+test first
+peek 0 1
+want 0

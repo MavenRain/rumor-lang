@@ -1,0 +1,23 @@
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/coding.rumor" (F)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/span_type.rumor" (Span, Word)
+import "../../../std/peers.rumor" (Local, Mesh, Peer)
+-- The parts of a peer with e edges, 1 generation and k messages, for one `send` and one `receive` of each build file.
+-- `send` changes the seed only.
+def Unsent (e : Size) (k : Size) : Type := Product (Mark 1 k) (Product Bool (Mesh e))
+def seeded (e : Size) (k : Size) : Span k -> Seed -> Unsent e k -> Peer e 1 k := fun (S : Span k) => fun (z : Seed) => fun (o : Unsent e k) => pair (pair (first o) S) (pair (first (second o)) (pair (second (second o)) z))
+def Sent (e : Size) (k : Size) : Type := Unsent e k -> Product (Word k) (Peer e 1 k)
+
+-- `receive` changes the span only.
+def Unread (e : Size) (k : Size) : Type := Product (Mark 1 k) (Local e)
+def spanned (e : Size) (k : Size) : Span k -> Unread e k -> Peer e 1 k := fun (S : Span k) => fun (o : Unread e k) => pair (pair (first o) S) (second o)
+def Got (e : Size) (k : Size) : Type := Unread e k -> Product (Count k) (Peer e 1 k)
+
+-- The rows with 2 cells. The row 5 20 is new for the span `one_row`. After it, the span is `unit`.
+def row : F -> F -> Word 2 := fun (a : F) => fun (b : F) => table (fun (j : Fin 2) => select j {a, b})
+def rows : Word 2 -> Word 2 -> Span 2 := fun (u : Word 2) => fun (v : Word 2) => table (fun (i : Fin 2) => select i {u, v})
+def counted : Span 2 := rows (row 1 2) (row 3 4)
+def one_row : Span 2 := rows (row 1 2) (row 0 0)
+def unit : Span 2 := rows (row 1 0) (row 0 1)

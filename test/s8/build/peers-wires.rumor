@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Topology, Edge, edges, tcp, webrtc, ethernet, radio)
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says, hears)
+import "../../../std/entry.rumor" (Ready, Send, Receive)
+-- A build file: a ring of 4 peers with a different wire on each edge, 1 generation, 2 messages.
+def net : Topology 4 4 := edges 4 4 (fun (x : Edge 4) => select x {pair 0 1, pair 1 2, pair 2 3, pair 3 0}) (fun (x : Edge 4) => select x {pair tcp (pair 1400 8), pair webrtc (pair 1200 4), pair ethernet (pair 1514 2), pair radio (pair 255 1)})
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Send 4 1 2 := says 4 1 2 draws_2 combined
+def receive : Receive 4 1 2 := hears 4 1 2 learn_2 rank_2

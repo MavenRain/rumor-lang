@@ -1,0 +1,8 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+import "../../../std/packet.rumor" (Packet, Row, zero)
+def net : Topology 4 4 := ring_4 plain
+def nothing : Packet 1 1 1 1 1 0 0 := zero 1 1 1 1 1 0
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let r : Row 1 1 0 0 := nth (fold nothing) 0 in let q : Peer 4 1 2 := p in true

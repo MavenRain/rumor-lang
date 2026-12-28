@@ -1,0 +1,17 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/entry.rumor" (Ready, Send, Receive)
+-- One place of use in `send` and one in `receive`: `add_one` is one `fun` for both.
+-- With `ready` and `send` only it has one place, and there is no `fun`.
+def net : Topology 4 4 := ring_4 plain
+def add_one : F -> F := fun (a : F) => times Field a 1
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) => true
+def send : Send 4 1 2 := fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : F := add_one (nth (nth s 0) 1) in
+  pair (nth s 1) p
+def receive : Receive 4 1 2 := fun (r : Word 2) => fun (p : Peer 4 1 2) =>
+  let a : F := add_one (nth r 1) in
+  pair 1 p

@@ -1,0 +1,30 @@
+# a 0, b 2 to 5, c 8 to 11, q 12 to 43, s 44, t 46 to 49
+pages 1
+test numbers
+poke 0 1 200
+poke 4 2 40000
+poke 8 4 4000000000
+call numbers
+peek 12 4
+peek 16 4
+peek 20 4
+peek 24 4
+peek 28 4
+peek 32 4
+peek 36 4
+peek 40 4
+peek 44 1
+peek 48 2
+want 0 200 91 40200 8000000 100 1 0 4000000000 200 40000
+test banks
+fill 0 50 255
+peek 0 4
+poke 0 4 67305985
+copy 100 0 4
+fill 0 4 0
+peek 0 4
+peek 100 1
+peek 103 1
+peek 102 2
+peek 104 1
+want 4294967295 0 1 4 1027 0

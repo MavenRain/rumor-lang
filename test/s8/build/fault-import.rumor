@@ -1,0 +1,2 @@
+-- The fault is in the imported file, so the place has the path of that file.
+import "fault-own.rumor" (ready)

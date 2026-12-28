@@ -1,0 +1,9 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Vec)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+def beside (w : Size) : Vec w -> Product (Vec w) (Vec w) := fun (a : Vec w) => pair (one (power w Field)) a
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let q : Product (Vec 2) (Vec 2) := beside 2 (nth (second (first p)) 1) in
+  true

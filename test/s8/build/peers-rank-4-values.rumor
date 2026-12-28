@@ -1,0 +1,14 @@
+import "../../../std/coding.rumor" (F)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/span_type.rumor" (Span, Word)
+import "../../../std/peers.rumor" (rank_4)
+-- rank_4 reads only the cells 0, 5, 10 and 15 of a span. Each other cell is 7 here, so a wrong index gives a wrong number.
+def word : F -> F -> F -> F -> Word 4 := fun (a : F) => fun (b : F) => fun (c : F) => fun (d : F) => table (fun (j : Fin 4) => select j {a, b, c, d})
+def square : F -> F -> F -> F -> Span 4 := fun (a : F) => fun (b : F) => fun (c : F) => fun (d : F) => table (fun (i : Fin 4) => select i {word a 7 7 7, word 7 b 7 7, word 7 7 c 7, word 7 7 7 d})
+def Ranks : Type := List 8 (Count 4)
+def ranks : F -> Ranks := fun (a : F) =>
+  cons (rank_4 (square a 0 0 0)) (cons (rank_4 (square a 0 0 256)) (cons (rank_4 (square a 0 1 0)) (cons (rank_4 (square a 0 1 256)) (
+  cons (rank_4 (square a 1 0 0)) (cons (rank_4 (square a 1 0 256)) (cons (rank_4 (square a 1 1 0)) (cons (rank_4 (square a 1 1 256)) nil)))))))
+law ranks_all : Path (Product Ranks Ranks) (pair (ranks 0) (ranks 256)) (pair
+  (cons 0 (cons 1 (cons 1 (cons 2 (cons 1 (cons 2 (cons 2 (cons 3 nil))))))))
+  (cons 1 (cons 2 (cons 2 (cons 3 (cons 2 (cons 3 (cons 3 (cons 4 nil))))))))) := refl

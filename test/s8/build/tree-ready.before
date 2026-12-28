@@ -1,0 +1,13 @@
+fun v1 *
+  fun v2 *
+    apply *
+      use both
+      apply *
+        use live 4 *
+        apply *
+          use mesh_of 4 1 2 *
+          v2
+        v1
+      apply *
+        use subscribed 4 1 2 *
+        v2

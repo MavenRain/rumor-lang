@@ -1,0 +1,59 @@
+import "../../../std/coding.rumor" (Field, Vec, Table)
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/gossip.rumor" (Columns, Topic)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor" (Mesh, Peer)
+-- One type for each row of the table in docs/IR.md, section 6. The file cells.expected has a line for each type, in this order.
+def cell_fin : Type := Fin 5
+def cell_bool : Type := Bool
+def cell_count : Type := Count 2
+def cell_mod : Type := carrier (mod 257)
+def cell_unit : Type := Unit
+def cell_mark : Type := Mark 1 2
+def cell_columns : Type := Columns 3
+def cell_topic : Type := Topic 1 2 3
+def cell_product : Type := Product (Fin 5) (Product Bool (Fin 300))
+def cell_vec : Type := Vec 3
+def cell_table : Type := Table 2 3
+def cell_cube : Type := carrier (power 2 (power 3 (power 4 Field)))
+def cell_option : Type := Option (Fin 300)
+def cell_sum : Type := Sum Bool (Product (Fin 5) (Fin 70000))
+def cell_tag : Type := Sum Unit Unit
+def cell_set : Type := Set 2 (Edge 4)
+def cell_map : Type := Mesh 4
+def cell_keys : Type := Set 1 (Product Bool (Option (Fin 3)))
+def cell_peer : Type := Peer 4 1 2
+
+-- The size of a cell, and the largest numbers.
+def byte_1 : Type := Fin 256
+def byte_2 : Type := Fin 257
+def byte_2_last : Type := Fin 65536
+def byte_4 : Type := Fin 65537
+def byte_4_last : Type := Fin 4294967296
+def wide : Type := Fin 4294967297
+def wide_64 : Type := Fin 18446744073709551617
+def wide_pair : Type := Product (Fin 4294967296) (Fin 4294967296)
+def wide_option : Type := Option (Fin 4294967296)
+def signed_one : Type := box (grid 0) 3
+def signed_two : Type := box (power 2 (grid 0)) 3
+def no_value : Type := Fin 0
+
+-- The keys of a store.
+def keys_64 : Type := Set 1 (Fin 64)
+def keys_65 : Type := Set 1 (Fin 65)
+def keys_none : Type := Set 1 (Fin 0)
+def keys_set : Type := Set 1 (Set 1 Bool)
+def keys_wide : Type := Set 1 (Product (Fin 4294967296) (Fin 4294967296))
+def map_wide_keys : Type := Map 1 (Product (Fin 4294967296) (Fin 4294967296)) Bool
+def map_last : Type := Map 2 (Fin 3) (Fin 4294967295)
+def map_wide : Type := Map 2 (Fin 3) (Fin 4294967296)
+def map_two : Type := Map 1 Bool (Option Bool)
+def map_unit : Type := Map 1 Bool Unit
+
+-- The number of parts.
+def parts_4 : Type := Product (Product Bool Bool) (Product Bool Bool)
+def parts_16 : Type := Product (Product parts_4 parts_4) (Product parts_4 parts_4)
+def parts_32 : Type := Product parts_16 parts_16
+def parts_64 : Type := Product parts_32 parts_32
+def parts_65 : Type := Product parts_64 Bool

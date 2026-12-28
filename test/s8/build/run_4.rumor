@@ -1,0 +1,20 @@
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/peers.rumor" (Mesh, Peer)
+import "../../../std/lossy_run.rumor" (Quad, quad)
+import "../../../test/s7/gossip/run_scene.rumor" (news, scene_1)
+import "../../../test/s7/gossip/run_log_steps.rumor" (scene_5)
+import "once.rumor" (row, rows)
+-- Each state cell of the 4 peers before and after the 4 steps of `plan`, on ring_4 with 2 messages.
+-- All numbers are calculated by hand from the definitions in std.
+def all_on : Mesh 4 := put 0 true (put 1 true (put 2 true (put 3 true blank)))
+def peer_at : Span 2 -> Seed -> Peer 4 1 2 := fun (S : Span 2) => fun (z : Seed) => pair (pair (first news) S) (pair true (pair all_on z))
+def whole : Span 2 := rows (row 1 0) (row 0 1)
+def one_138 : Span 2 := rows (row 1 138) (row 0 0)
+def one_227 : Span 2 := rows (row 1 227) (row 0 0)
+def fresh : Peer 4 1 2 := peer_at (rows (row 0 0) (row 0 0)) (pair 1 1)
+def moved : Seed := pair 2961 3180
+def start_4 : Quad 4 1 2 := pair (pair (peer_at whole (pair 1 1)) fresh) (pair fresh fresh)
+def end_4 : Quad 4 1 2 := pair (pair (peer_at whole (pair 851 3720)) (peer_at one_138 moved)) (pair (peer_at one_138 moved) (peer_at whole (pair 1 1)))
+law cells_before : Path (Quad 4 1 2) (quad 4 1 2 scene_1) start_4 := refl
+law cells_after : Path (Quad 4 1 2) (quad 4 1 2 scene_5) end_4 := refl

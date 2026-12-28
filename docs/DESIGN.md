@@ -8,8 +8,9 @@ with its commands, the string literals, the numbers, the vectors, the size
 families and the packet module. S6 is partial: the numbers modulo p,
 `residue`, `index`, encode, recode, decode and `Span` for the mode `decode`
 exist. `Span` for the mode `exact` and the check against the integer coding
-paper of section 16 do not exist. The rest is intended. Statements about
-outside systems come from memory unless section 16 names a source. The slice that uses each one
+paper of section 16 do not exist. S8 is partial: the lowering, the WASM writer
+and `langc build` exist, and the scheduler of T1 does not. The rest is
+intended. Statements about outside systems come from memory unless section 16 names a source. The slice that uses each one
 starts with a check of the source.
 
 ## 1. Summary
@@ -501,8 +502,8 @@ dependent. That case gives `NotYet`.
 
 The host is `langc`, C99 built by TinyCC with `-Wall -Werror`. All targets
 share one small first-order IR with bounded loops, integers only and
-static memory. `langc build` writes one artifact for each peer and one
-`topology.json` with links, caps, memory figures and artifact hashes.
+static memory. `langc build` writes one `peer.wasm` for all peers of one type
+and one `topology.json` with links, caps, memory figures and artifact hashes.
 
 | Target | Link | Slice |
 | --- | --- | --- |

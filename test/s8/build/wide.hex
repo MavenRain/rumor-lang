@@ -1,0 +1,8 @@
+# The bytes of wide.ir by hand. A cell has 4 bytes, and its low byte is first: 70000 = 70 11 01 00.
+00 61 73 6d 01 00 00 00
+01 08 02 60 00 00 60 00 01 7f
+03 02 01 01
+05 04 01 01 01 01
+07 10 02 06 6d 65 6d 6f 72 79 02 00 03 6f 6e 65 00 00
+0a 06 01 04 00 41 00 0b
+0b 0e 01 00 41 00 0b 08 70 11 01 00 ff ff ff ff

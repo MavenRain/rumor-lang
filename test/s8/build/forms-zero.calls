@@ -1,0 +1,20 @@
+# span 0, w1 18, w2 19, w3 20, edge 21, answer 22. The law zero_values has the numbers.
+pages 1
+test zero_0
+poke 0 2 0
+poke 22 1 9
+call ready
+peek 22 1
+want 0 1
+test zero_1
+poke 0 2 1
+poke 22 1 9
+call ready
+peek 22 1
+want 0 0
+test zero_256
+poke 0 2 256
+poke 22 1 9
+call ready
+peek 22 1
+want 0 0

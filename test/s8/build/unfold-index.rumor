@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A `call` in the index of an argument of a `call`: `side` is called first.
+def net : Topology 4 4 := ring_4 plain
+def add_one : F -> F := fun (a : F) => times Field a 1
+def side : Edge 4 -> Fin 2 := fun (e : Edge 4) => select e {0, 1, 1, 0}
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : F := add_one (nth (nth s (side x)) 0) in
+  let b : F := add_one (nth (nth s (side x)) 1) in
+  true

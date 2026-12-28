@@ -1,0 +1,4 @@
+import "peers-cells.rumor" (Unsent, seeded, Sent, row, counted)
+import "peers-grid-2.rumor" (send)
+-- Control: the second cell of the row is 239 and not 238. Refused.
+law sent_once : Path (Sent 7 2) (fun (o : Unsent 7 2) => send (seeded 7 2 counted (pair 1 1) o)) (fun (o : Unsent 7 2) => pair (row 92 239) (seeded 7 2 counted (pair 2961 3180) o)) := refl

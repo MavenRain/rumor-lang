@@ -1,0 +1,9 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let v : Vec 3 := table (fun (i : Fin 3) => nth (nth (second (first p)) 1) 0) in
+  let t : Table 2 3 := table (fun (i : Fin 2) => table (fun (j : Fin 3) => nth (nth (second (first p)) i) i)) in
+  true

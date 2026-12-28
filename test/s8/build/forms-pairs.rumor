@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A `pair` that is stored gives no code of its own: each part goes to the object of its place.
+def net : Topology 4 4 := ring_4 plain
+def twice : Table 2 2 -> Product F F := fun (s : Table 2 2) =>
+  let k : F := times Field (nth (nth s 0) 0) (nth (nth s 0) 1) in pair k (times Field k k)
+def one_key : Product (Edge 4) Bool -> Set 1 (Product (Edge 4) Bool) := fun (k : Product (Edge 4) Bool) => only k
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let q : Product F F := select true {pair (nth (nth s 0) 0) (times Field (nth (nth s 1) 0) (nth (nth s 1) 1)), twice s} in
+  let o : Option (Product F (Vec 2)) := some (pair (times Field (first q) (second q)) (nth s 1)) in
+  let m : Option Bool := member (pair x true) (one_key (pair x false)) in
+  true

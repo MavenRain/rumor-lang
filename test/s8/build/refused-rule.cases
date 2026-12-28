@@ -1,0 +1,73 @@
+same-object|IR_RULE|work w 1 1 out w 1 1 entry go tests ( ) { w[0] := 1 }
+same-fun|IR_RULE|out r 1 1 fun f ( ) ( ) { r[0] := 1 } fun f ( ) ( ) { r[0] := 0 } entry go tests ( ) { call f }
+same-entry|IR_RULE|out r 1 1 entry go tests ( ) { r[0] := 1 } entry go tests ( ) { r[0] := 0 }
+same-object-entry|IR_RULE|out go 1 1 entry go tests ( ) { go[0] := 1 }
+same-fun-entry|IR_RULE|out r 1 1 fun go ( ) ( ) { r[0] := 1 } entry go tests ( ) { r[0] := 1 }
+const-none|IR_RULE|const k 1 5 { } out r 1 5 entry go tests ( ) { r[0] := k[0] }
+const-few|IR_RULE|const k 3 5 { 1 2 } out r 1 5 entry go tests ( ) { r[0] := k[0] }
+const-many|IR_RULE|const k 1 5 { 1 2 } out r 1 5 entry go tests ( ) { r[0] := k[0] }
+const-above|IR_RULE|const k 2 5 { 1 6 } out r 1 5 entry go tests ( ) { r[0] := k[0] }
+len-zero|IR_RULE|work w 0 1 out r 1 1 entry go tests ( ) { r[0] := 1 }
+fun-below-entry|IR_RULE|out r 1 1 entry go tests ( ) { r[0] := 1 } fun f ( ) ( ) { r[0] := 1 }
+let-twice|IR_RULE|out r 1 9 entry go tests ( ) { let x = 1 let x = 2 r[0] := x }
+let-two-arms|IR_RULE|out r 1 9 entry go tests ( ) { if 1 { let x = 1 r[0] := x } else { let x = 2 r[0] := x } }
+let-and-for|IR_RULE|out r 1 9 entry go tests ( ) { let x = 1 for x < 2 { r[0] := x } }
+for-twice|IR_RULE|out r 1 9 entry go tests ( ) { for x < 2 { for x < 2 { r[0] := x } } }
+local-unknown|IR_RULE|out r 1 9 entry go tests ( ) { r[0] := y }
+local-in-own-let|IR_RULE|out r 1 9 entry go tests ( ) { let x = x r[0] := x }
+local-before-let|IR_RULE|out r 1 9 entry go tests ( ) { r[0] := x let x = 1 }
+let-after-braces|IR_RULE|out r 1 9 entry go tests ( ) { if 1 { let x = 1 r[0] := x } else { } r[0] := x }
+let-in-other-arm|IR_RULE|out r 1 9 entry go tests ( ) { if 1 { let x = 1 r[0] := x } else { r[0] := x } }
+let-after-loop|IR_RULE|out r 1 9 entry go tests ( ) { for y < 2 { let x = y } r[0] := x }
+for-after-braces|IR_RULE|out r 1 9 entry go tests ( ) { for x < 2 { r[0] := x } r[0] := x }
+argument-kind|IR_RULE|state a 1 1 out r 1 1 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 call f }
+result-kind|IR_RULE|state q 1 1 out r 1 1 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f r[0] := q[0] }
+argument-twice|IR_RULE|work a 1 1 out r 1 1 fun f ( a a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 call f }
+argument-is-result|IR_RULE|work a 1 1 out r 1 1 fun f ( a ) ( a ) { a[0] := 1 } entry go tests ( ) { a[0] := 1 call f r[0] := a[0] }
+argument-of-two|IR_RULE|work a 1 1 out r 1 1 fun f ( a ) ( ) { r[0] := a[0] } fun g ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 call f }
+store-const|IR_RULE|const k 1 5 { 1 } entry go tests ( ) { k[0] := 1 }
+store-in|IR_RULE|in i 1 1 entry go tests ( i ) { i[0] := 1 }
+store-in-loop|IR_RULE|in i 2 1 entry go tests ( i ) { for x < 2 { i[x] := 1 } }
+loop-zero|IR_RULE|out r 1 1 entry go tests ( ) { for x < 0 { r[0] := 1 } }
+call-below|IR_RULE|out r 1 1 fun f ( ) ( ) { call g } fun g ( ) ( ) { r[0] := 1 } entry go tests ( ) { call f }
+call-itself|IR_RULE|out r 1 1 fun f ( ) ( ) { r[0] := 1 call f } entry go tests ( ) { call f }
+call-entry|IR_RULE|out r 1 1 entry one tests ( ) { r[0] := 1 } entry two tests ( ) { call one }
+tests-missing|IR_RULE|in i 1 1 out r 1 1 entry go tests ( ) { r[0] := i[0] }
+tests-one-missing|IR_RULE|in i 1 1 in j 1 1 out r 1 1 entry go tests ( i ) { if i[0] { r[0] := j[0] } else { r[0] := 0 } }
+tests-missing-index|IR_RULE|in i 1 1 out r 2 1 entry go tests ( ) { r[i[0]] := 1 }
+tests-missing-load|IR_RULE|in i 1 1 state s 2 1 out r 1 1 entry go tests ( ) { let x = s[i[0]] r[0] := x }
+tests-missing-if|IR_RULE|in i 1 1 out r 1 1 entry go tests ( ) { if i[0] { r[0] := 1 } else { r[0] := 0 } }
+tests-missing-fun|IR_RULE|in i 1 1 out r 1 1 fun f ( ) ( ) { r[0] := i[0] } entry go tests ( ) { call f }
+tests-missing-fun-fun|IR_RULE|in i 1 1 out r 1 1 fun f ( ) ( ) { r[0] := i[0] } fun g ( ) ( ) { call f } entry go tests ( ) { call g }
+tests-missing-second|IR_RULE|in i 1 1 out r 1 1 fun f ( ) ( ) { r[0] := i[0] } entry one tests ( i ) { call f } entry two tests ( ) { call f }
+tests-kind|IR_RULE|state s 1 1 out r 1 1 entry go tests ( s ) { r[0] := s[0] }
+argument-no-call|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 }
+argument-other-call|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } fun g ( ) ( ) { r[0] := 1 } entry go tests ( ) { a[0] := 1 call g }
+argument-two-calls|IR_RULE|work a 1 9 work b 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } fun g ( b ) ( ) { r[0] := b[0] } entry go tests ( ) { a[0] := 1 b[0] := 1 call f call g }
+argument-after-call|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 call f r[0] := a[0] }
+argument-in-let|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { let x = a[0] a[0] := x call f }
+argument-let-call|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 let x = 1 call f r[0] := x }
+argument-let-between|IR_RULE|work a 1 9 work b 1 9 out r 1 9 fun f ( a b ) ( ) { r[0] := a[0] r[0] := b[0] } entry go tests ( ) { a[0] := 1 let x = 1 b[0] := x call f }
+argument-store-between|IR_RULE|work a 1 9 work w 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { a[0] := 1 w[0] := 1 call f }
+argument-if|IR_RULE|work a 1 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { if 1 { a[0] := 1 } else { a[0] := 0 } call f }
+argument-loop-store|IR_RULE|work a 2 9 work w 2 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { for x < 2 { a[x] := 1 w[x] := 1 } call f }
+argument-loop-let|IR_RULE|work a 2 9 out r 1 9 fun f ( a ) ( ) { r[0] := a[0] } entry go tests ( ) { for x < 2 { let y = x a[x] := y } call f }
+result-before-call|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { r[0] := q[0] call f }
+result-no-call|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { r[0] := q[0] }
+result-in-let|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f let x = q[0] r[0] := x }
+result-in-if|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f if q[0] { r[0] := 1 } else { r[0] := 0 } }
+result-after-let|IR_RULE|work q 1 9 out r 2 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f let x = 1 r[x] := q[0] }
+result-after-store|IR_RULE|work q 1 9 out r 2 9 fun f ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f r[0] := 1 r[1] := q[0] }
+result-after-other-call|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { q[0] := 1 } fun g ( ) ( ) { r[0] := 1 } entry go tests ( ) { call f call g r[0] := q[0] }
+result-in-other-loop|IR_RULE|work q 2 9 out r 2 9 fun f ( ) ( q ) { q[0] := 1 q[1] := 1 } entry go tests ( ) { call f for x < 2 { r[x] := 1 r[x] := q[x] } }
+work-of-two-entries|IR_RULE|work w 1 9 out r 1 9 entry one tests ( ) { w[0] := 1 r[0] := w[0] } entry two tests ( ) { w[0] := 1 r[0] := w[0] }
+work-of-fun-and-entry|IR_RULE|work w 1 9 out r 1 9 fun f ( ) ( ) { w[0] := 1 r[0] := w[0] } entry go tests ( ) { w[0] := 1 call f }
+read-first|IR_RULE|work w 1 9 out r 1 9 entry go tests ( ) { r[0] := w[0] w[0] := 1 }
+read-never-stored|IR_RULE|work w 1 9 out r 1 9 entry go tests ( ) { r[0] := w[0] }
+read-in-own-store|IR_RULE|work w 1 9 out r 1 9 entry go tests ( ) { w[0] := w[0] r[0] := w[0] }
+read-in-own-index|IR_RULE|work w 2 1 out r 1 9 entry go tests ( ) { w[w[0]] := 1 r[0] := w[0] }
+read-result-first|IR_RULE|work q 1 9 out r 1 9 fun f ( ) ( q ) { r[0] := q[0] q[0] := 1 } entry go tests ( ) { call f r[0] := q[0] }
+two-results-index|IR_RULE|work p 1 1 work q 1 1 out r 2 9 fun f ( ) ( p ) { p[0] := 1 } fun g ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f call g r[p[0]] := q[0] }
+two-results-sum|IR_RULE|work p 1 1 work q 1 1 out r 1 9 fun f ( ) ( p ) { p[0] := 1 } fun g ( ) ( q ) { q[0] := 1 } entry go tests ( ) { call f call g r[0] := q[0] + p[0] }
+result-in-mixed-loop|IR_RULE|work q 2 9 out r 2 9 fun f ( ) ( q ) { q[0] := 1 q[1] := 1 } entry go tests ( ) { call f for x < 2 { r[x] := q[x] r[x] := 1 } }
+entry-memory|IR_RULE|out r 1 1 entry memory tests ( ) { r[0] := 1 }

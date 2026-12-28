@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- `h x` has a type that is an argument, and each arm names it. It stands before them.
+def net : Topology 4 4 := ring_4 plain
+def chain : (A : Type) -> (B : Type) -> (A -> B) -> (A -> A) -> A -> B :=
+  fun (A : Type) => fun (B : Type) => fun (f : A -> B) => fun (h : A -> A) => fun (x : A) => f (h x)
+def twice (w : Size) : F -> F := fun (u : F) => times Field u u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : F := chain F F (fun (b : F) => select x {b, times Field b b, b, b}) (twice 1) (nth (nth s 0) 0) in
+  true

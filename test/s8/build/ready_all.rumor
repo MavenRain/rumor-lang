@@ -1,0 +1,66 @@
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/graph.rumor" (Edge)
+import "../../../std/peers.rumor" (Mesh, Known, Peer)
+import "../../../std/lossy.rumor" (ready_at)
+-- The answers of `ready` with 4 edges and 2 messages: for each subscription, each edge and each mesh, and for a mesh that is `over`.
+-- The right sides are written by hand. The test of the artifact reads its wanted numbers from them.
+
+-- An edge has no key, a closed key or an open key.
+def Key : Type := Option Bool
+def Row : Type := List 3 Bool
+def Square : Type := List 3 Row
+def Cube : Type := List 3 Square
+def Meshes : Type := List 3 Cube
+def r : Bool -> Bool -> Bool -> Row := fun (x : Bool) => fun (y : Bool) => fun (z : Bool) => cons x (cons y (cons z nil))
+def q : Row -> Row -> Row -> Square := fun (x : Row) => fun (y : Row) => fun (z : Row) => cons x (cons y (cons z nil))
+def c : Square -> Square -> Square -> Cube := fun (x : Square) => fun (y : Square) => fun (z : Square) => cons x (cons y (cons z nil))
+def w : Cube -> Cube -> Cube -> Meshes := fun (x : Cube) => fun (y : Cube) => fun (z : Cube) => cons x (cons y (cons z nil))
+def rows : (Key -> Bool) -> Row := fun (f : Key -> Bool) => r (f none) (f (some false)) (f (some true))
+def squares : (Key -> Row) -> Square := fun (f : Key -> Row) => q (f none) (f (some false)) (f (some true))
+def cubes : (Key -> Square) -> Cube := fun (f : Key -> Square) => c (f none) (f (some false)) (f (some true))
+def meshes : (Key -> Cube) -> Meshes := fun (f : Key -> Cube) => w (f none) (f (some false)) (f (some true))
+def keyed : Edge 4 -> Key -> Mesh 4 -> Mesh 4 := fun (x : Edge 4) => fun (key : Key) => fun (M : Mesh 4) => select key {M, put x false M, put x true M}
+def mesh_by : Key -> Key -> Key -> Key -> Mesh 4 := fun (k_0 : Key) => fun (k_1 : Key) => fun (k_2 : Key) => fun (k_3 : Key) => keyed 0 k_0 (keyed 1 k_1 (keyed 2 k_2 (keyed 3 k_3 blank)))
+def peer_by : Bool -> Known 1 2 -> Seed -> Mesh 4 -> Peer 4 1 2 := fun (sub : Bool) => fun (K : Known 1 2) => fun (s : Seed) => fun (M : Mesh 4) => pair K (pair sub (pair M s))
+-- The key of edge 3 changes first, and the last answer is for `over`.
+def Answers : Type := Known 1 2 -> Seed -> Product Meshes Bool
+def answers : Bool -> Edge 4 -> Answers := fun (sub : Bool) => fun (x : Edge 4) => fun (K : Known 1 2) => fun (s : Seed) =>
+  pair (meshes (fun (k_0 : Key) => cubes (fun (k_1 : Key) => squares (fun (k_2 : Key) => rows (fun (k_3 : Key) => ready_at 4 1 2 x (peer_by sub K s (mesh_by k_0 k_1 k_2 k_3)))))))
+    (ready_at 4 1 2 x (peer_by sub K s over))
+def o : Bool := false
+def i : Bool := true
+
+-- Without the subscription no edge is ready.
+law sub_0_edge_0 : Path Answers (answers false 0) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))) o) := refl
+law sub_0_edge_1 : Path Answers (answers false 1) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))) o) := refl
+law sub_0_edge_2 : Path Answers (answers false 2) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))) o) := refl
+law sub_0_edge_3 : Path Answers (answers false 3) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))) o) := refl
+-- With it an edge is ready when its key is open. A mesh that is `over` has no key.
+law sub_1_edge_0 : Path Answers (answers true 0) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)))
+  (c (q (r i i i) (r i i i) (r i i i)) (q (r i i i) (r i i i) (r i i i)) (q (r i i i) (r i i i) (r i i i)))) o) := refl
+law sub_1_edge_1 : Path Answers (answers true 1) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r i i i) (r i i i) (r i i i)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r i i i) (r i i i) (r i i i)))
+  (c (q (r o o o) (r o o o) (r o o o)) (q (r o o o) (r o o o) (r o o o)) (q (r i i i) (r i i i) (r i i i)))) o) := refl
+law sub_1_edge_2 : Path Answers (answers true 2) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)))
+  (c (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)))
+  (c (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)) (q (r o o o) (r o o o) (r i i i)))) o) := refl
+law sub_1_edge_3 : Path Answers (answers true 3) (fun (K : Known 1 2) => fun (s : Seed) => pair (w
+  (c (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)))
+  (c (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)))
+  (c (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)) (q (r o o i) (r o o i) (r o o i)))) o) := refl

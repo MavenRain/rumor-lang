@@ -1,0 +1,10 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Table)
+import "../../../std/entry.rumor" (Ready)
+-- The operands are vectors of rows with 2 cells each: the second operand starts at the cell 4, not 2.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let m : Table 4 2 := concat s s in
+  true

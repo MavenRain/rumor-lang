@@ -1,0 +1,22 @@
+const draws 2 256 { 5 7 }
+state span 2 256
+work left 2 256
+work right 2 256
+out sent 2 256
+fun add ( left ) ( right ) {
+  for x4 < 2 {
+    right[x4] := (left[x4] + draws[x4]) % 257
+  }
+}
+entry send tests ( ) {
+  let x3 = span[0]
+  for x1 < 2 {
+    left[x1] := (x3 * span[x1]) % 257
+  }
+  call add
+  for x2 < 2 {
+    sent[x2] := right[x2]
+  }
+  span[0] := x3
+  span[1] := 3
+}

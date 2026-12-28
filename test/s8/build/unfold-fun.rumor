@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A definition with two places is a `fun`. A definition with one place is not.
+def net : Topology 4 4 := ring_4 plain
+def add_one : F -> F := fun (a : F) => times Field a 1
+def half : F -> F := fun (a : F) => repeat 129 a
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let u : F := add_one (nth (nth s 0) 0) in
+  let v : F := half (add_one u) in
+  let a : Vec 2 := repeat v (nth s 1) in
+  true

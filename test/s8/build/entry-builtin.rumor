@@ -1,0 +1,2 @@
+-- The checker accepts this file, but the type of `ready` is a built-in type with an argument.
+def ready : Option Bool := none

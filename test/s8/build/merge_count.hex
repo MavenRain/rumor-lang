@@ -1,0 +1,5 @@
+# The count of functions does not fit in 32 bits.
+00 61 73 6d 01 00 00 00
+01 08 02 60 00 00 60 00 01 7f
+03 05 80 80 80 80 10
+0a 01 00

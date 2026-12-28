@@ -1,0 +1,32 @@
+# One `send` with the seed 4092 4090 and span cells of 256.
+# The addresses are those of the artifact with all four entries, by hand from docs/IR.md.
+# The wanted numbers are the right side of the law `sent_max` in send_max.rumor.
+pages 1
+end 16609
+test send_max
+fill 16386 223 85
+poke 16368 2 256
+poke 16370 2 256
+poke 16372 2 256
+poke 16374 2 256
+poke 16376 1 1
+fill 16377 4 2
+poke 16381 1 0
+poke 16382 2 4092
+poke 16384 2 4090
+call send
+peek 16604 2
+peek 16606 2
+peek 16368 2
+peek 16370 2
+peek 16372 2
+peek 16374 2
+peek 16376 1
+peek 16377 1
+peek 16378 1
+peek 16379 1
+peek 16380 1
+peek 16381 1
+peek 16382 2
+peek 16384 2
+want 0 133 133 256 256 256 256 1 2 2 2 2 0 1552 1351

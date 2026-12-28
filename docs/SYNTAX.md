@@ -1323,7 +1323,7 @@ A diagnostic of an import has one of these positions:
 A wrong command line gives this usage line on stderr:
 
 ```text
-usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR
+usage: langc --version | langc [--db DB] check --json FILE | langc fmt [--check] FILE | langc [--db DB] hash FILE | langc [--db DB] add FILE | langc [--db DB] update FILE | langc [--db DB] rename MODULE.OLD NEW | langc [--db DB] query FORM ARG | langc [--db DB] export DIR | langc [--db DB] build --memory BYTES FILE FOLDER
 ```
 
 Exit 0 is success, 1 is a refusal and 2 is an IO or usage fault.

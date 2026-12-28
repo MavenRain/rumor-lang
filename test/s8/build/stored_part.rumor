@@ -1,0 +1,7 @@
+import "../../../std/coding.rumor" (Field, Vec)
+-- The items of the programs stored-*.rumor. Only items of this file name `fives`.
+def fives (w : Size) : Vec w := table (fun (i : Fin w) => 5)
+def mark : Vec 2 -> Vec 4 := fun (a : Vec 2) => concat (fives 2) a
+def again : Vec 2 -> Vec 4 := fun (a : Vec 2) => mark a
+def after : Vec 2 -> Vec 4 := fun (a : Vec 2) => concat a (fives 2)
+def beside (w : Size) : Vec w -> Product (Vec w) (Vec w) := fun (a : Vec w) => pair (fives w) a

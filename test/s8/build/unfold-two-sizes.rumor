@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- One definition with two sizes. Two uses are one constant only if both sizes are equal.
+def net : Topology 4 4 := ring_4 plain
+def fives (a : Size) (b : Size) : Table a b := table (fun (i : Fin a) => table (fun (j : Fin b) => 5))
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let a : Vec 4 := table (fun (i : Fin 4) => nth (nth (fives 4 4) i) x) in
+  let b : Vec 8 := table (fun (i : Fin 8) => nth (nth (fives 8 4) i) x) in
+  let c : Vec 2 := table (fun (j : Fin 2) => nth (nth (fives 4 2) x) j) in
+  true

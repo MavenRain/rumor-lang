@@ -1,0 +1,9 @@
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says)
+import "../../../std/entry.rumor" (Ready)
+-- The type of `send` is that of `Send 4 1 2` in other words.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Peer 4 1 2 -> Product (Word 2) (Peer 4 1 2) := says 4 1 2 draws_2 combined

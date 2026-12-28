@@ -1,0 +1,39 @@
+constant-over|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 4294967296 }
+constant-over-by-two|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 4294967297 }
+constant-over-64-bits|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 18446744073709551616 }
+max-over|IR_WIDTH|out r 1 4294967296 entry go tests ( ) { r[0] := 0 }
+max-over-by-two|IR_WIDTH|out r 1 4294967297 entry go tests ( ) { r[0] := 0 }
+max-over-64-bits|IR_WIDTH|out r 1 18446744073709551616 entry go tests ( ) { r[0] := 0 }
+cell-over-its-max|IR_RULE|const k 1 1 { 4294967297 }
+rest-by-large|IR_WIDTH|out r 1 1 entry go tests ( ) { r[0] := 1 % 4294967296 }
+rest-by-zero|IR_WIDTH|out r 1 1 entry go tests ( ) { r[0] := 1 % 0 }
+store-over|IR_WIDTH|out r 1 5 entry go tests ( ) { r[0] := 6 }
+store-over-in-fun|IR_WIDTH|out r 1 5 fun f ( ) ( ) { r[0] := 6 } entry go tests ( ) { call f }
+let-over|IR_WIDTH|out r 1 4 entry go tests ( ) { let x = 5 r[0] := x }
+turn-over|IR_WIDTH|out r 1 3 entry go tests ( ) { for x < 5 { r[0] := x } }
+load-over|IR_WIDTH|state s 1 5 out r 1 4 entry go tests ( ) { r[0] := s[0] }
+load-at-len|IR_WIDTH|state s 4 1 out r 1 1 entry go tests ( ) { r[0] := s[4] }
+load-at-turn|IR_WIDTH|state s 4 1 out r 1 1 entry go tests ( ) { for x < 5 { r[0] := s[x] } }
+load-in-index|IR_WIDTH|state s 4 1 state t 1 4 out r 1 1 entry go tests ( ) { r[0] := s[t[0]] }
+store-at-len|IR_WIDTH|state s 4 1 entry go tests ( ) { s[4] := 1 }
+store-at-turn|IR_WIDTH|state s 4 1 entry go tests ( ) { for x < 5 { s[x] := 1 } }
+sum-over|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 4294967295 + 1 }
+sum-over-below-rest|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := (4294967295 + 1) % 2 }
+sum-over-in-if|IR_WIDTH|entry go tests ( ) { if 4294967295 + 1 { } else { } }
+sum-over-of-loads|IR_WIDTH|state s 1 2147483648 out r 1 4294967295 entry go tests ( ) { r[0] := s[0] + s[0] }
+product-over|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 65536 * 65536 }
+product-over-more|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 65537 * 65537 }
+product-largest|IR_WIDTH|out r 1 4294967295 entry go tests ( ) { r[0] := 4294967295 * 4294967295 }
+minus-below-zero|IR_WIDTH|out r 1 9 entry go tests ( ) { for x < 7 { r[0] := 5 - x } }
+minus-most|IR_WIDTH|out r 1 4 entry go tests ( ) { for x < 2 { r[0] := 5 - x } }
+rest-most-small|IR_WIDTH|state s 1 3 out r 1 2 entry go tests ( ) { r[0] := s[0] % 10 }
+rest-most-large|IR_WIDTH|state s 1 20 out r 1 8 entry go tests ( ) { r[0] := s[0] % 10 }
+same-most|IR_WIDTH|state s 1 9 out r 1 0 entry go tests ( ) { r[0] := s[0] == 7 }
+turns-over|IR_LOOP|entry go tests ( ) { for x < 4097 { } }
+turns-over-32-bits|IR_LOOP|entry go tests ( ) { for x < 4294967297 { } }
+memory-over|MEM_OVER|state s 4294967297 255
+memory-over-2-bytes|MEM_OVER|state s 2147483649 256
+memory-over-4-bytes|MEM_OVER|state s 1073741825 65536
+memory-over-by-space|MEM_OVER|state s 1 1 state t 2147483648 256
+memory-over-64-bits|MEM_OVER|state s 4611686018427387904 65536
+memory-over-highest|MEM_OVER|state s 18446744073709551616 65536

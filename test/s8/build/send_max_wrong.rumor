@@ -1,0 +1,5 @@
+import "entry.rumor" (send)
+import "once.rumor" (row, Known_rest, Sent)
+import "send_max.rumor" (filled_at)
+-- Control: seed_a is 1553, not 1552. The checker must refuse this with PATH_BOUNDARY.
+law sent_wrong : Path Sent (fun (o : Known_rest) => send (filled_at (pair 4092 4090) o)) (fun (o : Known_rest) => pair (row 133 133) (filled_at (pair 1553 1351) o)) := refl

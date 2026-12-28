@@ -1,0 +1,10 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Table, Vec)
+import "../../../std/entry.rumor" (Ready)
+-- The calculated index of an operand belongs to its copy, after the store of the other operand.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : Table 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => nth (nth (second (first p)) 0) 1)) in
+  let a : Vec 8 := concat (nth t (select x {1, 0, 3, 2})) (table (fun (j : Fin 4) => nth (nth (second (first p)) 0) 0)) in
+  true

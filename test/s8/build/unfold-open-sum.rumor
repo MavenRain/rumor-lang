@@ -1,0 +1,2 @@
+-- `inl a` where the type of `a` is an argument. The checker refuses the type `Sum A A`.
+def left : (A : Type) -> A -> Sum A A := fun (A : Type) => fun (a : A) => inl a

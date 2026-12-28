@@ -1,0 +1,16 @@
+port-ready-missing refused IR_ENTRY ready 0 0
+port-ready-wrapped refused IR_ENTRY ready 0 0
+port-receive-builtin refused IR_ENTRY receive 0 0
+port-receive-generation refused IR_ENTRY receive 0 0
+port-receive-messages refused IR_ENTRY receive 0 0
+port-receive-missing refused IR_ENTRY receive 0 0
+port-receive-sizes refused IR_ENTRY receive 0 0
+port-receive-wrapped refused IR_ENTRY receive 0 0
+port-receive-written refused IR_ENTRY receive 0 0
+port-send-builtin refused IR_ENTRY send 0 0
+port-send-edges refused IR_ENTRY send 0 0
+port-send-generation refused IR_ENTRY send 0 0
+port-send-missing refused IR_ENTRY send 0 0
+port-send-sizes refused IR_ENTRY send 0 0
+port-send-wrapped refused IR_ENTRY send 0 0
+port-send-written refused IR_ENTRY send 0 0

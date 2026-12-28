@@ -1,0 +1,57 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 1 1
+work w2 1 3
+work w3 1 1
+work w4 1 3
+work w5 1 1
+work w6 1 1
+work w7 1 1
+work w8 1 3
+work w9 1 1
+work w10 1 1
+work w11 1 3
+work w12 1 1
+work w13 1 3
+work w14 1 1
+work w15 1 1
+work w16 2 256
+work w17 1 1
+work w18 2 256
+work w19 1 1
+work w20 1 256
+work w21 1 1
+in edge 1 3
+out answer 1 1
+entry ready tests ( edge ) {
+  w1[0] := 1
+  w2[0] := edge[0]
+  w3[0] := 0
+  w4[0] := 0
+  w5[0] := 0
+  w6[0] := 1
+  w7[0] := 0
+  w8[0] := 0
+  w9[0] := 1
+  w10[0] := 1
+  w11[0] := edge[0]
+  w12[0] := w10[0]
+  w13[0] := w11[0]
+  w14[0] := 0
+  w15[0] := 1
+  for x1 < 2 {
+    w16[x1] := span[x1]
+  }
+  w17[0] := 0
+  for x2 < 2 {
+    w18[x2] := 0
+  }
+  w19[0] := 1
+  w20[0] := (span[1] + span[2]) % 257
+  w21[0] := 1
+  answer[0] := w21[0]
+}

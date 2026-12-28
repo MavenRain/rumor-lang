@@ -1,0 +1,5 @@
+import "peers-cells.rumor" (Unsent, seeded, Sent, Unread, spanned, Got, row, counted, one_row, unit)
+import "peers-ring-2.rumor" (send, receive)
+-- One `send` and one `receive` of a peer with 4 edges and 2 messages. All numbers on the right are calculated by hand.
+law sent_once : Path (Sent 4 2) (fun (o : Unsent 4 2) => send (seeded 4 2 counted (pair 1 1) o)) (fun (o : Unsent 4 2) => pair (row 92 238) (seeded 4 2 counted (pair 2961 3180) o)) := refl
+law received_once : Path (Got 4 2) (fun (o : Unread 4 2) => receive (row 5 20) (spanned 4 2 one_row o)) (fun (o : Unread 4 2) => pair 2 (spanned 4 2 unit o)) := refl

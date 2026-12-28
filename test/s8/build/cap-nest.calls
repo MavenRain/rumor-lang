@@ -1,0 +1,6 @@
+# 2 turns outside, 3 turns inside
+pages 1
+test each
+call one
+peek 0 4
+want 0 6

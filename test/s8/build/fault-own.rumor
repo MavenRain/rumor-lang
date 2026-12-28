@@ -1,0 +1,2 @@
+-- The checker refuses this file, because `true` is not a function.
+def ready : Bool -> Bool := true

@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- As unfold-level, in the loop of a different table: one time for each row.
+def net : Topology 4 4 := ring_4 plain
+def level (w : Size) : F -> Fin 2 -> F := fun (u : F) => fun (i : Fin 2) => u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Table 2 2 := table (fun (j : Fin 2) => table (level 1 (times Field (nth (nth s j) 0) (nth (nth s j) 1)))) in
+  true

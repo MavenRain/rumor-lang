@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The number of a `repeat` is one number, so it stays in the expression of the element. A `let` or a
+-- `select` in it is a need of the statement in the loop. It stands directly before this statement.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := repeat (let c : F := times Field (nth (nth s 0) 0) (nth (nth s 0) 1) in times Field c c) (nth s 1) in
+  let b : Vec 2 := repeat (let d : F := select x {1, 2, 3, 4} in d) (nth s 1) in
+  true

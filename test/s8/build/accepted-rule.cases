@@ -1,0 +1,17 @@
+empty|OK|entry go tests ( ) { }
+no-entry|OK|state s 1 1
+const|OK|const k 2 5 { 1 5 } out r 1 5 entry go tests ( ) { r[0] := k[0] }
+names-of-two-entries|OK|out r 1 9 entry one tests ( ) { let x = 1 r[0] := x } entry two tests ( ) { let x = 2 r[0] := x }
+let-in-braces|OK|out r 1 9 entry go tests ( ) { if 1 { let x = 1 r[0] := x } else { let y = 2 r[0] := y } }
+let-seen-in-braces|OK|out r 1 9 entry go tests ( ) { let x = 1 if x { r[0] := x } else { for y < 2 { r[0] := x } } }
+state-read-first|OK|state s 1 9 out r 1 9 entry go tests ( ) { r[0] := s[0] s[0] := 1 }
+work-stored-in-arm|OK|work w 1 9 out r 1 9 entry go tests ( ) { if 1 { w[0] := 1 } else { w[0] := 2 } r[0] := w[0] }
+tests-not-read|OK|in i 1 1 out r 1 1 entry go tests ( i ) { r[0] := 1 }
+tests-through-funs|OK|in i 1 1 out r 1 1 fun f ( ) ( ) { r[0] := i[0] } fun g ( ) ( ) { call f } entry go tests ( i ) { call g }
+call|OK|work a 2 9 work b 1 9 work q 2 9 out r 1 9 fun f ( a b ) ( q ) { q[0] := a[0] q[1] := b[0] } entry go tests ( ) { a[0] := 1 a[1] := 2 b[0] := 3 call f r[0] := q[0] }
+call-with-loops|OK|state s 2 9 work a 2 9 work b 1 9 work q 2 9 out r 2 9 fun f ( a b ) ( q ) { for x < 2 { q[x] := a[x] } q[1] := b[0] } entry go tests ( ) { let z = s[1] for x < 2 { a[x] := s[x] } b[0] := z call f for y < 2 { r[y] := q[y] } }
+call-in-loop|OK|work a 1 9 work q 1 9 out r 2 9 fun f ( a ) ( q ) { q[0] := a[0] } entry go tests ( ) { for x < 2 { a[0] := x call f r[x] := q[0] } }
+call-two-times|OK|work a 1 9 work q 1 9 work w 1 9 out r 1 9 fun f ( a ) ( q ) { q[0] := a[0] } entry go tests ( ) { a[0] := 1 call f w[0] := q[0] a[0] := w[0] call f r[0] := q[0] }
+call-from-fun|OK|work a 1 9 work q 1 9 work c 1 9 work d 1 9 out r 1 9 fun f ( a ) ( q ) { q[0] := a[0] } fun g ( c ) ( d ) { a[0] := c[0] call f d[0] := q[0] } entry go tests ( ) { c[0] := 1 call g r[0] := d[0] }
+object-memory|OK|work memory 1 9 out r 1 9 entry go tests ( ) { memory[0] := 1 r[0] := memory[0] }
+fun-memory|OK|out r 1 1 fun memory ( ) ( ) { r[0] := 1 } entry go tests ( ) { call memory }

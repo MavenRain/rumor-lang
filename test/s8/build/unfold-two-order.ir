@@ -1,0 +1,149 @@
+const k1 2 256 { 5 5 }
+const k2 2 256 { 7 7 }
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 2 256
+work w2 2 256
+work w3 2 256
+work w4 2 256
+work w5 2 256
+work w6 1 1
+work w7 2 256
+work w8 2 256
+work w9 2 256
+work w10 4 256
+work w11 1 1
+work w12 4 2
+work w13 1 1
+work w14 1 4092
+work w15 1 4090
+work w16 2 256
+work w17 2 256
+work w18 2 256
+work w19 1 2
+work w20 4 256
+work w21 1 1
+work w22 4 2
+work w23 1 1
+work w24 1 4092
+work w25 1 4090
+in edge 1 3
+in row 2 256
+out answer 1 1
+out sent 2 256
+out rank 1 2
+fun f1 ( w1 w2 ) ( w3 ) {
+  for x1 < 2 {
+    w3[x1] := (w1[x1] + w2[x1]) % 257
+  }
+}
+fun f2 ( w4 ) ( w5 ) {
+  for x1 < 2 {
+    w5[x1] := (3 * w4[x1]) % 257
+  }
+}
+entry ready tests ( edge ) {
+  w6[0] := 1
+  answer[0] := w6[0]
+}
+entry send tests ( ) {
+  for x1 < 2 {
+    w1[x1] := k1[x1]
+  }
+  for x2 < 2 {
+    w2[x2] := span[x2]
+  }
+  call f1
+  for x3 < 2 {
+    w7[x3] := w3[x3]
+  }
+  for x4 < 2 {
+    w1[x4] := w7[x4]
+  }
+  for x5 < 2 {
+    w2[x5] := span[2 + x5]
+  }
+  call f1
+  for x6 < 2 {
+    w8[x6] := w3[x6]
+  }
+  for x7 < 2 {
+    w9[x7] := w8[x7]
+  }
+  for x8 < 2 {
+    for x9 < 2 {
+      w10[x8 * 2 + x9] := span[x8 * 2 + x9]
+    }
+  }
+  w11[0] := sub[0]
+  for x10 < 4 {
+    w12[x10] := mesh[x10]
+  }
+  w13[0] := over[0]
+  w14[0] := seed_a[0]
+  w15[0] := seed_b[0]
+  for x11 < 2 {
+    sent[x11] := w9[x11]
+  }
+  for x12 < 2 {
+    for x13 < 2 {
+      span[x12 * 2 + x13] := w10[x12 * 2 + x13]
+    }
+  }
+  sub[0] := w11[0]
+  for x14 < 4 {
+    mesh[x14] := w12[x14]
+  }
+  over[0] := w13[0]
+  seed_a[0] := w14[0]
+  seed_b[0] := w15[0]
+}
+entry receive tests ( row ) {
+  for x1 < 2 {
+    w4[x1] := row[x1]
+  }
+  call f2
+  for x2 < 2 {
+    w16[x2] := w5[x2]
+  }
+  for x3 < 2 {
+    w4[x3] := w16[x3]
+  }
+  call f2
+  for x4 < 2 {
+    w17[x4] := w5[x4]
+  }
+  for x5 < 2 {
+    w18[x5] := (k2[x5] + w17[x5]) % 257
+  }
+  w19[0] := 1
+  for x6 < 2 {
+    for x7 < 2 {
+      w20[x6 * 2 + x7] := span[x6 * 2 + x7]
+    }
+  }
+  w21[0] := sub[0]
+  for x8 < 4 {
+    w22[x8] := mesh[x8]
+  }
+  w23[0] := over[0]
+  w24[0] := seed_a[0]
+  w25[0] := seed_b[0]
+  rank[0] := w19[0]
+  for x9 < 2 {
+    for x10 < 2 {
+      span[x9 * 2 + x10] := w20[x9 * 2 + x10]
+    }
+  }
+  sub[0] := w21[0]
+  for x11 < 4 {
+    mesh[x11] := w22[x11]
+  }
+  over[0] := w23[0]
+  seed_a[0] := w24[0]
+  seed_b[0] := w25[0]
+}

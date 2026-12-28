@@ -1,0 +1,23 @@
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/peers.rumor" (Peer)
+import "entry.rumor" (send, receive)
+import "once.rumor" (row)
+import "run_4.rumor" (peer_at, whole, one_138, one_227, fresh, moved)
+import "run_4_seeds.rumor" (no_rows, one_237, one_136)
+-- Each step by the entries of the build file: the row, the sender after it, the rank and the receiver after it.
+-- The row that `receive` gets is the row that `send` gives in the same law.
+def Hop : Type := Product (Product (Word 2) (Peer 4 1 2)) (Product (Count 2) (Peer 4 1 2))
+law hop_1 : Path Hop (pair (send (peer_at whole (pair 1 1))) (receive (row 173 230) fresh)) (pair (pair (row 173 230) (peer_at whole moved)) (pair 1 (peer_at one_138 (pair 1 1)))) := refl
+law hop_2 : Path Hop (pair (send (peer_at whole moved)) (receive (row 216 202) fresh)) (pair (pair (row 216 202) (peer_at whole (pair 851 3720))) (pair 1 (peer_at one_227 (pair 1 1)))) := refl
+law hop_3 : Path Hop (pair (send (peer_at one_138 (pair 1 1))) (receive (row 173 230) fresh)) (pair (pair (row 173 230) (peer_at one_138 moved)) (pair 1 (peer_at one_138 (pair 1 1)))) := refl
+law hop_4 : Path Hop (pair (send (peer_at one_138 (pair 1 1))) (receive (row 173 230) (peer_at one_227 (pair 1 1)))) (pair (pair (row 173 230) (peer_at one_138 moved)) (pair 2 (peer_at whole (pair 1 1)))) := refl
+law seeds_1 : Path Hop (pair (send (peer_at whole (pair 1 2))) (receive (row 135 127) (peer_at no_rows (pair 2 3)))) (pair (pair (row 135 127) (peer_at whole (pair 2961 2049))) (pair 1 (peer_at one_237 (pair 2 3)))) := refl
+law seeds_2 : Path Hop (pair (send (peer_at whole (pair 2961 2049))) (receive (row 22 165) (peer_at no_rows (pair 4 5)))) (pair (pair (row 22 165) (peer_at whole (pair 851 2398))) (pair 1 (peer_at one_136 (pair 4 5)))) := refl
+law seeds_3 : Path Hop (pair (send (peer_at one_237 (pair 2 3))) (receive (row 49 48) (peer_at no_rows (pair 3 4)))) (pair (pair (row 49 48) (peer_at one_237 (pair 1619 918))) (pair 1 (peer_at one_237 (pair 3 4)))) := refl
+law seeds_4 : Path Hop (pair (send (peer_at one_237 (pair 3 4))) (receive (row 220 226) (peer_at one_136 (pair 4 5)))) (pair (pair (row 220 226) (peer_at one_237 (pair 277 3878))) (pair 2 (peer_at whole (pair 4 5)))) := refl
+
+-- The changed lists. `other`: the row of step 4 goes to peer 1. `changed`: the steps 1 and 2 are exchanged.
+law other_4 : Path Hop (pair (send (peer_at one_138 (pair 1 1))) (receive (row 173 230) (peer_at one_138 moved))) (pair (pair (row 173 230) (peer_at one_138 moved)) (pair 1 (peer_at one_138 moved))) := refl
+law changed_3 : Path Hop (pair (send (peer_at one_227 (pair 1 1))) (receive (row 173 207) fresh)) (pair (pair (row 173 207) (peer_at one_227 moved)) (pair 1 (peer_at one_227 (pair 1 1)))) := refl
+law changed_4 : Path Hop (pair (send (peer_at one_227 (pair 1 1))) (receive (row 173 207) (peer_at one_138 (pair 1 1)))) (pair (pair (row 173 207) (peer_at one_227 moved)) (pair 2 (peer_at whole (pair 1 1)))) := refl

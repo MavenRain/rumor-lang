@@ -4,6 +4,8 @@ BUILD := build
 LANGC := $(BUILD)/langc
 SOURCES :=src/main.c src/lex.c src/parse.c src/print.c src/kernel.c src/eval.c src/path.c src/compose.c src/finite.c src/count.c src/data.c src/monoid.c src/grid.c src/vector.c src/table.c src/set.c src/sha3.c src/identity.c src/load.c src/import.c src/stored.c src/store.c src/reuse.c src/family.c src/update.c src/query.c src/export.c
 HEADERS := src/syntax.h src/kernel.h src/finite.h src/sha3.h src/identity.h src/load.h src/store.h src/update.h src/query.h src/export.h src/gossip.h
+BUILD_SOURCES := $(addprefix src/build/,cells.c command.c forms.c ir.c lower.c ports.c tree.c unfold.c wasm.c)
+BUILD_HEADERS := $(addprefix src/build/,cells.h command.h ir.h lower.h tree.h wasm.h)
 
 S1 := $(BUILD)/s1
 S1_FORMS := $(patsubst test/s1/%.rumor,$(S1)/%.form,$(wildcard test/s1/*.rumor))
@@ -138,19 +140,23 @@ S5_FAMILY_NAMES := $(patsubst $(S5_FAMILY)/%.expected,%,$(wildcard $(S5_FAMILY)/
 S5_FAMILY_VALID := $(patsubst %,$(S5)/family-%.valid,$(filter-out $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 S5_FAMILY_REFUSED := $(patsubst %,$(S5)/family-%.refused,$(filter $(S5_FAMILY_ERRORS),$(S5_FAMILY_NAMES)))
 
-.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding s7-gossip s8-run clean
+# A failed link can leave an empty program, and an empty program has exit 0. So
+# the target of a failed rule is deleted.
+.DELETE_ON_ERROR:
+
+.PHONY: build check s0 s1 s2 s3 s4 s5 s5-quot s5-packet s5-family strings-store s6-mod s6-store s6-coding s7-gossip s8-run s8-bare s8-ir-rule s8-ir-width s8-ir-text s8-wasm s8-tree s8-cells s8-ready s8-ports s8-forms s8-stored clean
 
 build: $(LANGC)
 
-$(LANGC): $(SOURCES) $(HEADERS)
+$(LANGC): $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS)
 	mkdir -p $(BUILD)
-	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES) -lsqlite3
+	$(TCC) $(CFLAGS) -o $(LANGC) $(SOURCES) $(BUILD_SOURCES) -lsqlite3
 
-$(ITEM_LANGC): $(SOURCES) $(HEADERS) Makefile
+$(ITEM_LANGC): $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile
 	mkdir -p $(BUILD)
-	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
+	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) $(BUILD_SOURCES) -lsqlite3
 
-check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding s7-gossip
+check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding s7-gossip s8-run s8-ir-text s8-ir-rule s8-ir-width s8-wasm s8-bare s8-ready s8-cells s8-tree s8-unfold s8-forms s8-stored s8-ports s8-peer s8-command s8-peers s8-merged
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -400,8 +406,8 @@ $(S4)/refused.ok: test/s4/refused.rumor test/s4/refused.stderr test/s1/fmt-io.ex
 	cmp $@.err test/s1/fmt-io.expected
 	touch $@
 
-$(S4)/stderr: test/s4/stderr.c $(SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/main.c,$(SOURCES)) -lsqlite3
+$(S4)/stderr: test/s4/stderr.c $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/main.c,$(SOURCES)) $(BUILD_SOURCES) -lsqlite3
 
 # Names with LF, CR, TAB, DEL and a backslash. The lines come from the
 # program, a refused file, an absent file, an absent root and a store in an
@@ -1451,8 +1457,8 @@ $(S4)/store-damaged.ok:
 	$(s4_passed)
 	touch $@
 
-$(S4)/small: $(SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -DTOTAL_FUEL=$(TOTAL) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) -lsqlite3
+$(S4)/small: $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -DTOTAL_FUEL=$(TOTAL) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) $(BUILD_SOURCES) -lsqlite3
 
 # 24 laws fit in the total and 25 do not. The files half and together have 12
 # laws each and fit alone, but together imports half.
@@ -1778,8 +1784,8 @@ $(S4)/export-io.ok: $(wildcard test/s4/export/io.* test/s4/export/no-parent.*) t
 	touch $@
 
 # In this langc the calls of the export to the file system can fail.
-$(S4)/langc-faults: test/s4/export-faults.c $(SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) -lsqlite3
+$(S4)/langc-faults: test/s4/export-faults.c $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) $(BUILD_SOURCES) -lsqlite3
 
 # A folder that cannot be read to its end is not an empty folder.
 $(S4)/export-unread.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4/export/no-parent.*)
@@ -1791,8 +1797,8 @@ $(S4)/export-unread.ok: $(S4)/langc-faults $(S4)/export-io.ok $(wildcard test/s4
 	test -z "$$(ls -A $@.dir)"
 	touch $@
 
-$(S4)/langc-race: test/s4/export-race.c $(SOURCES) $(HEADERS) Makefile | $(S4)
-	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) -lsqlite3
+$(S4)/langc-race: test/s4/export-race.c $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile | $(S4)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/export.c,$(SOURCES)) $(BUILD_SOURCES) -lsqlite3
 
 # Another program makes the first file after the export made the folder. That
 # file stays as it was.
@@ -2224,7 +2230,7 @@ $(S7_QUERY)/many.ok: $(S7_QUERY)/edge.db $(S7_QUERY_IN)/many.cases $(S7_QUERY_IN
 	touch $@
 
 # The runs with loss: laws and refused programs, in the form of s7-gossip. The
-# scenes use the scene of S7. The target check does not start this one yet.
+# scenes use the scene of S7.
 S8_RUN := $(BUILD)/s8/run
 S8_RUN_IN := test/s8/run
 S8_RUN_FILES := $(wildcard $(S8_RUN_IN)/*.rumor)
@@ -2294,6 +2300,938 @@ $(S8_RUN)/laws.ok: $(S8_RUN_IN)/laws.expected $(S8_RUN_IN) $(S8_RUN_LAWS) Makefi
 
 $(S8_RUN)/refused.ok: $(S8_RUN_IN)/refused.expected $(S8_RUN_IN) $(S8_RUN_REFUSED) Makefile
 	$(call s8_counts,$(notdir $(S8_RUN_CASES)),refused,refused programs)
+
+# The checker in build/s8/bare has no file of src/build. The file none.c takes
+# the place of the command. An old file that calls or includes a new one does
+# not link or compile there. The rule of apart.ok looks for the words of TinyCC
+# in the two refusals, so TCC must be TinyCC for this target.
+S8_BUILD := $(BUILD)/s8/build
+S8_BUILD_IN := test/s8/build
+S8_BARE := $(BUILD)/s8/bare
+S8_BARE_SRC := $(S8_BARE)/src
+S8_BARE_REST := $(patsubst src/%,$(S8_BARE_SRC)/%,$(filter-out src/kernel.c,$(SOURCES))) $(S8_BARE_SRC)/none.c
+S8_BARE_LAWS := $(patsubst $(S8_RUN_IN)/%.rumor,$(S8_BARE)/%.same,$(S8_RUN_FILES))
+S8_BARE_CASES := $(patsubst $(S8_RUN_IN)/%.cases,$(S8_BARE)/%.same,$(S8_RUN_CASES))
+
+s8-bare: $(S8_BARE)/apart.ok $(S8_BARE_LAWS) $(S8_BARE_CASES)
+	@echo "s8 bare: ok, $(words $(S8_BARE_LAWS) $(S8_BARE_CASES)) files"
+
+$(S8_BARE)/langc: $(SOURCES) $(HEADERS) $(S8_BUILD_IN)/none.c $(S8_BUILD_IN)/bare.h
+	rm -rf $(S8_BARE_SRC)
+	mkdir -p $(S8_BARE_SRC)/build
+	cp $(SOURCES) $(HEADERS) $(S8_BUILD_IN)/none.c $(S8_BARE_SRC)
+	cp $(S8_BUILD_IN)/bare.h $(S8_BARE_SRC)/build/command.h
+	$(TCC) $(CFLAGS) -o $@ $(S8_BARE_SRC)/kernel.c $(S8_BARE_REST) -lsqlite3
+
+$(S8_BARE)/apart.ok: $(S8_BARE)/langc Makefile
+	{ cat $(S8_BARE_SRC)/kernel.c; printf 'int lower(void);\nint reach(void);\nint reach(void) { return lower(); }\n'; } > $(S8_BARE)/calls.c
+	{ printf '#include "build/ir.h"\n'; cat $(S8_BARE_SRC)/kernel.c; } > $(S8_BARE)/includes.c
+	! $(TCC) $(CFLAGS) -I$(S8_BARE_SRC) -o $(S8_BARE)/control $(S8_BARE)/calls.c $(S8_BARE_REST) -lsqlite3 2> $@.calls
+	grep -q "unresolved reference to '_*lower'" $@.calls
+	! $(TCC) $(CFLAGS) -I$(S8_BARE_SRC) -o $(S8_BARE)/control $(S8_BARE)/includes.c $(S8_BARE_REST) -lsqlite3 2> $@.includes
+	grep -q "include file 'build/ir.h' not found" $@.includes
+	touch $@
+
+# Both checkers give the same stdout, stderr and exit code.
+define s8_same
+{ $(LANGC) check --json $(1) > $@.json 2> $@.err; echo $$? >> $@.json; \
+$(S8_BARE)/langc check --json $(1) > $@.bare.json 2> $@.bare.err; echo $$? >> $@.bare.json; \
+cmp $@.json $@.bare.json && cmp $@.err $@.bare.err; }
+endef
+
+$(S8_BARE_LAWS): $(S8_BARE)/%.same: $(S8_RUN_IN)/%.rumor $(S8_RUN_USES) $(LANGC) $(S8_BARE)/langc
+	@$(call s8_same,$<)
+	@touch $@
+
+# Each program is written in build/s8/bare, and its imports start there.
+$(S8_BARE_CASES): $(S8_BARE)/%.same: $(S8_RUN_IN)/%.cases $(S8_RUN_USES) $(LANGC) $(S8_BARE)/langc
+	@all=0; while IFS= read -r row || test -n "$$row"; do \
+		row=$${row#*|}; all=$$((all + 1)); \
+		printf '%b\n' "$${row#*|}" > $@.rumor; \
+		$(call s8_same,$@.rumor) || exit 1; \
+	done < $<; \
+	test $$all -gt 0
+	@touch $@
+
+$(S8_BUILD):
+	mkdir -p $@
+
+$(S8_BUILD)/ir_cases: $(S8_BUILD_IN)/ir_cases.c $(S8_BUILD_IN)/ir_read.c $(S8_BUILD_IN)/ir_read.h src/build/ir.c src/build/ir.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/ir_cases.c $(S8_BUILD_IN)/ir_read.c src/build/ir.c
+
+s8-ir-rule: $(S8_BUILD)/ir_cases
+	$< rows $(S8_BUILD_IN)/refused-rule.cases $(S8_BUILD_IN)/accepted-rule.cases
+	$< text $(S8_BUILD_IN)/ready.ir
+	@echo "s8 ir-rule: ok"
+
+$(S8_BUILD)/ir_caps: $(S8_BUILD_IN)/ir_caps.c $(S8_BUILD_IN)/ir_read.c $(S8_BUILD_IN)/ir_read.h src/build/ir.c src/build/ir.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/ir_caps.c $(S8_BUILD_IN)/ir_read.c src/build/ir.c
+
+s8-ir-width: $(S8_BUILD)/ir_cases $(S8_BUILD)/ir_caps
+	$< rows $(S8_BUILD_IN)/refused-width.cases $(S8_BUILD_IN)/accepted-width.cases
+	$(S8_BUILD)/ir_caps $(S8_BUILD_IN)/ready.ir
+	@echo "s8 ir-width: ok"
+
+$(S8_BUILD)/ir_again: $(S8_BUILD_IN)/ir_again.c $(S8_BUILD_IN)/ir_read.c $(S8_BUILD_IN)/ir_read.h src/build/ir.c src/build/ir_text.c src/build/ir.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/ir_again.c $(S8_BUILD_IN)/ir_read.c src/build/ir.c src/build/ir_text.c
+
+# Each of these files is in the form of the printer.
+S8_TEXTS := ready after print peer
+
+$(S8_TEXTS:%=$(S8_BUILD)/%.text): $(S8_BUILD)/%.text: $(S8_BUILD_IN)/%.ir $(S8_BUILD)/ir_again
+	$(S8_BUILD)/ir_again $< > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+s8-ir-text: $(S8_TEXTS:%=$(S8_BUILD)/%.text)
+	@echo "s8 ir-text: ok"
+
+# Two programs that are the same but for the names that the lowering selects.
+$(S8_BUILD)/ir_same: $(S8_BUILD_IN)/ir_same.c $(S8_BUILD_IN)/ir_read.c $(S8_BUILD_IN)/ir_read.h src/build/ir.c src/build/ir_text.c src/build/ir.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/ir_same.c $(S8_BUILD_IN)/ir_read.c src/build/ir.c src/build/ir_text.c
+
+# The controls: other names are the same program. One other number, two exchanged
+# statements or another port are a different one.
+S8_OTHERS := same-number same-exchanged same-port
+S8_COMPARED := $(patsubst %,$(S8_BUILD)/%.ok,same-names same-reserved $(S8_OTHERS))
+$(S8_BUILD)/same-reserved.ok: $(S8_BUILD_IN)/same-reserved.ir $(S8_BUILD)/ir_same
+	$(S8_BUILD)/ir_same $< > $@.new
+	cmp $< $@.new
+	mv $@.new $@
+
+$(patsubst %,$(S8_BUILD)/%.names,same same-names $(S8_OTHERS)): $(S8_BUILD)/%.names: $(S8_BUILD_IN)/%.ir $(S8_BUILD)/ir_same
+	$(S8_BUILD)/ir_same $< > $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/same-names.ok: $(S8_BUILD)/same.names $(S8_BUILD)/same-names.names
+	cmp $^
+	touch $@
+
+$(S8_OTHERS:%=$(S8_BUILD)/%.ok): $(S8_BUILD)/%.ok: $(S8_BUILD)/same.names $(S8_BUILD)/%.names
+	cmp -s $^; test $$? -eq 1
+	touch $@
+
+# The two engines of the tests.
+WASMTIME ?= wasmtime
+WASM_INTERP ?= wasm-interp
+
+$(S8_BUILD)/artifact: $(S8_BUILD_IN)/artifact.c $(S8_BUILD_IN)/ir_read.c $(S8_BUILD_IN)/ir_read.h src/build/ir.c src/build/wasm.c src/build/ir.h src/build/wasm.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/artifact.c $(S8_BUILD_IN)/ir_read.c src/build/ir.c src/build/wasm.c
+
+$(S8_BUILD)/merge $(S8_BUILD)/engines: $(S8_BUILD)/%: $(S8_BUILD_IN)/%.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+# S8_HEX: the bytes of the artifact are compared with a file made by hand.
+# S8_CALLS: the artifact runs in both engines.
+# S8_CAPS: a program at one cap runs in both engines.
+S8_HEX := all bounds empty one page1 page2 ready wide
+S8_CALLS := all bounds one ready straight
+S8_CAPS := cap-bodies cap-bytes cap-locals cap-nest
+
+$(patsubst %,$(S8_BUILD)/%.wasm,$(sort $(S8_HEX) $(S8_CALLS))): $(S8_BUILD)/%.wasm: $(S8_BUILD_IN)/%.ir $(S8_BUILD)/artifact
+	$(S8_BUILD)/artifact write $< $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/wasm_caps: $(S8_BUILD_IN)/wasm_caps.c src/build/ir.c src/build/wasm.c src/build/ir.h src/build/wasm.h src/syntax.h src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/wasm_caps.c src/build/ir.c src/build/wasm.c
+
+$(S8_CAPS:%=$(S8_BUILD)/%.wasm): $(S8_BUILD)/cap-%.wasm: $(S8_BUILD)/wasm_caps
+	$(S8_BUILD)/wasm_caps $* $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/wasm_caps.refused: $(S8_BUILD)/wasm_caps
+	$(S8_BUILD)/wasm_caps refused
+	touch $@
+
+$(S8_HEX:%=$(S8_BUILD)/%.bytes): $(S8_BUILD)/%.bytes: $(S8_BUILD_IN)/%.hex $(S8_BUILD)/%.wasm
+	$(S8_BUILD)/artifact bytes $< $@.new
+	cmp $@.new $(S8_BUILD)/$*.wasm
+	mv $@.new $@
+
+$(patsubst %,$(S8_BUILD)/%.merged,$(S8_CALLS) $(S8_CAPS)): $(S8_BUILD)/%.merged: $(S8_BUILD)/%.wasm $(S8_BUILD_IN)/%.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/$*.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/$*.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The control: with one wrong number in the file, both engines must be wrong.
+$(S8_BUILD)/control.out: $(S8_BUILD)/ready.merged $(S8_BUILD_IN)/control.calls $(S8_BUILD_IN)/control.expected $(S8_BUILD)/engines
+	! $(S8_BUILD)/engines $(S8_BUILD)/ready.merged $(S8_BUILD_IN)/control.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.new
+	tail -n 1 $@.new | cmp - $(S8_BUILD_IN)/control.expected
+	mv $@.new $@
+
+# The reader needs one want line for each test, with at most 17 results.
+$(S8_BUILD)/engine_control: $(S8_BUILD_IN)/engine_control.c $(S8_BUILD_IN)/engines.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+S8_WANTS := $(patsubst %,$(S8_BUILD)/want-%.control,17 18 missing before twice next bad test indent spaces)
+$(S8_WANTS): EXIT := 2
+$(S8_WANTS): WHY := engines: expected a test and one want line with numbers
+$(S8_BUILD)/want-17.control $(S8_BUILD)/want-spaces.control: EXIT := 0
+$(S8_BUILD)/want-17.control $(S8_BUILD)/want-spaces.control: WHY := : 1 tests in 2 engines, 0 wrong
+$(S8_BUILD)/want-18.control: WHY := engines: more than 17 numbers
+$(S8_WANTS): $(S8_BUILD)/want-%.control: $(S8_BUILD_IN)/want_%.calls $(S8_BUILD)/engine_control
+	$(S8_BUILD)/engine_control $< $(EXIT) > $@.out 2> $@.err
+	cat $@.out $@.err | grep -q '$(WHY)'
+	touch $@
+
+S8_BAD_SECTIONS := $(patsubst %,$(S8_BUILD)/merge-%.control,short count export)
+$(S8_BAD_SECTIONS): CALLS := $(S8_BUILD_IN)/merged_end_at.calls
+$(S8_BAD_SECTIONS): WHY := a number in the artifact
+$(S8_BUILD)/merge-export.control: CALLS := $(S8_BUILD_IN)/one.calls
+$(S8_BUILD)/merge-export.control: WHY := a section of the artifact
+$(S8_BAD_SECTIONS): $(S8_BUILD)/merge-%.control: $(S8_BUILD_IN)/merge_%.hex $(S8_BUILD_IN)/merged_end_at.calls $(S8_BUILD_IN)/one.calls $(S8_BUILD)/artifact $(S8_BUILD)/merge
+	$(S8_BUILD)/artifact bytes $< $@.wasm
+	! $(S8_BUILD)/merge $@.wasm $(CALLS) $@.new 2> $@.err
+	echo "merge: $(WHY)" | cmp - $@.err
+	touch $@
+
+s8-wasm: $(S8_HEX:%=$(S8_BUILD)/%.bytes) $(patsubst %,$(S8_BUILD)/%.merged,$(S8_CALLS) $(S8_CAPS)) $(S8_BUILD)/wasm_caps.refused $(S8_BUILD)/control.out $(S8_WANTS) $(S8_BAD_SECTIONS)
+	"$(WASMTIME)" --version > $(S8_BUILD)/wasmtime.version
+	test "$$(cut -d ' ' -f 1,2 $(S8_BUILD)/wasmtime.version)" = "wasmtime 48.0.1"
+	"$(WASM_INTERP)" --version > $(S8_BUILD)/wasm-interp.version
+	test "$$(cat $(S8_BUILD)/wasm-interp.version)" = 1.0.39
+	@echo "s8 wasm: ok"
+
+# The tree of an item at fixed sizes, before and after the unfolding, and the
+# list of its definitions. Each expected text was made by hand.
+S8_TREE_C := $(filter-out src/main.c,$(SOURCES)) src/build/ir.c src/build/cells.c src/build/tree.c src/build/unfold.c
+S8_TREES := quiet.before zeros.before ready.before ready.after ready.list
+
+$(S8_BUILD)/tree_show: $(S8_BUILD_IN)/tree_show.c $(S8_TREE_C) $(HEADERS) src/build/cells.h src/build/tree.h src/build/ir.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/tree_show.c $(S8_TREE_C) -lsqlite3
+
+$(S8_BUILD)/tree-quiet.%: S8_TREE_OF := $(S8_BUILD_IN)/tree.rumor quiet 2
+$(S8_BUILD)/tree-zeros.%: S8_TREE_OF := std/coding.rumor zeros 2
+$(S8_BUILD)/tree-ready.%: S8_TREE_OF := std/lossy.rumor ready_at 4 1 2
+
+$(S8_TREES:%=$(S8_BUILD)/tree-%): $(S8_BUILD)/tree-%: $(S8_BUILD_IN)/tree-% $(S8_BUILD)/tree_show $(S8_BUILD_IN)/tree.rumor $(S7_STD)
+	$(S8_BUILD)/tree_show $(subst .,,$(suffix $@)) $(S8_TREE_OF) > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+s8-tree: $(S8_TREES:%=$(S8_BUILD)/tree-%)
+	@echo "s8 tree: ok"
+
+# The cells of types, compared with a file made by hand, and the types of the
+# entries of a peer in std/entry.rumor.
+S8_CELLS_C := $(filter-out src/main.c,$(SOURCES)) src/build/ir.c src/build/cells.c
+
+$(S8_BUILD)/cells_show: $(S8_BUILD_IN)/cells_show.c $(S8_CELLS_C) $(HEADERS) src/build/cells.h src/build/ir.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/cells_show.c $(S8_CELLS_C) -lsqlite3
+
+$(S8_BUILD)/cells.out: $(S8_BUILD_IN)/cells.expected $(S8_BUILD)/cells_show $(S8_BUILD_IN)/cells.rumor $(S7_STD)
+	$(S8_BUILD)/cells_show $(S8_BUILD_IN)/cells.rumor > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# Each file refused-entry-*.rumor has one wrong definition.
+$(S8_BUILD)/entry.ok: $(S8_BUILD_IN)/entry.rumor $(wildcard $(S8_BUILD_IN)/refused-entry-*.rumor) std/entry.rumor $(S7_STD) $(LANGC) | $(S8_BUILD)
+	$(LANGC) check --json $< > $@.json
+	for file in $(filter $(S8_BUILD_IN)/refused-entry-%,$^); do \
+		! $(LANGC) check --json $$file > $@.json 2> $@.err || exit 1; \
+		cat $@.json $@.err | grep -q '"TYPE_MISMATCH"' || exit 1; \
+	done
+	touch $@
+
+s8-cells: $(S8_BUILD)/cells.out $(S8_BUILD)/entry.ok
+	@echo "s8 cells: ok"
+
+# Each constant of src/build/ports.c is the hash of its item in std/entry.rumor.
+S8_PORTS := src/build/ports.c
+S8_LOWER_C := $(filter-out src/main.c,$(SOURCES)) $(BUILD_SOURCES) src/build/ir_text.c
+S8_LOWER_H := $(BUILD_HEADERS)
+
+$(S8_BUILD)/hashes.ok: $(S8_PORTS) std/entry.rumor $(S7_STD) $(LANGC) Makefile | $(S8_BUILD)
+	$(LANGC) hash std/entry.rumor > $@.entry
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Ready$$/#define READY_HASH "\1"/p' $@.entry > $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Send$$/#define SEND_HASH "\1"/p' $@.entry >> $@.want
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Receive$$/#define RECEIVE_HASH "\1"/p' $@.entry >> $@.want
+	grep -e 'define [A-Z]*_HASH' -e '[0-9A-Fa-f]\{64\}' $(S8_PORTS) > $@.got
+	cmp $@.want $@.got
+	touch $@
+
+$(S8_BUILD)/show: $(S8_BUILD_IN)/show.c $(S8_LOWER_C) $(HEADERS) $(S8_LOWER_H) | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/show.c $(S8_LOWER_C) -lsqlite3
+
+# The IR of the entry `ready`, compared with the text made by hand.
+$(S8_BUILD)/ready.shown: $(S8_BUILD_IN)/ready.ir $(S8_BUILD)/show $(S8_BUILD_IN)/entry.rumor std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show text $(S8_BUILD_IN)/entry.rumor 65536 > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# entry-*: `ready` does not have the type Ready. fault-*: the checker refuses
+# the file itself or its import, and the place of the fault is printed.
+S8_NO_ENTRY := $(patsubst %,$(S8_BUILD)/%.refused,entry-other entry-builtin entry-sizes entry-written fault-own fault-import)
+$(S8_NO_ENTRY): $(S8_BUILD)/%.refused: $(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/%.expected $(S8_BUILD_IN)/fault-own.rumor $(S8_BUILD)/show
+	$(S8_BUILD)/show text $< 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/$*.expected
+	mv $@.new $@
+
+# The answers of `ready` for each subscription, edge and mesh, and for a mesh that
+# is `over`: 656 calls in both engines. The wanted numbers are the right sides of
+# the laws in ready_all.rumor, and 108 of them are 1.
+$(S8_BUILD)/ready_all: $(S8_BUILD_IN)/ready_all.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+$(S8_BUILD)/ready_all.calls: $(S8_BUILD_IN)/ready_all.rumor $(S8_BUILD)/ready_all $(LANGC) $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/ready_all $< > $@.new
+	test "$$(grep -c '^want 0 1$$' $@.new)" = 108
+	mv $@.new $@
+
+$(S8_BUILD)/ready_all.wasm: $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/show $(S8_BUILD)/ready.bytes $(S7_STD) std/entry.rumor
+	$(S8_BUILD)/show wasm $< 65536 $@.new
+	cmp $@.new $(S8_BUILD)/ready.bytes
+	mv $@.new $@
+
+$(S8_BUILD)/ready_all.merged: $(S8_BUILD)/ready_all.wasm $(S8_BUILD)/ready_all.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD)/ready_all.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD)/ready_all.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The control: one law gets one wrong answer. The checker must refuse the file,
+# and both engines must be wrong for the number that comes from this answer.
+$(S8_BUILD)/ready_all.control: $(S8_BUILD)/ready_all.merged $(S8_BUILD_IN)/ready_all.rumor $(S8_BUILD)/ready_all $(S8_BUILD)/engines $(LANGC) $(S7_STD)
+	sed 's/^  (c (q (r i/  (c (q (r o/' $(S8_BUILD_IN)/ready_all.rumor > $@.rumor
+	test "$$(diff $@.rumor $(S8_BUILD_IN)/ready_all.rumor | grep -c '^<')" = 1
+	$(LANGC) check --json $@.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cat $@.json $@.err | grep -q '"PATH_BOUNDARY"'
+	$(S8_BUILD)/ready_all $@.rumor > $@.all
+	sed -n '/^test sub_1_edge_0_mesh_54$$/,/^want/p' $@.all > $@.calls
+	! $(S8_BUILD)/engines $(S8_BUILD)/ready_all.merged $@.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out | grep -q ': 1 tests in 2 engines, 2 wrong$$'
+	touch $@
+
+# Numbers in a body. The law in literal.rumor gives the wanted answers.
+$(S8_BUILD)/literal.wasm: $(S8_BUILD_IN)/literal.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show wasm $< 65536 $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/literal.merged: $(S8_BUILD)/literal.wasm $(S8_BUILD_IN)/literal.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/literal.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/literal.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+$(S8_BUILD)/lower_caps: $(S8_BUILD_IN)/lower_caps.c $(S8_LOWER_C) $(HEADERS) $(S8_LOWER_H) | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/build/lower.c,$(S8_LOWER_C)) -lsqlite3
+
+$(S8_BUILD)/lower_caps.ok: $(S8_BUILD)/lower_caps $(S8_BUILD_IN)/forms-pair.rumor $(S8_BUILD_IN)/literal.rumor $(S8_BUILD_IN)/unfold-fun.rumor std/entry.rumor $(S7_STD)
+	$< allocation $(S8_BUILD_IN)/literal.rumor
+	$< draft $(S8_BUILD_IN)/unfold-fun.rumor
+	$< final $(S8_BUILD_IN)/literal.rumor
+	$< final $(S8_BUILD_IN)/forms-pair.rumor
+	touch $@
+
+s8-ready: $(S8_BUILD)/hashes.ok $(S8_BUILD)/ready.shown $(S8_NO_ENTRY) $(S8_BUILD)/ready_all.merged $(S8_BUILD)/ready_all.control $(S8_BUILD)/literal.merged $(S8_BUILD)/lower_caps.ok
+	@echo "s8 ready: ok"
+
+# The ports of all entries and the entry `begin`. The text was made by hand.
+$(S8_BUILD)/begin.shown: $(S8_BUILD_IN)/begin.ir $(S8_BUILD)/show $(S8_BUILD_IN)/entry.rumor std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries begin text $(S8_BUILD_IN)/entry.rumor 65536 > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# port-NAME-*: the checker accepts the file, but the entry NAME is missing or does
+# not have its type, or its sizes are not those of `ready`.
+S8_NO_PORT := $(patsubst $(S8_BUILD_IN)/%.rumor,$(S8_BUILD)/%.refused,$(wildcard $(S8_BUILD_IN)/port-*.rumor))
+$(S8_NO_PORT): $(S8_BUILD)/%.refused: $(S8_BUILD_IN)/%.rumor $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	printf '%s ' $* > $@.new
+	$(S8_BUILD)/show entries ready,$(word 2,$(subst -, ,$*)) text $< 65536 > $@.out 2>> $@.new; test $$? -eq 1
+	grep '^$* ' $(S8_BUILD_IN)/ports.expected | cmp $@.new -
+	mv $@.new $@
+
+$(S8_BUILD)/ports.refused: $(S8_BUILD_IN)/ports.expected $(S8_NO_PORT)
+	cat $(sort $(S8_NO_PORT)) | cmp - $<
+	touch $@
+
+# Each cell of `begin` in both engines, and each cell one above its max.
+$(S8_BUILD)/begin.wasm: $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/show $(S7_STD) std/entry.rumor
+	$(S8_BUILD)/show entries begin wasm $< 65536 $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/begin.merged: $(S8_BUILD)/begin.wasm $(S8_BUILD_IN)/begin.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/begin.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/begin.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+s8-ports: $(S8_BUILD)/hashes.ok $(S8_BUILD)/begin.shown $(S8_BUILD)/begin.merged $(S8_BUILD)/renamed.shown $(S8_BUILD)/ports.refused
+	@echo "s8 ports: ok, $(words $(S8_NO_PORT)) refused files"
+
+# The full text of `receive`, made by hand. Both programs are printed with new
+# names for const, work, functions and locals, so only these names can differ.
+$(S8_BUILD)/receive.shown: $(S8_BUILD_IN)/receive.ir $(S8_BUILD)/show $(S8_BUILD)/ir_same $(S8_BUILD_IN)/entry.rumor std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries ready,receive text $(S8_BUILD_IN)/entry.rumor 65536 > $@.ir
+	$(S8_BUILD)/ir_same $@.ir > $@.new
+	$(S8_BUILD)/ir_same $< > $@.names
+	cmp $@.new $@.names
+	mv $@.new $@
+
+# The same for the full text of the three entries `ready`, `send` and `receive`.
+$(S8_BUILD)/peer.shown: $(S8_BUILD_IN)/peer.ir $(S8_BUILD)/show $(S8_BUILD)/ir_same $(S8_BUILD_IN)/entry.rumor std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries ready,send,receive text $(S8_BUILD_IN)/entry.rumor 65536 > $@.ir
+	$(S8_BUILD)/ir_same $@.ir > $@.new
+	$(S8_BUILD)/ir_same $< > $@.names
+	cmp $@.new $@.names
+	mv $@.new $@
+
+# Each part of a result reads the old state. This `send` exchanges the two rows of
+# the span, and the law in the file gives the wanted numbers.
+$(S8_BUILD)/exchanged.wasm: $(S8_BUILD_IN)/exchanged.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show entries send wasm $< 65536 $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/exchanged.merged: $(S8_BUILD)/exchanged.wasm $(S8_BUILD_IN)/exchanged.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/exchanged.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/exchanged.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The control: with the rows 3 4 and 3 4 the checker must refuse the law, and both
+# engines must be wrong.
+$(S8_BUILD)/exchanged.control: $(S8_BUILD)/exchanged.merged $(S8_BUILD_IN)/exchanged.rumor $(S8_BUILD_IN)/exchanged.calls $(S8_BUILD)/engines $(LANGC) $(S7_STD)
+	sed 's/{select j {3, 4}, select j {1, 2}}/{select j {3, 4}, select j {3, 4}}/' $(S8_BUILD_IN)/exchanged.rumor > $@.rumor
+	sed 's/^want 0 1 2 3 4 1 2 /want 0 1 2 3 4 3 4 /' $(S8_BUILD_IN)/exchanged.calls > $@.calls
+	test "$$(diff $@.rumor $(S8_BUILD_IN)/exchanged.rumor | grep -c '^<')" = 1
+	test "$$(diff $@.calls $(S8_BUILD_IN)/exchanged.calls | grep -c '^<')" = 1
+	$(LANGC) check --json $@.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cat $@.json $@.err | grep -q '"PATH_BOUNDARY"'
+	! $(S8_BUILD)/engines $(S8_BUILD)/exchanged.merged $@.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out | grep -q ': 1 tests in 2 engines, 2 wrong$$'
+	touch $@
+
+# Each cell of the state after one `send` and after one `receive`, in both engines.
+$(S8_BUILD)/once.wasm: $(S8_BUILD_IN)/once.rumor $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show entries ready,send,receive wasm $(S8_BUILD_IN)/entry.rumor 65536 $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/once.merged: $(S8_BUILD)/once.wasm $(S8_BUILD_IN)/once.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/once.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/once.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The control: one cell of the state gets one wrong number, in the law and in the
+# calls. The checker must refuse the law, and both engines must be wrong one time.
+$(S8_BUILD)/once.control: $(S8_BUILD)/once.merged $(S8_BUILD_IN)/once.rumor $(S8_BUILD_IN)/once.calls $(S8_BUILD)/engines $(LANGC) $(S7_STD)
+	sed 's/2961 3180/2961 3181/' $(S8_BUILD_IN)/once.rumor > $@.rumor
+	sed 's/2961 3180/2961 3181/' $(S8_BUILD_IN)/once.calls > $@.calls
+	test "$$(diff $@.rumor $(S8_BUILD_IN)/once.rumor | grep -c '^<')" = 1
+	test "$$(diff $@.calls $(S8_BUILD_IN)/once.calls | grep -c '^<')" = 1
+	$(LANGC) check --json $@.rumor > $@.json 2> $@.err; test $$? -eq 1
+	cat $@.json $@.err | grep -q '"PATH_BOUNDARY"'
+	! $(S8_BUILD)/engines $(S8_BUILD)/once.merged $@.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out | grep -q ': 3 tests in 2 engines, 2 wrong$$'
+	touch $@
+
+.PHONY: s8-peer
+s8-peer: $(S8_COMPARED) $(S8_BUILD)/receive.shown $(S8_BUILD)/peer.shown $(S8_BUILD)/exchanged.merged $(S8_BUILD)/exchanged.control $(S8_BUILD)/once.merged $(S8_BUILD)/once.control
+	@echo "s8 peer: ok"
+
+# Four graphs with 2 and 4 messages. The checker accepts each build file and each
+# law of the tables, the cells and rank_4, and it refuses each control.
+S8_PEERS := $(patsubst %,peers-%,ring-2 grid-2 star-2 complete-2 ring-4 grid-4 star-4 complete-4)
+S8_PEERS_TABLES := $(patsubst %,peers-const-%,a-low a-high b-low b-high)
+S8_PEERS_CELLS := $(patsubst %,%-cells,$(S8_PEERS))
+S8_PEERS_LAWS := $(S8_PEERS_CELLS) peers-rank-4-values peers-const-cells $(S8_PEERS_TABLES)
+S8_PEERS_GOOD := $(patsubst %,$(S8_BUILD)/%.good,$(S8_PEERS) $(S8_PEERS_LAWS))
+S8_PEERS_NOT := $(patsubst %,$(S8_BUILD)/peers-x-%.not,ring-4-sent ring-4-got rank-4 const-cells grid-2-sent grid-4-got)
+
+$(S8_PEERS_GOOD): LAWS := 0
+$(patsubst %,$(S8_BUILD)/%.good,$(S8_PEERS_CELLS)): LAWS := 2
+$(S8_BUILD)/peers-ring-4-cells.good: LAWS := 6
+$(S8_BUILD)/peers-rank-4-values.good: LAWS := 1
+$(S8_BUILD)/peers-const-cells.good: LAWS := 1
+$(patsubst %,$(S8_BUILD)/%.good,$(S8_PEERS_TABLES)): LAWS := 8
+$(S8_PEERS_GOOD): $(S8_BUILD)/%.good: $(S8_BUILD_IN)/%.rumor $(LANGC) $(S7_STD) std/entry.rumor | $(S8_BUILD)
+	$(LANGC) check --json $< > $@.json
+	grep -q '"laws_discharged":$(LAWS),' $@.json
+	mv $@.json $@
+
+$(S8_PEERS_NOT): $(S8_BUILD)/%.not: $(S8_BUILD_IN)/%.rumor $(LANGC) $(S7_STD) std/entry.rumor | $(S8_BUILD)
+	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cat $@.json $@.err | grep -q '"PATH_BOUNDARY"'
+	mv $@.json $@
+
+# The files that the laws of the cells and the controls import.
+$(patsubst %,$(S8_BUILD)/%.good,$(S8_PEERS_CELLS)) $(S8_PEERS_NOT): $(S8_BUILD_IN)/peers-cells.rumor $(S8_BUILD_IN)/peers-ring-4-cells.rumor $(patsubst %,$(S8_BUILD_IN)/%.rumor,$(S8_PEERS))
+
+# The list of the functions of a ring with 4 messages, made by hand.
+$(S8_BUILD)/peers-ring-4.funs: $(S8_BUILD_IN)/peers-ring-4.funs $(S8_BUILD_IN)/peers-ring-4.rumor $(S8_BUILD)/show $(S8_BUILD)/ir_same std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries ready,send,receive text $(S8_BUILD_IN)/peers-ring-4.rumor 65536 > $@.ir
+	$(S8_BUILD)/ir_same $@.ir > $@.names
+	grep '^fun ' $@.names > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# The full text of a small `receive` with rank_4, made by hand.
+$(S8_BUILD)/peers-rank-4.shown: $(S8_BUILD_IN)/peers-rank-4.ir $(S8_BUILD_IN)/peers-rank-4.rumor $(S8_BUILD)/show $(S8_BUILD)/ir_same std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries receive text $(S8_BUILD_IN)/peers-rank-4.rumor 65536 > $@.ir
+	$(S8_BUILD)/ir_same $@.ir > $@.new
+	$(S8_BUILD)/ir_same $< > $@.names
+	cmp $@.new $@.names
+	mv $@.new $@
+
+# The two lines and each object with its address, made by hand.
+S8_PEERS_FULL := peers-ring-4 peers-grid-2
+$(patsubst %,$(S8_BUILD)/%.ok,$(S8_PEERS_FULL)): $(S8_BUILD)/%.ok: $(S8_BUILD)/topology_case $(S8_BUILD_IN)/%.json $(S8_BUILD_IN)/%.lines $(S8_BUILD_IN)/%.rumor $(LANGC) std/entry.rumor $(S7_STD)
+	rm -rf $(S8_BUILD)/$*
+	$(LANGC) build --memory 65536 $(S8_BUILD_IN)/$*.rumor $(S8_BUILD)/$* > $(S8_BUILD)/$*.lines
+	cmp $(S8_BUILD_IN)/$*.lines $(S8_BUILD)/$*.lines
+	$< $(S8_BUILD_IN)/$*.json $(S8_BUILD)/$*
+	touch $@
+
+# The other six build files, each with its two lines and the first rows of topology.json,
+# made by hand: the graph, the memory, the queues, the const and the state objects. Only
+# the hash compares the rows after them. peers-wires is a ring of 4 peers with a
+# different link, frame and queue on each edge, so exchanged edges are seen. It has no hash.
+S8_PEERS_OTHER := $(filter-out $(S8_PEERS_FULL),$(S8_PEERS)) peers-wires
+$(patsubst %,$(S8_BUILD)/%.ok,$(S8_PEERS_OTHER)): $(S8_BUILD)/%.ok: $(S8_BUILD)/topology_case $(S8_BUILD_IN)/%.start $(S8_BUILD_IN)/%.lines $(S8_BUILD_IN)/%.rumor $(LANGC) std/entry.rumor $(S7_STD)
+	rm -rf $(S8_BUILD)/$*
+	$(LANGC) build --memory 65536 $(S8_BUILD_IN)/$*.rumor $(S8_BUILD)/$* > $(S8_BUILD)/$*.lines
+	cmp $(S8_BUILD_IN)/$*.lines $(S8_BUILD)/$*.lines
+	$< start $(S8_BUILD_IN)/$*.start $(S8_BUILD)/$*
+	touch $@
+
+# Each cell of the two tables in the data section of the file is i % 257. The controls
+# want one more in the first and the last cell of each table. const_cells.out, made by
+# hand, has the one wrong cell of each control.
+$(S8_BUILD)/const_cells: $(S8_BUILD_IN)/const_cells.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+S8_PEERS_CONST := $(patsubst %,$(S8_BUILD)/%.const,$(S8_PEERS))
+$(S8_PEERS_CONST): $(S8_BUILD)/%.const: $(S8_BUILD)/const_cells $(S8_BUILD_IN)/const_cells.out $(S8_BUILD)/%.ok
+	for cell in 0 4092 4093 8183; do $< $(S8_BUILD)/$*/peer.wasm $$cell; test $$? -eq 1 || exit 1; done > $@.controls
+	cmp $(S8_BUILD_IN)/const_cells.out $@.controls
+	$< $(S8_BUILD)/$*/peer.wasm
+	touch $@
+
+# The same cells as both engines load them. The control has one wrong number. Each run
+# starts the engines 512 times, so s8-peers takes one graph with 2 and one with 4
+# messages. The other graphs have a target too.
+$(S8_BUILD)/peers-const.calls: $(S8_BUILD)/peers_calls
+	$< const > $@.new
+	mv $@.new $@
+
+S8_PEERS_LOADED := $(patsubst %,$(S8_BUILD)/%.loaded,$(S8_PEERS))
+$(S8_PEERS_LOADED): $(S8_BUILD)/%.loaded: $(S8_BUILD)/peers-const.calls $(S8_BUILD)/%.ok $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $(S8_BUILD)/$*/peer.wasm $< $@.new
+	$(S8_BUILD)/engines $@.new $< "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+$(S8_BUILD)/peers-const.control: $(S8_BUILD)/peers-const.calls $(S8_BUILD)/peers-ring-2.loaded $(S8_BUILD)/engines
+	sed '/^test const_255$$/,/^want/s/ 15401194$$/ 15401195/' $< > $@.calls
+	test "$$(diff $@.calls $< | grep -c '^<')" = 1
+	! $(S8_BUILD)/engines $(S8_BUILD)/peers-ring-2.loaded $@.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out | grep -q ': 256 tests in 2 engines, 2 wrong$$'
+	touch $@
+
+# The hashes of the 8 builds. They are recorded from a build, not made by hand: a
+# different hash shows a change, and an equal hash does not show that a file is right.
+$(S8_BUILD)/hashes: $(S8_BUILD_IN)/hashes.c src/sha3.c src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< src/sha3.c
+
+$(S8_BUILD)/peers.hashes: $(S8_BUILD)/hashes $(S8_BUILD_IN)/peers.hashes $(patsubst %,$(S8_BUILD)/%.ok,$(S8_PEERS))
+	$< $(S8_BUILD) $(S8_PEERS) > $@.new
+	grep -v '^#' $(S8_BUILD_IN)/peers.hashes | cmp - $@.new
+	mv $@.new $@
+
+# A ring with 4 messages: each `in` cell at its largest value and one above it, each
+# answer of `ready`, one `send` and two calls of `receive`. The other graphs: one `send`
+# and one `receive`. Each cell of the state is read after each call.
+$(S8_BUILD)/peers_calls: $(S8_BUILD_IN)/peers_calls.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+S8_PEERS_MERGED := $(patsubst %,$(S8_BUILD)/%.merged,$(S8_PEERS))
+$(S8_PEERS_MERGED): $(S8_BUILD)/%.merged: $(S8_BUILD)/peers_calls $(S8_BUILD)/%.ok $(S8_BUILD)/%-cells.good $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$< $* > $(S8_BUILD)/$*.calls
+	$(S8_BUILD)/merge $(S8_BUILD)/$*/peer.wasm $(S8_BUILD)/$*.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD)/$*.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The last of the 7 mesh cells in `in`: 3 is over its largest value, and 2 is good.
+$(S8_BUILD)/mesh-grid-2.merged: $(S8_BUILD_IN)/mesh-grid-2.calls $(S8_BUILD)/peers-grid-2.ok $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $(S8_BUILD)/peers-grid-2/peer.wasm $< $@.new
+	$(S8_BUILD)/engines $@.new $< "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+# The controls: with one wrong result for `send`, both engines must be wrong.
+S8_PEERS_CONTROLS := $(patsubst %,$(S8_BUILD)/%.control,$(S8_PEERS))
+$(S8_PEERS_CONTROLS): PEERS_TESTS := 2
+$(S8_BUILD)/peers-ring-4.control: PEERS_TESTS := 85
+$(S8_PEERS_CONTROLS): $(S8_BUILD)/%.control: $(S8_BUILD)/%.merged $(S8_BUILD)/engines
+	sed '/^test send_0$$/,/^want/s/^want 0 /want 1 /' $(S8_BUILD)/$*.calls > $@.calls
+	! $(S8_BUILD)/engines $< $@.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out | grep -q ': $(PEERS_TESTS) tests in 2 engines, 2 wrong$$'
+	touch $@
+
+.PHONY: s8-peers
+s8-peers: $(S8_PEERS_GOOD) $(S8_PEERS_NOT) $(S8_BUILD)/peers-ring-4.funs $(S8_BUILD)/peers-rank-4.shown $(S8_BUILD)/peers-ring-4.ok $(S8_BUILD)/peers-wires.ok $(S8_PEERS_MERGED) $(S8_BUILD)/mesh-grid-2.merged $(S8_PEERS_CONTROLS) $(S8_PEERS_CONST) $(S8_BUILD)/peers-ring-2.loaded $(S8_BUILD)/peers-ring-4.loaded $(S8_BUILD)/peers-const.control $(S8_BUILD)/peers.hashes
+	@echo "s8 peers: ok, $(words $(S8_PEERS_GOOD)) good files, $(words $(S8_PEERS_NOT)) controls"
+
+# The refusals of `langc build`, and the accepted runs beside them.
+$(S8_BUILD)/command_cases: $(S8_BUILD_IN)/command_cases.c src/sha3.c src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< src/sha3.c
+
+$(S8_BUILD)/command.ok: $(S8_BUILD)/command_cases $(S8_BUILD_IN)/command.cases $(S8_BUILD_IN)/entry.rumor $(wildcard $(S8_BUILD_IN)/command-*.rumor) $(S8_BUILD_IN)/fault-own.rumor $(LANGC) std/entry.rumor $(S7_STD)
+	rm -rf $(S8_BUILD)/command
+	mkdir $(S8_BUILD)/command
+	$< $(LANGC) $(S8_BUILD_IN)/command.cases $(S8_BUILD)/command
+	touch $@
+
+# The two lines and topology.json of a graph with 4 peers, both made by hand.
+$(S8_BUILD)/topology_case: $(S8_BUILD_IN)/topology_case.c src/sha3.c src/sha3.h | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< src/sha3.c
+
+$(S8_BUILD)/topology.ok: $(S8_BUILD)/topology_case $(S8_BUILD_IN)/topology-ring_4.json $(S8_BUILD_IN)/lines-ring_4.txt $(S8_BUILD_IN)/entry.rumor $(LANGC) std/entry.rumor $(S7_STD)
+	rm -rf $(S8_BUILD)/ring_4
+	$(LANGC) build --memory 65536 $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/ring_4 > $(S8_BUILD)/ring_4.lines
+	cmp $(S8_BUILD_IN)/lines-ring_4.txt $(S8_BUILD)/ring_4.lines
+	$< $(S8_BUILD_IN)/topology-ring_4.json $(S8_BUILD)/ring_4
+	touch $@
+
+# Equal bytes in a second run, and from a copy of the build file in a different folder.
+$(S8_BUILD)/same.ok: $(S8_BUILD)/topology.ok
+	rm -rf $(S8_BUILD)/ring_4-again $(S8_BUILD)/ring_4-moved
+	cp $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/entry-moved.rumor
+	$(LANGC) build --memory 65536 $(S8_BUILD_IN)/entry.rumor $(S8_BUILD)/ring_4-again > $(S8_BUILD)/ring_4-again.lines
+	$(LANGC) build --memory 65536 $(S8_BUILD)/entry-moved.rumor $(S8_BUILD)/ring_4-moved > $(S8_BUILD)/ring_4-moved.lines
+	diff -r $(S8_BUILD)/ring_4 $(S8_BUILD)/ring_4-again
+	diff -r $(S8_BUILD)/ring_4 $(S8_BUILD)/ring_4-moved
+	cmp $(S8_BUILD)/ring_4.lines $(S8_BUILD)/ring_4-again.lines
+	cmp $(S8_BUILD)/ring_4.lines $(S8_BUILD)/ring_4-moved.lines
+	touch $@
+
+$(S8_BUILD)/command_race: $(S8_BUILD_IN)/command_race.c $(S8_LOWER_C) $(HEADERS) $(S8_LOWER_H) | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -Isrc -o $@ $< $(filter-out src/build/command.c,$(S8_LOWER_C)) -lsqlite3
+
+.PHONY: s8-command
+s8-command: $(S8_BUILD)/command.ok $(S8_BUILD)/topology.ok $(S8_BUILD)/same.ok $(S8_BUILD)/command_race
+	$(S8_BUILD)/command_race
+	@echo "s8 command: ok"
+
+# The merged test module: the peer artifact of a ring with 4 peers and 2 messages, with
+# the calls of a run of 4 steps (one time with equal seeds, one time with different
+# seeds) or of one `send` from the largest seeds. The wanted cells are the right sides
+# of these laws. The checker accepts each law and refuses each control.
+S8_MERGED_LAWS := $(patsubst %,$(S8_BUILD)/%.good,run_4 run_4_seeds run_4_steps send_max)
+S8_MERGED_NOT := $(patsubst %,$(S8_BUILD)/%.not,run_4_cell run_4_list run_4_seeds_banks send_max_wrong)
+S8_MERGED_USES := $(patsubst %,$(S8_BUILD_IN)/%.rumor,run_4 run_4_seeds send_max entry once) $(wildcard $(S7_GOSSIP_IN)/*.rumor) $(S7_STD) $(LANGC)
+
+$(S8_MERGED_LAWS): LAWS := 2
+$(S8_BUILD)/run_4_steps.good: LAWS := 11
+$(S8_BUILD)/send_max.good: LAWS := 1
+$(S8_MERGED_LAWS): $(S8_BUILD)/%.good: $(S8_BUILD_IN)/%.rumor $(S8_MERGED_USES) | $(S8_BUILD)
+	$(LANGC) check --json $< > $@.json
+	grep -q '"laws_discharged":$(LAWS),' $@.json
+	mv $@.json $@
+
+$(S8_MERGED_NOT): $(S8_BUILD)/%.not: $(S8_BUILD_IN)/%.rumor $(S8_MERGED_USES) | $(S8_BUILD)
+	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	cat $@.json $@.err | grep -q '"PATH_BOUNDARY"'
+	mv $@.json $@
+
+$(S8_BUILD)/run_calls $(S8_BUILD)/compared: $(S8_BUILD)/%: $(S8_BUILD_IN)/%.c | $(S8_BUILD)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+# S8_MERGED_RUNS: both engines must give the wanted cells.
+# S8_MERGED_LISTS: the list of the steps is changed and the wanted cells are not, so
+# both engines must be wrong in the tests with the names in WRONG and in no other test.
+S8_MERGED_RUNS := equal-good seeds-good send_max
+S8_MERGED_LISTS := equal-peer equal-order seeds-peer seeds-order seeds-banks
+S8_MERGED_ALL := $(S8_MERGED_RUNS) $(S8_MERGED_LISTS)
+
+$(patsubst %,$(S8_BUILD)/merged-%.calls,$(filter-out send_max,$(S8_MERGED_ALL))): $(S8_BUILD)/merged-%.calls: $(S8_BUILD)/run_calls
+	$< $(subst -, ,$*) > $@.new
+	mv $@.new $@
+
+$(S8_BUILD)/merged-send_max.calls: $(S8_BUILD_IN)/send_max.calls | $(S8_BUILD)
+	cp $< $@
+
+$(S8_MERGED_ALL:%=$(S8_BUILD)/merged-%.wasm): $(S8_BUILD)/merged-%.wasm: $(S8_BUILD)/merged-%.calls $(S8_BUILD)/topology.ok $(S8_BUILD)/merge
+	grep -q "\"total\":$$(grep '^end ' $< | cut -c 5-)," $(S8_BUILD)/ring_4/topology.json
+	$(S8_BUILD)/merge $(S8_BUILD)/ring_4/peer.wasm $< $@.new
+	mv $@.new $@
+
+# The controls of the lines `end` and `bank` in merge.c. A bank at the end of the peer is
+# good. A bank below it, a range over it and a range that goes out of the bank are refused.
+S8_MERGED_ENDS := $(patsubst %,$(S8_BUILD)/merged-end-%.control,low over out before)
+$(S8_BUILD)/merged-end-before.control: WHY := an operation before the first test
+$(S8_BUILD)/merged-end-low.control: WHY := the place of the bank
+$(S8_BUILD)/merged-end-over.control: WHY := a range that is not in the peer and not in the bank
+$(S8_BUILD)/merged-end-out.control: WHY := a range that is not in the peer and not in the bank
+$(S8_MERGED_ENDS): $(S8_BUILD)/merged-end-%.control: $(S8_BUILD_IN)/merged_end_%.calls $(S8_BUILD)/topology.ok $(S8_BUILD)/merge
+	$(S8_BUILD)/merge $(S8_BUILD)/ring_4/peer.wasm $< $@.wasm 2> $@.err; test $$? -eq 1
+	grep -q '^merge: $(WHY)$$' $@.err
+	touch $@
+
+$(S8_BUILD)/merged-end-at.ran: $(S8_BUILD_IN)/merged_end_at.calls $(S8_BUILD)/topology.ok $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $(S8_BUILD)/ring_4/peer.wasm $< $@.wasm
+	$(S8_BUILD)/engines $@.wasm $< "$(WASMTIME)" "$(WASM_INTERP)"
+	touch $@
+
+# The functions and the data of the artifact are the first ones of the merged module.
+$(S8_MERGED_ALL:%=$(S8_BUILD)/merged-%.compared): $(S8_BUILD)/merged-%.compared: $(S8_BUILD)/merged-%.wasm $(S8_BUILD)/compared
+	$(S8_BUILD)/compared $(S8_BUILD)/ring_4/peer.wasm $< > $@.new
+	test "$$(grep -c '^good ' $@.new)" = 4
+	mv $@.new $@
+
+$(S8_MERGED_RUNS:%=$(S8_BUILD)/merged-%.ran): TESTS := 8
+$(S8_BUILD)/merged-send_max.ran: TESTS := 1
+$(S8_MERGED_RUNS:%=$(S8_BUILD)/merged-%.ran): $(S8_BUILD)/merged-%.ran: $(S8_BUILD)/merged-%.wasm $(S8_BUILD)/merged-%.compared $(S8_MERGED_LAWS) $(S8_BUILD)/engines
+	$(S8_BUILD)/engines $< $(S8_BUILD)/merged-$*.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.new || { cat $@.new; exit 1; }
+	tail -n 1 $@.new
+	tail -n 1 $@.new | grep -q ': $(TESTS) tests in 2 engines, 0 wrong$$'
+	mv $@.new $@
+
+$(S8_BUILD)/merged-equal-peer.refused: WRONG := frames peer_3
+$(S8_BUILD)/merged-equal-order.refused: WRONG := frames peer_1 peer_2
+$(S8_BUILD)/merged-seeds-peer.refused: WRONG := frames peer_3
+$(S8_BUILD)/merged-seeds-order.refused: WRONG := frames peer_1 peer_2
+$(S8_BUILD)/merged-seeds-banks.refused: WRONG := peer_1 peer_2
+$(S8_MERGED_LISTS:%=$(S8_BUILD)/merged-%.refused): $(S8_BUILD)/merged-%.refused: $(S8_BUILD)/merged-%.wasm $(S8_BUILD)/merged-%.compared $(S8_MERGED_LAWS) $(S8_BUILD)/engines
+	! $(S8_BUILD)/engines $< $(S8_BUILD)/merged-$*.calls "$(WASMTIME)" "$(WASM_INTERP)" > $@.out
+	tail -n 1 $@.out
+	tail -n 1 $@.out | grep -q ': 8 tests in 2 engines, '
+	for name in $(WRONG); do echo "--invoke $$name"; echo "--run-export=$$name"; done | sort > $@.want
+	grep '^wrong: ' $@.out | grep -E -o -e '--(invoke |run-export=)[a-z_0-9]+' | sort > $@.names
+	cmp $@.names $@.want
+	touch $@
+
+# The controls of `compared`: one other bit in the data, one other number in a function,
+# one more import, one other address of a segment, one other type of a function, and one
+# byte less. The last one has no good form, so its exit code is 2.
+S8_MERGED_CHANGED := $(patsubst %,$(S8_BUILD)/merged-%.control,data code import address type cut)
+$(S8_MERGED_CHANGED): EXIT := 1
+$(S8_BUILD)/merged-cut.control: EXIT := 2
+$(S8_BUILD)/merged-data.control: WHY := wrong data segments:
+$(S8_BUILD)/merged-code.control: WHY := wrong functions:
+$(S8_BUILD)/merged-import.control: WHY := wrong imports:
+$(S8_BUILD)/merged-address.control: WHY := wrong data segments:
+$(S8_BUILD)/merged-type.control: WHY := wrong functions:
+$(S8_BUILD)/merged-cut.control: WHY := a length goes over the end
+$(S8_MERGED_CHANGED): $(S8_BUILD)/merged-%.control: $(S8_BUILD)/merged-equal-good.wasm $(S8_BUILD)/merged-equal-good.compared $(S8_BUILD)/compared
+	$(S8_BUILD)/compared $(S8_BUILD)/ring_4/peer.wasm $< $* $@.wasm
+	$(S8_BUILD)/compared $(S8_BUILD)/ring_4/peer.wasm $@.wasm > $@.out 2> $@.err; test $$? -eq $(EXIT)
+	cat $@.out $@.err | grep -v '^good ' > $@.why
+	test "$$(wc -l < $@.why | tr -d ' ')" = 1
+	grep -q '$(WHY)' $@.why
+	touch $@
+
+# Only the artifact must have no custom section, so this control changes the artifact.
+$(S8_BUILD)/merged-custom.control: $(S8_BUILD)/merged-equal-good.wasm $(S8_BUILD)/merged-equal-good.compared $(S8_BUILD)/compared
+	$(S8_BUILD)/compared $(S8_BUILD)/ring_4/peer.wasm $(S8_BUILD)/ring_4/peer.wasm custom $@.wasm
+	$(S8_BUILD)/compared $@.wasm $< > $@.out; test $$? -eq 1
+	grep -v '^good ' $@.out > $@.why
+	test "$$(wc -l < $@.why | tr -d ' ')" = 1
+	grep -q '^wrong custom sections:' $@.why
+	touch $@
+
+# A segment of 11 bytes has a length that looks like the end of an address.
+$(S8_BUILD)/segment.control: $(S8_BUILD_IN)/segment.ir $(S8_BUILD_IN)/segment_moved.hex $(S8_BUILD)/artifact $(S8_BUILD)/compared
+	$(S8_BUILD)/artifact write $< $@.wasm
+	$(S8_BUILD)/artifact bytes $(S8_BUILD_IN)/segment_moved.hex $@.want
+	$(S8_BUILD)/compared $@.wasm $@.wasm address $@.new
+	cmp $@.want $@.new
+	touch $@
+
+# The second module has no second function whose type can change.
+$(S8_BUILD)/shorter.control: $(S8_BUILD)/all.wasm $(S8_BUILD)/one.wasm $(S8_BUILD)/compared
+	! $(S8_BUILD)/compared $< $(S8_BUILD)/one.wasm type $@.new 2> $@.err
+	echo "compared: $(S8_BUILD)/one.wasm: no function to change" | cmp - $@.err
+	touch $@
+
+S8_MERGED_CONTROLS := $(S8_MERGED_CHANGED) $(S8_BUILD)/merged-custom.control $(S8_MERGED_ENDS) $(S8_BUILD)/segment.control $(S8_BUILD)/shorter.control
+.PHONY: s8-merged
+s8-merged: $(S8_MERGED_LAWS) $(S8_MERGED_NOT) $(S8_MERGED_LISTS:%=$(S8_BUILD)/merged-%.refused) $(S8_MERGED_RUNS:%=$(S8_BUILD)/merged-%.ran) $(S8_MERGED_CONTROLS) $(S8_BUILD)/merged-end-at.ran
+	@echo "s8 merged: ok, $(words $(S8_MERGED_RUNS)) runs, $(words $(S8_MERGED_LISTS)) changed lists, $(words $(S8_MERGED_CONTROLS)) controls"
+
+# Items from the store. The same build file has its imports from files, from the
+# store and from both, and the IR is one text that was made by hand.
+S8_STORED := $(S8_BUILD)/stored
+S8_DB := $(S8_STORED)/a.db
+S8_ADDED := std/graph.rumor std/peers.rumor std/coding.rumor std/entry.rumor $(S8_BUILD_IN)/stored_part.rumor
+$(S8_DB): $(S8_ADDED) $(S7_STD) $(LANGC)
+	mkdir -p $(S8_STORED)
+	rm -f $@.new
+	for file in $(S8_ADDED); do $(LANGC) --db $@.new add $$file > $@.json || exit 1; done
+	mv $@.new $@
+# Only an import by hash can have a different name. The text is that of `ready`.
+$(S8_BUILD)/renamed.shown: $(S8_BUILD_IN)/ready.ir $(S8_BUILD)/show $(S8_BUILD_IN)/renamed.rumor $(S8_DB)
+	$(LANGC) --db $(S8_DB) check --json $(S8_BUILD_IN)/renamed.rumor > $@.json
+	$(S8_BUILD)/show text $(S8_BUILD_IN)/renamed.rumor 65536 $(S8_DB) > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+S8_SAME :=$(patsubst %,$(S8_STORED)/%.shown,stored-files stored-store stored-both stored-first)
+$(S8_SAME): $(S8_STORED)/%.shown: $(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/stored.ir $(S8_DB) $(S8_BUILD)/show
+	$(LANGC) --db $(S8_DB) check --json $< > $@.json
+	$(S8_BUILD)/show text $< 65536 $(S8_DB) > $@.new
+	cmp $@.new $(S8_BUILD_IN)/stored.ir
+	mv $@.new $@
+$(S8_BUILD)/stored_show: $(S8_BUILD_IN)/stored_show.c $(S8_BUILD)/show
+	$(TCC) $(CFLAGS) -Isrc -o $@ $(S8_BUILD_IN)/stored_show.c $(S8_LOWER_C) -lsqlite3
+# The row of `mark` changes after the check: another text, or no row.
+S8_NO_ROW := $(patsubst %,$(S8_STORED)/%.refused,stored-changed stored-gone)
+$(S8_NO_ROW): $(S8_STORED)/%.refused: $(S8_BUILD_IN)/%.sql $(S8_BUILD_IN)/stored-row.expected $(S8_BUILD_IN)/stored-store.rumor $(S8_DB) $(S8_BUILD)/stored_show
+	cp $(S8_DB) $@.db
+	$(S8_BUILD)/stored_show $(S8_BUILD_IN)/stored-store.rumor $@.db mark
+	$(S8_BUILD)/stored_show $(S8_BUILD_IN)/stored-store.rumor $@.db mark "$$(cat $<)" > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/stored-row.expected
+	mv $@.new $@
+# The whole store is taken away after the check, or a folder is in its place.
+S8_NO_STORE := $(patsubst %,$(S8_STORED)/%.refused,stored-away stored-folder)
+$(S8_STORED)/stored-away.refused: S8_HOW := -
+$(S8_STORED)/stored-folder.refused: S8_HOW := /
+$(S8_NO_STORE): $(S8_STORED)/%.refused: $(S8_BUILD_IN)/%.expected $(S8_BUILD_IN)/stored-store.rumor $(S8_DB) $(S8_BUILD)/stored_show
+	rm -rf $@.db
+	cp $(S8_DB) $@.db
+	$(S8_BUILD)/stored_show $(S8_BUILD_IN)/stored-store.rumor $@.db mark '$(S8_HOW)' > $@.out 2> $@.new; test $$? -eq 1
+	test ! -f $@.db
+	cmp $@.new $<
+	mv $@.new $@
+# The IR from the files and the IR from the store are the same bytes.
+$(S8_STORED)/same.ok: $(S8_STORED)/stored-files.shown $(S8_STORED)/stored-store.shown
+	cmp $^
+	touch $@
+s8-stored: $(S8_SAME) $(S8_NO_ROW) $(S8_NO_STORE) $(S8_STORED)/same.ok
+	@echo "s8 stored: ok, $(words $(S8_SAME) $(S8_NO_ROW) $(S8_NO_STORE)) files"
+
+# One body for each form of a vector and of arithmetic, with the text by hand.
+S8_FORMS := $(patsubst %,$(S8_BUILD)/%.shown,forms-table forms-concat forms-concat-both forms-concat-rows forms-concat-index forms-index forms-index-cell forms-index-nested forms-index-twice forms-index-other forms-index-let forms-index-base forms-index-row forms-index-power forms-index-concat forms-pick forms-power forms-power-one forms-scalar forms-repeat-let forms-cells forms-sums forms-number forms-zero forms-unit-select forms-unit-member forms-pair forms-pairs)
+S8_FORMS += $(S8_BUILD)/forms-empty.shown
+# The same for the order of calculation: section 7 of docs/IR.md, step 3.
+S8_UNFOLD := $(patsubst %,$(S8_BUILD)/%.shown,unfold-arguments unfold-pair unfold-places unfold-fewer unfold-starts unfold-capture unfold-unused unfold-direct unfold-none unfold-type unfold-written \
+  unfold-fun unfold-funs unfold-cells unfold-table unfold-parts unfold-order unfold-arms unfold-two unfold-index \
+  unfold-level unfold-level-let unfold-level-row unfold-type-argument unfold-type-proofs unfold-type-names unfold-proof-term unfold-proof-let \
+  unfold-two-sizes unfold-family unfold-chosen unfold-order-inner unfold-kept-call unfold-fun-table \
+  unfold-variable unfold-variable-twice unfold-variable-pair unfold-variable-fun unfold-variable-select unfold-variable-some \
+  unfold-const-users unfold-const-names unfold-const-cell unfold-const-one unfold-const-family unfold-const-later unfold-const-largest \
+  unfold-const-order unfold-const-unused unfold-const-fun unfold-const-list unfold-const-place unfold-const-draw \
+  unfold-two-entries unfold-two-order)
+$(S8_FORMS) $(S8_UNFOLD): $(S8_BUILD)/%.shown:$(S8_BUILD_IN)/%.ir $(S8_BUILD_IN)/%.rumor $(S8_BUILD)/show std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries $(S8_ENTRIES) text $(S8_BUILD_IN)/$*.rumor 65536 > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# The definitions of all entries are in one list, section 7 of docs/IR.md, step 3.
+$(S8_BUILD)/unfold-two-entries.shown $(S8_BUILD)/unfold-two-order.shown: S8_ENTRIES := ready,send,receive
+
+# The control: without `receive`, the same file has one place of use and no `fun`.
+$(S8_BUILD)/unfold-one-entry.shown: $(S8_BUILD_IN)/unfold-one-entry.ir $(S8_BUILD_IN)/unfold-two-entries.rumor $(S8_BUILD)/show std/entry.rumor $(S7_STD)
+	$(S8_BUILD)/show entries ready,send text $(S8_BUILD_IN)/unfold-two-entries.rumor 65536 > $@.new
+	cmp $@.new $<
+	mv $@.new $@
+
+# A form that is not lowered yet.
+S8_NO_FORMS := $(patsubst %,$(S8_BUILD)/%.refused,forms-only forms-union forms-put forms-fold forms-member)
+# A function that is left after step 3, with the full name of its definition.
+S8_NO_UNFOLD := $(patsubst %,$(S8_BUILD)/%.refused,unfold-left-a unfold-left-b unfold-cap-parts)
+# At the caps of a `call`: 64 objects in its arguments, 252 functions. Above them:
+# unfold-cap-parts and unfold-cap-funs. The numbers are by hand.
+S8_AT_CALLS := $(patsubst %,$(S8_BUILD)/%.passed,unfold-at-parts unfold-at-funs)
+# The checker refuses each type and each form with a type variable in a part. So
+# step 3 sees such a variable only as the whole type of a name, a `let` or a use.
+S8_NO_OPEN := $(patsubst %,$(S8_BUILD)/%.unchecked,unfold-open-some unfold-open-pair unfold-open-sum unfold-open-table unfold-open-select)
+$(S8_NO_OPEN): $(S8_BUILD)/%.unchecked: $(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/%.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json 2> $@.err; test $$? -eq 1
+	$(S8_BUILD)/show text $< 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/$*.expected
+	mv $@.new $@
+.PHONY: s8-unfold
+s8-unfold: $(S8_UNFOLD) $(S8_BUILD)/unfold-one-entry.shown $(S8_NO_UNFOLD) $(S8_NO_OPEN) $(S8_AT_CALLS) $(S8_BUILD)/unfold-cap-funs.refused
+	@echo "s8 unfold: ok"
+
+$(S8_BUILD)/unfold-at-parts.rumor: $(S8_BUILD_IN)/unfold-at-parts.rumor | $(S8_BUILD)
+	cp $< $@
+
+# The four functions that use them count too, so 248 and 249 others.
+$(S8_BUILD)/unfold-at-funs.rumor: S8_MANY := 248
+$(S8_BUILD)/unfold-cap-funs.rumor: S8_MANY := 249
+$(S8_BUILD)/unfold-at-funs.rumor $(S8_BUILD)/unfold-cap-funs.rumor: $(S8_BUILD_IN)/unfold-many.rumor Makefile | $(S8_BUILD)
+	awk -v n=$(S8_MANY) '/^def f1 / { for (i = 1; i <= n; i++) { s = $$0; sub(/f1/, "f" i, s); sub(/ a 1 /, " a " i " ", s); print s }; next } / f1 a / { part++; for (i = 1; i <= n; i++) { j = part > 2 ? n + 1 - i : i; if ((j > 124) == (part == 2 || part == 3)) { s = $$0; sub(/f1/, "f" j, s); print s } }; next } { print }' $< > $@.new
+	test "$$(grep -c '^def f' $@.new)" = $(S8_MANY)
+	mv $@.new $@
+
+$(S8_AT_CALLS): $(S8_BUILD)/%.passed: $(S8_BUILD)/%.rumor $(S8_BUILD_IN)/%.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show text $< 65536 > $@.ir
+	printf 'fun %s\ncall %s\nstore %s\n' "$$(grep -c '^fun ' $@.ir)" "$$(grep -c '^ *call ' $@.ir)" "$$(grep -c ' := ' $@.ir)" > $@.new
+	cmp $@.new $(S8_BUILD_IN)/$*.expected
+	mv $@.new $@
+
+$(S8_BUILD)/unfold-cap-funs.refused: $(S8_BUILD)/unfold-cap-funs.rumor $(S8_BUILD_IN)/unfold-cap-funs.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show text $< 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/unfold-cap-funs.expected
+	mv $@.new $@
+
+$(S8_NO_FORMS) $(S8_NO_UNFOLD): $(S8_BUILD)/%.refused:$(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/%.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show text $< 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/$*.expected
+	mv $@.new $@
+
+# One cell more than forms-at-reads in the indexes of one statement: x.
+$(S8_BUILD)/forms-cap-reads.refused: $(S8_BUILD_IN)/forms-at-reads.rumor $(S8_BUILD_IN)/forms-cap-reads.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	sed 's/(nth (nth (nth (nth t q1) q2) q3) q4)/(times Field & (nth (nth (nth (nth t x) 0) 0) 0))/' $< > $@.rumor
+	test "$$(diff $@.rumor $< | grep -c '^<')" = 1
+	$(LANGC) check --json $@.rumor > $@.json
+	$(S8_BUILD)/show text $@.rumor 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/forms-cap-reads.expected
+	mv $@.new $@
+
+# Only the two entries together have as many cells in all indexes as the cap.
+S8_ENTRIES := ready
+$(S8_BUILD)/forms-at-cells.passed $(S8_BUILD)/forms-cap-cells.refused: S8_ENTRIES := ready,receive
+
+# One cell more than forms-at-cells in all indexes: x.
+$(S8_BUILD)/forms-cap-cells.refused: $(S8_BUILD_IN)/forms-at-cells.rumor $(S8_BUILD_IN)/forms-cap-cells.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	sed 's/(g10 4 t x)/(times Field &(nth (nth (nth (nth t x) 0) 0) 0))/' $< > $@.rumor
+	test "$$(diff $@.rumor $< | grep -c '^<')" = 1
+	$(LANGC) check --json $@.rumor > $@.json
+	$(S8_BUILD)/show entries $(S8_ENTRIES) text $@.rumor 65536 > $@.out 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_BUILD_IN)/forms-cap-cells.expected
+	mv $@.new $@
+
+# At a cap, or at a smaller limit of the checker: a row of 4096, a select with
+# 64 arms, 64 cells in the indexes of one statement. The checker refuses larger
+# rows and larger selects. forms-at-cells has 32768 in all indexes, the cap, in its
+# two entries. The numbers of `let` and of `if` are by hand.
+S8_AT_CAP := $(patsubst %,$(S8_BUILD)/%.passed,forms-at-reads forms-at-arms forms-at-length forms-at-cells)
+$(S8_AT_CAP): $(S8_BUILD)/%.passed: $(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/%.expected $(S8_BUILD)/show $(LANGC) std/entry.rumor $(S7_STD)
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show entries $(S8_ENTRIES) text $< 65536 > $@.ir
+	printf 'let %s\nif %s\n' "$$(grep -c '^ *let ' $@.ir)" "$$(grep -c '^ *if ' $@.ir)" > $@.new
+	cmp $@.new $(S8_BUILD_IN)/$*.expected
+	mv $@.new $@
+
+# The numbers 0, 1 and 256 in each pair, for the sum, the scale and the negative.
+# The same numbers for is_zero. The laws in the .rumor files give the wanted numbers.
+S8_VALUES := $(S8_BUILD)/forms-values $(S8_BUILD)/forms-zero
+$(S8_VALUES:%=%.wasm): $(S8_BUILD)/%.wasm: $(S8_BUILD_IN)/%.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
+	$(LANGC) check --json $< > $@.json
+	$(S8_BUILD)/show wasm $< 65536 $@.new
+	mv $@.new $@
+
+# `blank`, the map without items, is 0 in each cell. In blank-arm it is an arm of a
+# `select`, in blank-mesh the whole mesh, in blank-argument an argument. The laws are in
+# the build files, `langc build` accepts them, and the engines run the one entry `send`.
+S8_BLANK := $(S8_BUILD)/blank-arm $(S8_BUILD)/blank-mesh $(S8_BUILD)/blank-argument
+$(S8_BLANK:%=%.wasm): $(S8_BUILD)/%.wasm: $(S8_BUILD_IN)/%.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
+	$(LANGC) check --json $< > $@.json
+	rm -rf $(S8_BUILD)/$*
+	$(LANGC) build --memory 65536 $< $(S8_BUILD)/$* > $@.lines
+	$(S8_BUILD)/show entries send wasm $< 65536 $@.new
+	mv $@.new $@
+
+$(S8_VALUES:%=%.merged) $(S8_BLANK:%=%.merged): $(S8_BUILD)/%.merged: $(S8_BUILD)/%.wasm $(S8_BUILD_IN)/%.calls $(S8_BUILD)/merge $(S8_BUILD)/engines
+	$(S8_BUILD)/merge $< $(S8_BUILD_IN)/$*.calls $@.new
+	$(S8_BUILD)/engines $@.new $(S8_BUILD_IN)/$*.calls "$(WASMTIME)" "$(WASM_INTERP)"
+	mv $@.new $@
+
+s8-forms: $(S8_FORMS) $(S8_NO_FORMS) $(S8_BUILD)/forms-cap-reads.refused $(S8_BUILD)/forms-cap-cells.refused $(S8_AT_CAP) $(S8_VALUES:%=%.merged) $(S8_BLANK:%=%.merged)
+	@echo "s8 forms: ok"
 
 # Strings in the store. A # in a string is not a use of a definition. The rules
 # use s4_add_all, s4_want, s4_state and s4_update.

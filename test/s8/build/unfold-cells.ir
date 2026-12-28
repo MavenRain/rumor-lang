@@ -1,0 +1,75 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 1 256
+work w2 2 256
+work w3 2 256
+work w4 1 256
+work w5 1 256
+work w6 1 256
+work w7 8 256
+work w8 2 256
+work w9 2 256
+work w10 1 256
+work w11 1 256
+work w12 2 256
+work w13 2 256
+work w14 1 1
+in edge 1 3
+out answer 1 1
+fun f1 ( w1 w2 ) ( w3 ) {
+  for x1 < 2 {
+    w3[x1] := (w1[0] * w2[x1]) % 257
+  }
+}
+fun f2 ( w4 w5 ) ( w6 ) {
+  w6[0] := (w4[0] + w5[0]) % 257
+}
+entry ready tests ( edge ) {
+  for x1 < 4 {
+    for x2 < 2 {
+      w7[x1 * 2 + x2] := span[x2]
+    }
+  }
+  let x3 = (span[0] + 1) % 257
+  let x4 = edge[0]
+  w1[0] := x3
+  for x5 < 2 {
+    w2[x5] := w7[x4 * 2 + x5]
+  }
+  call f1
+  for x6 < 2 {
+    w8[x6] := w3[x6]
+  }
+  let x7 = edge[0]
+  let x8 = edge[0]
+  w1[0] := w7[1 + x7 * 2]
+  for x9 < 2 {
+    w2[x9] := w7[x8 * 2 + x9]
+  }
+  call f1
+  for x10 < 2 {
+    w9[x10] := w3[x10]
+  }
+  let x11 = (w8[0] + 1) % 257
+  let x12 = edge[0]
+  w4[0] := x11
+  w5[0] := w7[1 + x12 * 2]
+  call f2
+  w10[0] := w6[0]
+  w4[0] := w10[0]
+  w5[0] := w9[0]
+  call f2
+  w11[0] := w6[0]
+  for x13 < 2 {
+    w12[x13] := (w11[0] * w8[x13]) % 257
+  }
+  for x14 < 2 {
+    w13[x14] := (w11[0] * w9[x14]) % 257
+  }
+  w14[0] := 1
+  answer[0] := w14[0]
+}

@@ -1,0 +1,5 @@
+import "peers-cells.rumor" (Unread, spanned, Got)
+import "peers-ring-4-cells.rumor" (word, two_rows, three_rows)
+import "peers-grid-4.rumor" (receive)
+-- Control: the rank is 2 and not 3. Refused.
+law received_once : Path (Got 7 4) (fun (o : Unread 7 4) => receive (word 2 7 4 7) (spanned 7 4 two_rows o)) (fun (o : Unread 7 4) => pair 2 (spanned 7 4 three_rows o)) := refl

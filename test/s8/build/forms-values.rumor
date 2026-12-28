@@ -1,0 +1,28 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The object span has the rows u and v. forms-values.calls reads the three rows of
+-- the results below at the addresses 18, 22 and 26.
+def net : Topology 4 4 := ring_4 plain
+def sum (w : Size) : Vec w -> Vec w -> Vec w := fun (u : Vec w) => fun (v : Vec w) => times (power w Field) u v
+def scale (w : Size) : F -> Vec w -> Vec w := fun (c : F) => fun (v : Vec w) => repeat c v
+def negative (w : Size) : Vec w -> Vec w := fun (u : Vec w) => minus u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := sum 2 (nth s 0) (nth s 1) in
+  let b : Vec 2 := scale 2 (nth (nth s 0) 0) (nth s 1) in
+  let c : Vec 2 := negative 2 (nth s 0) in
+  true
+-- Each pair of 0, 1 and 256 in the sum and in the scale. The numbers in
+-- forms-values.calls are the right sides.
+def duo : F -> F -> Vec 2 := fun (a : F) => fun (b : F) => table (fun (i : Fin 2) => select i {a, b})
+def Rows : Type := Table 3 2
+def rows : Vec 2 -> Vec 2 -> Vec 2 -> Rows := fun (a : Vec 2) => fun (b : Vec 2) => fun (c : Vec 2) => table (fun (i : Fin 3) => select i {a, b, c})
+def results : Vec 2 -> Vec 2 -> Rows := fun (u : Vec 2) => fun (v : Vec 2) => rows (sum 2 u v) (scale 2 (nth u 0) v) (negative 2 u)
+law values_1 : Path Rows (results (duo 0 0) (duo 0 1)) (rows (duo 0 1) (duo 0 0) (duo 0 0)) := refl
+law values_2 : Path Rows (results (duo 0 1) (duo 256 1)) (rows (duo 256 2) (duo 0 0) (duo 0 256)) := refl
+law values_3 : Path Rows (results (duo 1 256) (duo 0 1)) (rows (duo 1 0) (duo 0 1) (duo 256 1)) := refl
+law values_4 : Path Rows (results (duo 1 0) (duo 256 1)) (rows (duo 0 1) (duo 256 1) (duo 256 0)) := refl
+law values_5 : Path Rows (results (duo 256 1) (duo 0 1)) (rows (duo 256 2) (duo 0 256) (duo 1 256)) := refl
+law values_6 : Path Rows (results (duo 256 256) (duo 256 1)) (rows (duo 255 0) (duo 1 256) (duo 1 1)) := refl

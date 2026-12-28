@@ -1,0 +1,14 @@
+# q 0 to 35
+pages 1
+test each
+call bounds
+peek 0 4
+peek 4 4
+peek 8 4
+peek 12 4
+peek 16 4
+peek 20 4
+peek 24 4
+peek 28 4
+peek 32 4
+want 0 63 64 127 128 8191 8192 2147483647 2147483648 4294967295

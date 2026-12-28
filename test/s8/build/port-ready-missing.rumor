@@ -1,0 +1,6 @@
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (says)
+import "../../../std/entry.rumor" (Send)
+-- The file has no `ready`.
+def send : Send 4 1 2 := says 4 1 2 draws_2 combined

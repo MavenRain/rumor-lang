@@ -1,0 +1,2 @@
+-- A `table` and an `nth` of elements whose type is an argument. The checker refuses the `table`.
+def row : (A : Type) -> A -> A := fun (A : Type) => fun (a : A) => nth (table (fun (i : Fin 2) => a)) 0

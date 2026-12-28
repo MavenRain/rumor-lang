@@ -1,0 +1,8 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/span_type.rumor" (Word, learn_2)
+import "../../../std/peers.rumor" (Peer, rank_2)
+import "../../../std/lossy.rumor" (ready_at, hears)
+import "../../../std/entry.rumor" (Ready)
+-- The type of `receive` is that of `Receive 4 1 2` in other words.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def receive : Word 2 -> Peer 4 1 2 -> Product (Count 2) (Peer 4 1 2) := hears 4 1 2 learn_2 rank_2

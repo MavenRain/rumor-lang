@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The type that is an argument is an `Option`: first for the result, then for all.
+def net : Topology 4 4 := ring_4 plain
+def chain : (A : Type) -> (B : Type) -> (A -> B) -> (A -> A) -> A -> B :=
+  fun (A : Type) => fun (B : Type) => fun (f : A -> B) => fun (h : A -> A) => fun (x : A) => f (h x)
+def twice (w : Size) : F -> F := fun (u : F) => times Field u u
+def same (w : Size) : Option F -> Option F := fun (o : Option F) => o
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Option F := chain F (Option F) (fun (b : F) => some b) (twice 1) (nth (nth s 0) 0) in
+  let b : Option F := chain (Option F) (Option F) (same 1) (same 1) (some (nth (nth s 0) 1)) in
+  true

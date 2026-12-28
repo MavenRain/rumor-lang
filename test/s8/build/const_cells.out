@@ -1,0 +1,8 @@
+cell 0 at 0: wanted 1, got 0
+const: 8184 cells, 1 wrong
+cell 4092 at 8184: wanted 238, got 237
+const: 8184 cells, 1 wrong
+cell 0 at 8186: wanted 1, got 0
+const: 8184 cells, 1 wrong
+cell 4090 at 16366: wanted 236, got 235
+const: 8184 cells, 1 wrong

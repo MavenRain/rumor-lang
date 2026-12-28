@@ -1,0 +1,48 @@
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/coding.rumor" (Field, F)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (A, B, Seed)
+import "../../../std/span_type.rumor" (Span, Word)
+import "../../../std/peers.rumor" (Known, Local, Mesh, Peer)
+import "peers-ring-4.rumor" (ready, send, receive)
+-- The cells of a peer with 4 edges and 4 messages after each call. All numbers on the right are calculated by hand.
+def word : F -> F -> F -> F -> Word 4 := fun (a : F) => fun (b : F) => fun (c : F) => fun (d : F) => table (fun (j : Fin 4) => select j {a, b, c, d})
+def rows : Word 4 -> Word 4 -> Word 4 -> Word 4 -> Span 4 := fun (a : Word 4) => fun (b : Word 4) => fun (c : Word 4) => fun (d : Word 4) => table (fun (i : Fin 4) => select i {a, b, c, d})
+def bare : Word 4 := word 0 0 0 0
+
+-- The largest cells: 256 for a row, 4092 and 4090 for a seed. One more gives 0, so no larger number is in the type.
+def Tops : Type := Product F Seed
+law tops : Path Tops (pair (times Field 256 1) (pair (times A 4092 1) (times B 4090 1))) (pair 0 (pair 0 0)) := refl
+
+-- `ready` for each edge, each value of its mesh cell and each subscription. The mesh cells are 0 1 2 0, then 1 2 0 1, then 2 0 1 2.
+def mesh_0 : Mesh 4 := put 1 false (put 2 true blank)
+def mesh_1 : Mesh 4 := put 0 false (put 1 true (put 3 false blank))
+def mesh_2 : Mesh 4 := put 0 true (put 2 false (put 3 true blank))
+def Answers : Type := List 4 Bool
+def answers : Mesh 4 -> Known 1 4 -> Seed -> Bool -> Answers := fun (M : Mesh 4) => fun (K : Known 1 4) => fun (z : Seed) => fun (b : Bool) =>
+  let p : Peer 4 1 4 := pair K (pair b (pair M z)) in cons (ready 0 p) (cons (ready 1 p) (cons (ready 2 p) (cons (ready 3 p) nil)))
+def Asked : Type := Known 1 4 -> Seed -> Bool -> Product Answers (Product Answers Answers)
+law ready_all : Path Asked
+  (fun (K : Known 1 4) => fun (z : Seed) => fun (b : Bool) => pair (answers mesh_0 K z b) (pair (answers mesh_1 K z b) (answers mesh_2 K z b)))
+  (fun (K : Known 1 4) => fun (z : Seed) => fun (b : Bool) => pair (cons false (cons false (cons b (cons false nil)))) (pair (cons false (cons b (cons false (cons false nil)))) (cons b (cons false (cons false (cons b nil)))))) := refl
+
+-- `send` changes the seed only. The coefficients are 173 230 216 202.
+def Known_rest : Type := Product (Mark 1 4) (Product Bool (Mesh 4))
+def counted : Span 4 := rows (word 1 2 3 4) (word 5 6 7 8) (word 9 10 11 12) (word 13 14 15 16)
+def seeded : Seed -> Known_rest -> Peer 4 1 4 := fun (z : Seed) => fun (o : Known_rest) => pair (pair (first o) counted) (pair (first (second o)) (pair (second (second o)) z))
+def Sent : Type := Known_rest -> Product (Word 4) (Peer 4 1 4)
+law sent_once : Path Sent (fun (o : Known_rest) => send (seeded (pair 1 1) o)) (fun (o : Known_rest) => pair (word 239 32 82 132) (seeded (pair 851 3720) o)) := refl
+
+-- `receive` changes the span only. The row 2 7 4 7 is new. The row 3 6 2 19 is 3 times the first row and 2 times the third row.
+def Rest : Type := Product (Mark 1 4) (Local 4)
+def spanned : Span 4 -> Rest -> Peer 4 1 4 := fun (S : Span 4) => fun (o : Rest) => pair (pair (first o) S) (second o)
+def two_rows : Span 4 := rows (word 1 2 0 3) bare (word 0 0 1 5) bare
+def three_rows : Span 4 := rows (word 1 0 0 187) (word 0 1 0 165) (word 0 0 1 5) bare
+def Got : Type := Product (Count 4) (Peer 4 1 4)
+def Received : Type := Rest -> Product Got Got
+law received_once : Path Received (fun (o : Rest) => pair (receive (word 2 7 4 7) (spanned two_rows o)) (receive (word 3 6 2 19) (spanned two_rows o))) (fun (o : Rest) => pair (pair 3 (spanned three_rows o)) (pair 2 (spanned two_rows o))) := refl
+
+-- `receive` with one cell of the row at 256 and the others 0, from a span with no row.
+def nought : Span 4 := rows bare bare bare bare
+law top_cells_0_1 : Path Received (fun (o : Rest) => pair (receive (word 256 0 0 0) (spanned nought o)) (receive (word 0 256 0 0) (spanned nought o))) (fun (o : Rest) => pair (pair 1 (spanned (rows (word 1 0 0 0) bare bare bare) o)) (pair 1 (spanned (rows bare (word 0 1 0 0) bare bare) o))) := refl
+law top_cells_2_3 : Path Received (fun (o : Rest) => pair (receive (word 0 0 256 0) (spanned nought o)) (receive (word 0 0 0 256) (spanned nought o))) (fun (o : Rest) => pair (pair 1 (spanned (rows bare bare (word 0 0 1 0) bare) o)) (pair 1 (spanned (rows bare bare bare (word 0 0 0 1)) o))) := refl

@@ -1,0 +1,9 @@
+state object1 1 1
+work object3 1 1
+work object4 1 1
+out object2 1 1
+fun function2 ( ) ( ) {
+}
+entry function1 tests ( ) {
+  call function2
+}

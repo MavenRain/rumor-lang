@@ -1,0 +1,15 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 1 1
+in edge 1 3
+out answer 1 1
+entry ready tests ( edge ) {
+  let x1 = (span[0] + span[0]) % 257
+  let x2 = (x1 + x1) % 257
+  w1[0] := 1
+  answer[0] := w1[0]
+}

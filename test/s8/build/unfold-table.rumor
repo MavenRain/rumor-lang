@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The function of a `table` is a `fun` with all its arguments but the last one.
+def net : Topology 4 4 := ring_4 plain
+def triple : Vec 2 -> Fin 2 -> F := fun (v : Vec 2) => fun (i : Fin 2) => repeat 3 (nth v i)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := table (triple (nth s 0)) in
+  let b : Vec 2 := table (triple a) in
+  true

@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- A name inside a constant does not count for the order of the list. So `h` is
+-- taken before `g`, and then `g` has two places with all its arguments.
+def net : Topology 4 4 := ring_4 plain
+def g : F -> F -> F := fun (b : F) => let c : F := repeat b b in fun (a : F) => times Field c a
+def h : (F -> F) -> F := fun (f : F -> F) => times Field (f 1) (f 2)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let k : F := g 3 4 in
+  let r : F := h (g (nth (nth s 0) 0)) in
+  true

@@ -1,0 +1,23 @@
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/coding.rumor" (F)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/span_type.rumor" (Span, Word)
+import "../../../std/peers.rumor" (Local, Mesh, Peer)
+import "../../../test/s8/build/entry.rumor" (send, receive)
+-- One `send` and two calls of `receive`, each from a state with a row in the span.
+-- The numbers in once.calls are the right sides of the laws, calculated by hand.
+def row : F -> F -> Word 2 := fun (a : F) => fun (b : F) => table (fun (j : Fin 2) => select j {a, b})
+def rows : Word 2 -> Word 2 -> Span 2 := fun (u : Word 2) => fun (v : Word 2) => table (fun (i : Fin 2) => select i {u, v})
+-- `send` changes the seed only.
+def Known_rest : Type := Product (Mark 1 2) (Product Bool (Mesh 4))
+def seeded : Seed -> Known_rest -> Peer 4 1 2 := fun (z : Seed) => fun (o : Known_rest) => pair (pair (first o) (rows (row 1 2) (row 3 4))) (pair (first (second o)) (pair (second (second o)) z))
+def Sent : Type := Known_rest -> Product (Word 2) (Peer 4 1 2)
+law sent_once : Path Sent (fun (o : Known_rest) => send (seeded (pair 1 1) o)) (fun (o : Known_rest) => pair (row 92 238) (seeded (pair 2961 3180) o)) := refl
+-- `receive` changes the span only. The row 5 20 is new. The row 3 6 is 3 times the row 1 2.
+def Rest : Type := Product (Mark 1 2) (Local 4)
+def spanned : Span 2 -> Rest -> Peer 4 1 2 := fun (S : Span 2) => fun (o : Rest) => pair (pair (first o) S) (second o)
+def one_row : Span 2 := rows (row 1 2) (row 0 0)
+def Got : Type := Product (Count 2) (Peer 4 1 2)
+def Received : Type := Rest -> Product Got Got
+law received_once : Path Received (fun (o : Rest) => pair (receive (row 5 20) (spanned one_row o)) (receive (row 3 6) (spanned one_row o))) (fun (o : Rest) => pair (pair 2 (spanned (rows (row 1 0) (row 0 1)) o)) (pair 1 (spanned one_row o))) := refl

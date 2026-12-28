@@ -1,0 +1,8 @@
+# The bank begins at the last byte of the peer of ring_4, so merge.c refuses it.
+pages 1
+end 16609
+bank 16608 2
+test bank_too_low
+poke 16609 1 7
+peek 16609 1
+want 7

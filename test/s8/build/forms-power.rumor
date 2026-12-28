@@ -1,0 +1,20 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+def sum (w : Size) : Vec w -> Vec w -> Vec w := fun (a : Vec w) => fun (b : Vec w) => times (power w Field) a b
+def scale (w : Size) : F -> Vec w -> Vec w := fun (c : F) => fun (a : Vec w) => repeat c a
+def negative (w : Size) : Vec w -> Vec w := fun (a : Vec w) => minus a
+def zero (w : Size) : Vec w := one (power w Field)
+def twice (w : Size) : Table w w -> Table w w := fun (a : Table w w) => times (power w (power w Field)) a a
+def blank_table (w : Size) : Table w w := one (power w (power w Field))
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := sum 2 (nth s 0) (nth s 1) in
+  let b : Vec 2 := scale 2 (times Field (nth (nth s 0) 0) (minus (nth (nth s 0) 1))) (nth s 0) in
+  let c : Vec 2 := negative 2 (nth s 1) in
+  let d : Vec 2 := zero 2 in
+  let e : Table 2 2 := twice 2 s in
+  let f : Table 2 2 := blank_table 2 in
+  true

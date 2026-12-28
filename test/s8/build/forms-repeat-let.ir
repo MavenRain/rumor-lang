@@ -1,0 +1,37 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 2 256
+work w2 1 256
+work w3 2 256
+work w4 1 1
+in edge 1 3
+out answer 1 1
+entry ready tests ( edge ) {
+  for x1 < 2 {
+    let x2 = (span[0] + span[1]) % 257
+    w1[x1] := (((x2 + x2) % 257) * span[2 + x1]) % 257
+  }
+  for x3 < 2 {
+    let x4 = edge[0]
+    if x4 == 0 {
+      w2[0] := 1
+    } else {
+      if x4 == 1 {
+        w2[0] := 2
+      } else {
+        if x4 == 2 {
+          w2[0] := 3
+        } else {
+          w2[0] := 4
+        }
+      }
+    }
+    w3[x3] := (w2[0] * span[2 + x3]) % 257
+  }
+  w4[0] := 1
+  answer[0] := w4[0]
+}

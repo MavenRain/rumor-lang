@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- One text under two names is one definition. A `fun` stands before the `fun` that calls it.
+def net : Topology 4 4 := ring_4 plain
+def less_a : F -> F -> F := fun (a : F) => fun (b : F) => times Field a (minus b)
+def less_b : F -> F -> F := fun (a : F) => fun (b : F) => times Field a (minus b)
+def lead : Vec 2 -> Vec 2 := fun (v : Vec 2) => table (fun (i : Fin 2) => less_b (nth v i) 1)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := lead (nth s 0) in
+  let b : Vec 2 := lead a in
+  let c : F := less_a (nth a 0) (nth b 1) in
+  true

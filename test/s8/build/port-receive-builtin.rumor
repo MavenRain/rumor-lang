@@ -1,0 +1,5 @@
+import "../../../std/lossy.rumor" (ready_at)
+import "../../../std/entry.rumor" (Ready)
+-- The type of `receive` is a built-in type with an argument.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def receive : Option Bool := none

@@ -1,0 +1,12 @@
+pages 1
+test mesh_3
+fill 16590 22 0
+poke 16605 1 3
+call begin
+want 1
+test mesh_2
+fill 16590 22 0
+poke 16605 1 2
+call begin
+peek 16383 1
+want 0 2

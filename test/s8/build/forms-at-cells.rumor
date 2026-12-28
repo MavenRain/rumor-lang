@@ -1,0 +1,33 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F)
+import "../../../std/settle.rumor" (is_zero)
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/entry.rumor" (Ready, Receive)
+-- Many cells in the indexes: `g0` names the cell y in 16 places, and each next function has the one
+-- before it two times. 16 * 1024 = 16384 for each entry, and 32768, the cap, for the two. The checker
+-- has fuel for each item, and the fuel of one item is not enough for 32768 cells of this form.
+-- The test lowers `ready` and `receive` together, and counts the `let`s and the `if`s of both.
+def net : Topology 4 4 := ring_4 plain
+def Four (n : Size) : Type := carrier (power n (power n (power n (power n Field))))
+def g0 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) =>
+  times Field (times Field (nth (nth (nth (nth t y) y) y) y) (nth (nth (nth (nth t y) y) y) y))
+    (times Field (nth (nth (nth (nth t y) y) y) y) (nth (nth (nth (nth t y) y) y) y))
+def g1 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g0 n t y) (g0 n t y)
+def g2 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g1 n t y) (g1 n t y)
+def g3 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g2 n t y) (g2 n t y)
+def g4 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g3 n t y) (g3 n t y)
+def g5 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g4 n t y) (g4 n t y)
+def g6 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g5 n t y) (g5 n t y)
+def g7 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g6 n t y) (g6 n t y)
+def g8 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g7 n t y) (g7 n t y)
+def g9 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g8 n t y) (g8 n t y)
+def g10 (n : Size) : Four n -> Fin n -> F := fun (t : Four n) => fun (y : Fin n) => times Field (g9 n t y) (g9 n t y)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : Four 4 := one (power 4 (power 4 (power 4 (power 4 Field)))) in
+  is_zero (g10 4 t x)
+def receive : Receive 4 1 2 := fun (r : Word 2) => fun (p : Peer 4 1 2) =>
+  let t : Four 5 := one (power 5 (power 5 (power 5 (power 5 Field)))) in
+  let v : carrier (power 2 (mod 5)) := one (power 2 (mod 5)) in
+  let s : F := g10 5 t (index (nth v 0)) in
+  pair 1 p

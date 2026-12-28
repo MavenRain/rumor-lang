@@ -1,0 +1,16 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The `fun`s have the order of their first `call`. The vector of a `repeat` is
+-- calculated before its number, so `triple` comes before `add_one`.
+def net : Topology 4 4 := ring_4 plain
+def add_one : F -> F := fun (a : F) => times Field a 1
+def triple : Vec 2 -> Vec 2 := fun (v : Vec 2) => repeat 3 v
+def both : F -> Vec 2 -> Vec 2 := fun (c : F) => fun (v : Vec 2) => repeat (add_one c) (triple v)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Vec 2 := repeat (add_one (nth (nth s 0) 0)) (triple (nth s 1)) in
+  let b : Vec 2 := both (nth a 0) a in
+  let c : Vec 2 := both (nth b 0) b in
+  true

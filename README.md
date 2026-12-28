@@ -3,8 +3,8 @@
 Rumor is a language design for gossip networks that send coded packets. A
 program gives its peers, their topology and their topics. The goal is a
 checker that refuses each program that could fail at run time, and a
-compiler that writes one artifact for each peer: a WASM module, a Solo5
-unikernel or a microcontroller image.
+compiler that writes one artifact for each type of peer: a WASM module, a
+Solo5 unikernel or a microcontroller image.
 
 **S3 adds finite types and quotients to the checker.** TinyCC builds
 `langc`. It parses the [syntax](docs/SYNTAX.md) and prints one canonical
@@ -86,7 +86,8 @@ store. No program sends packets on a real network yet. The plan lists
 
 Run these commands from the repository root with TinyCC on the search
 path. The build needs the SQLite library and its header `sqlite3.h`. The
-tests also need the command line tool `sqlite3`.
+tests also need the command line tool `sqlite3`, `wasmtime` 48.0.1 and
+`wasm-interp` 1.0.39 of wabt.
 
 ```text
 make check TCC=tcc
@@ -109,7 +110,8 @@ build/langc --db build/net.db query topology net.net
 
 The gate prints one `gate: ok` line for each stage from s0 through s5,
 and then `s6 mod: ok`, `s6 store: ok`, `s6 coding: ok` and
-`s7 gossip: ok`. The version line is `rumor-lang 0.1.0 (S7 gossip)`. The
+`s7 gossip: ok`. Each of the 17 targets of S8 in the gate prints a line
+such as `s8 wasm: ok`. The version line is `rumor-lang 0.1.0 (S7 gossip)`. The
 checker accepts the laws in `lattice.rumor` and the 9 laws about sets and
 maps in `set-table.rumor`. The command `hash` prints one line for each item.
 The checker accepts `all.rumor`, which imports a file. The six laws in
@@ -142,7 +144,11 @@ its 3 edges. See
 Read the [request](docs/USER-ASK.md), [design](docs/DESIGN.md) and
 [plan and gates](docs/PLAN.md). [AGENTS.md](AGENTS.md) gives the change
 rules. The open owner decisions are in design section 14.
-The [IR text](docs/IR.md) defines the lowering, which does not exist yet.
+The [IR text](docs/IR.md) defines the lowering. The command
+`langc build --memory BYTES FILE FOLDER` writes one `peer.wasm` and one
+`topology.json`. The scheduler of
+[target T1](docs/DESIGN.md#81-t1-one-host-process) does not exist yet, and
+no peer runs in a browser or on a network yet.
 
 ## Licence and funding
 

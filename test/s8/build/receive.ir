@@ -1,0 +1,317 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 1 256
+work w2 1 256
+work w3 1 256
+work w4 2 256
+work w5 2 256
+work w6 1 256
+work w7 1 256
+work w8 1 256
+work w9 1 256
+work w10 1 256
+work w11 1 256
+work w12 1 256
+work w13 1 256
+work w14 1 256
+work w15 1 256
+work w16 2 256
+work w17 1 256
+work w18 1 256
+work w19 1 1
+work w20 1 1
+work w21 1 1
+work w22 1 1
+work w23 1 1
+work w24 1 1
+work w25 1 1
+work w26 1 1
+work w27 2 256
+work w28 1 256
+work w29 2 256
+work w30 1 256
+work w31 1 256
+work w32 1 256
+work w33 1 256
+work w34 1 256
+work w35 1 256
+work w36 2 256
+work w37 2 256
+work w38 2 256
+work w39 2 256
+work w40 2 256
+work w41 3 256
+work w42 1 256
+work w43 2 256
+work w44 1 256
+work w45 2 256
+work w46 4 256
+work w47 1 1
+work w48 1 1
+work w49 1 2
+work w50 1 1
+work w51 4 256
+work w52 1 1
+work w53 4 2
+work w54 1 1
+work w55 1 4092
+work w56 1 4090
+in edge 1 3
+in row 2 256
+out answer 1 1
+out rank 1 2
+fun f1 ( w1 w2 ) ( w3 ) {
+  w3[0] := (w1[0] * w2[0]) % 257
+}
+fun f2 ( w4 w5 ) ( w6 ) {
+  for x1 < 1 {
+    w1[x1] := w4[x1]
+  }
+  for x2 < 1 {
+    w2[x2] := w5[x2]
+  }
+  call f1
+  w7[0] := w3[0]
+  for x3 < 1 {
+    w1[x3] := w4[1 + x3]
+  }
+  for x4 < 1 {
+    w2[x4] := w5[1 + x4]
+  }
+  call f1
+  w8[0] := w3[0]
+  w6[0] := (w7[0] + w8[0]) % 257
+}
+fun f3 ( w9 w10 ) ( w11 ) {
+  w11[0] := (w9[0] + (257 - w10[0]) % 257) % 257
+}
+fun f4 ( w12 w13 ) ( w14 ) {
+  w14[0] := ((w13[0] * w13[0]) % 257 * w12[0]) % 257
+}
+fun f5 ( w15 ) ( w16 ) {
+  for x1 < 1 {
+    w9[0] := 1
+    w10[0] := w15[0]
+    call f3
+    w17[x1] := w11[0]
+  }
+  for x2 < 1 {
+    w16[x2] := w15[x2]
+  }
+  for x3 < 1 {
+    w16[1 + x3] := w17[x3]
+  }
+}
+fun f6 ( w18 ) ( w19 ) {
+  let x1 = w18[0]
+  let x2 = 0
+  w20[0] := 1
+  w21[0] := x1 == x2
+  let x3 = w20[0] + w21[0]
+  if x3 == 0 {
+    w19[0] := 0
+  } else {
+    if x3 == 1 {
+      w19[0] := 0
+    } else {
+      w19[0] := 1
+    }
+  }
+}
+entry ready tests ( edge ) {
+  let x1 = edge[0]
+  if over[0] {
+    w22[0] := 0
+    w23[0] := 0
+    w24[0] := 0
+  } else {
+    w22[0] := 1
+    if mesh[x1] {
+      w23[0] := 1
+      w24[0] := (mesh[x1] + 1) % 2
+    } else {
+      w23[0] := 0
+      w24[0] := 0
+    }
+  }
+  let x2 = w22[0] + (w23[0] + w24[0])
+  if x2 == 0 {
+    w25[0] := 0
+  } else {
+    if x2 == 1 {
+      w25[0] := 0
+    } else {
+      if x2 == 2 {
+        w25[0] := 0
+      } else {
+        w25[0] := 1
+      }
+    }
+  }
+  let x3 = w25[0]
+  if x3 == 0 {
+    w26[0] := 0
+  } else {
+    w26[0] := sub[0]
+  }
+  answer[0] := w26[0]
+}
+entry receive tests ( row ) {
+  for x1 < 2 {
+    for x2 < 2 {
+      w27[x2] := span[x1 + x2 * 2]
+    }
+    for x3 < 2 {
+      w4[x3] := row[x3]
+    }
+    for x4 < 2 {
+      w5[x4] := w27[x4]
+    }
+    call f2
+    w28[0] := w6[0]
+    w9[0] := row[x1]
+    w10[0] := w28[0]
+    call f3
+    w29[x1] := w11[0]
+  }
+  for x5 < 2 {
+    w12[0] := w29[x5]
+    w13[0] := w29[x5]
+    call f4
+    w30[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w30[0]
+    call f4
+    w31[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w31[0]
+    call f4
+    w32[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w32[0]
+    call f4
+    w33[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w33[0]
+    call f4
+    w34[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w34[0]
+    call f4
+    w35[0] := w14[0]
+    w12[0] := w29[x5]
+    w13[0] := w35[0]
+    call f4
+    w36[x5] := w14[0]
+  }
+  for x6 < 2 {
+    w37[x6] := (w29[x6] * w36[x6]) % 257
+  }
+  for x7 < 1 {
+    w15[x7] := w37[x7]
+  }
+  call f5
+  for x8 < 2 {
+    w38[x8] := w16[x8]
+  }
+  for x9 < 1 {
+    w15[x9] := w37[1 + x9]
+  }
+  call f5
+  for x10 < 2 {
+    w39[x10] := w16[x10]
+  }
+  for x11 < 2 {
+    w40[x11] := (w38[1] * w39[x11]) % 257
+  }
+  for x12 < 1 {
+    w41[x12] := w38[x12]
+  }
+  for x13 < 2 {
+    w41[1 + x13] := w40[x13]
+  }
+  for x14 < 2 {
+    w4[x14] := w41[x14]
+  }
+  for x15 < 2 {
+    w5[x15] := w36[x15]
+  }
+  call f2
+  w42[0] := w6[0]
+  for x16 < 2 {
+    w43[x16] := (w42[0] * w29[x16]) % 257
+  }
+  for x17 < 2 {
+    for x18 < 2 {
+      w4[x18] := w41[x18]
+    }
+    for x19 < 2 {
+      w5[x19] := span[x17 * 2 + x19]
+    }
+    call f2
+    w44[0] := w6[0]
+    w9[0] := w41[x17]
+    w10[0] := w44[0]
+    call f3
+    w45[x17] := w11[0]
+  }
+  for x20 < 2 {
+    for x21 < 2 {
+      w46[x20 * 2 + x21] := (span[x20 * 2 + x21] + (w45[x20] * w43[x21]) % 257) % 257
+    }
+  }
+  w18[0] := w46[0]
+  call f6
+  w47[0] := w19[0]
+  let x22 = w47[0]
+  if x22 == 0 {
+    w18[0] := w46[3]
+    call f6
+    w48[0] := w19[0]
+    let x23 = w48[0]
+    if x23 == 0 {
+      w49[0] := 2
+    } else {
+      w49[0] := 1
+    }
+  } else {
+    w18[0] := w46[3]
+    call f6
+    w50[0] := w19[0]
+    let x24 = w50[0]
+    if x24 == 0 {
+      w49[0] := 1
+    } else {
+      w49[0] := 0
+    }
+  }
+  for x25 < 2 {
+    for x26 < 2 {
+      w51[x25 * 2 + x26] := w46[x25 * 2 + x26]
+    }
+  }
+  w52[0] := sub[0]
+  for x27 < 4 {
+    w53[x27] := mesh[x27]
+  }
+  w54[0] := over[0]
+  w55[0] := seed_a[0]
+  w56[0] := seed_b[0]
+  rank[0] := w49[0]
+  for x28 < 2 {
+    for x29 < 2 {
+      span[x28 * 2 + x29] := w51[x28 * 2 + x29]
+    }
+  }
+  sub[0] := w52[0]
+  for x30 < 4 {
+    mesh[x30] := w53[x30]
+  }
+  over[0] := w54[0]
+  seed_a[0] := w55[0]
+  seed_b[0] := w56[0]
+}

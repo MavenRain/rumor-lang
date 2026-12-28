@@ -1,0 +1,4 @@
+import "../../../std/lossy.rumor" (ready_at)
+import #729ea081ba85f9da0a9255572f143030251eb69f87ae5a1eae8dbf3648a07f1a as answers
+-- The name is not that of std/entry.rumor, but the hash of the family is.
+def ready : answers 4 1 2 := ready_at 4 1 2

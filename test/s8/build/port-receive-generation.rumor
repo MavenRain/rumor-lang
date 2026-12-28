@@ -1,0 +1,7 @@
+import "../../../std/peers.rumor" (rank_2)
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/lossy.rumor" (ready_at, hears)
+import "../../../std/entry.rumor" (Ready, Receive)
+-- The two entries have different generations.
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def receive : Receive 4 2 2 := hears 4 2 2 learn_2 rank_2

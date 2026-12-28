@@ -1,0 +1,2 @@
+-- The checker accepts this file, but `ready` is not an entry of a peer.
+def ready : Bool := true

@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- Both operands of a concat are stored before the first copy. The `let` of an
+-- index cell stands before the loops of its own copy.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let u : Vec 4 := concat (table (fun (i : Fin 2) => nth (nth s 0) i)) (table (fun (i : Fin 2) => nth (nth s 1) i)) in
+  let t : Table 4 2 := table (fun (j : Fin 4) => nth s 0) in
+  let v : Vec 4 := concat (nth t x) (table (fun (i : Fin 2) => nth (nth s 1) i)) in
+  let w : Vec 6 := concat (nth s 0) (concat (nth s 1) (nth s 0)) in
+  true

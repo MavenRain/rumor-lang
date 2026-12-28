@@ -1,0 +1,27 @@
+const k1 3 200 { 7 9 200 }
+const k2 2 300 { 300 1 }
+state a 3 255
+state b 3 65535
+state c 3 4294967295
+work w1 1 255
+work w2 1 256
+in i 2 3
+in j 2 300
+out o 2 4294967295
+fun f ( w1 ) ( w2 ) {
+  w2[0] := w1[0] + 1
+}
+entry all tests ( j i ) {
+  for x1 < 3 {
+    for x2 < 2 {
+      a[x1] := k1[x1]
+      c[x1] := c[x1] % 1000 * 10 + k2[x2]
+    }
+    let x3 = b[x1]
+    b[x1] := x3 % 1000 + a[x1]
+  }
+  w1[0] := a[2]
+  call f
+  o[0] := w2[0] + j[i[0] % 2]
+  o[1] := i[1]
+}

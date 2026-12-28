@@ -1,0 +1,2 @@
+-- An arm of a `select` whose type is an argument. The checker refuses the arm.
+def arm : (A : Type) -> Fin 2 -> A -> A := fun (A : Type) => fun (i : Fin 2) => fun (a : A) => select i {a, a}

@@ -1,0 +1,24 @@
+fun v1
+  fun v2
+    let v3
+      let v4
+        first
+          second
+            second
+              v2
+        select
+          get
+            v1
+            v4
+          false
+          false
+          false
+          true
+      let v5
+        first
+          second
+            v2
+        select
+          v3
+          false
+          v5

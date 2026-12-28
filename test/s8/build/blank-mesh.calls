@@ -1,0 +1,64 @@
+# `blank` as the whole mesh. The addresses are those of blank-arm.calls: the state 0 to 17,
+# `work` 18 to 39, sent 40 42. The wanted numbers are the right side of the law in
+# blank-mesh.rumor. In the second test `over` is 1 before the call, and 0 after it.
+pages 1
+test emptied
+fill 18 26 85
+poke 0 2 1
+poke 2 2 2
+poke 4 2 3
+poke 6 2 4
+poke 8 1 1
+poke 9 1 2
+poke 10 1 0
+poke 11 1 1
+poke 12 1 2
+poke 13 1 0
+poke 14 2 4092
+poke 16 2 4090
+call send
+peek 40 2
+peek 42 2
+peek 0 2
+peek 2 2
+peek 4 2
+peek 6 2
+peek 8 1
+peek 9 1
+peek 10 1
+peek 11 1
+peek 12 1
+peek 13 1
+peek 14 2
+peek 16 2
+want 0 1 2 1 2 3 4 1 0 0 0 0 0 4092 4090
+test was_over
+fill 18 26 85
+poke 0 2 256
+poke 2 2 5
+poke 4 2 0
+poke 6 2 7
+poke 8 1 0
+poke 9 1 0
+poke 10 1 0
+poke 11 1 0
+poke 12 1 0
+poke 13 1 1
+poke 14 2 3
+poke 16 2 9
+call send
+peek 40 2
+peek 42 2
+peek 0 2
+peek 2 2
+peek 4 2
+peek 6 2
+peek 8 1
+peek 9 1
+peek 10 1
+peek 11 1
+peek 12 1
+peek 13 1
+peek 14 2
+peek 16 2
+want 0 256 5 256 5 0 7 0 0 0 0 0 0 3 9

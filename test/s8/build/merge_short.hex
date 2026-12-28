@@ -1,0 +1,6 @@
+# The code section has no count. The next byte belongs to the data section.
+00 61 73 6d 01 00 00 00
+01 08 02 60 00 00 60 00 01 7f
+03 01 00
+0a 00
+0b 01 00

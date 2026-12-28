@@ -1,0 +1,4 @@
+import "../../../std/lossy.rumor" (ready_at)
+import "../../../std/entry.rumor" (Ready)
+-- The file has no `send`.
+def ready : Ready 4 1 2 := ready_at 4 1 2

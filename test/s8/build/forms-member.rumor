@@ -1,0 +1,8 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+-- A set that is not `only y`. No form of this program can store one.
+def net : Topology 4 4 := ring_4 plain
+def nobody : Set 1 (Edge 4) := void
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let b : Option Bool := member x nobody in true

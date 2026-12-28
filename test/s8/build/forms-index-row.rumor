@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Table, Vec)
+import "../../../std/entry.rumor" (Ready)
+-- A calculated index beside a row with a cell: the term names the cell of the row first.
+-- In `b` the same row is a copy with a loop.
+def net : Topology 4 4 := ring_4 plain
+def Cube : Type := carrier (power 4 (power 4 (power 2 Field)))
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : Table 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => nth (nth (second (first p)) 0) 1)) in
+  let u : Cube := table (fun (i : Fin 4) => table (fun (j : Fin 4) => table (fun (k : Fin 2) => nth (nth (second (first p)) 0) 1))) in
+  let a : Vec 2 := table (fun (j : Fin 2) => nth (nth t x) (select x {1, 0, 3, 2})) in
+  let b : Table 1 2 := table (fun (j : Fin 1) => nth (nth u x) (select x {1, 0, 3, 2})) in
+  true

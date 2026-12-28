@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (F, Vec, Table)
+import "../../../std/draw.rumor" (value)
+import "../../../std/entry.rumor" (Ready)
+-- The two tables of the library are constants, and the table that they come from
+-- is left out. Entry i of each one is i modulo 257.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let v : F := value (second (second (second p))) in
+  let a : Vec 2 := repeat v (nth s 1) in
+  true

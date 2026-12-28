@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- `more` and `double` stay. The calculated argument of the call in `more` has a `let` there too.
+def net : Topology 4 4 := ring_4 plain
+def double : F -> F := fun (u : F) => times Field u u
+def more : F -> F := fun (u : F) => double (times Field u 1)
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : F := more (nth (nth s 0) 0) in
+  let b : F := more (nth (nth s 0) 1) in
+  let c : F := double a in
+  true

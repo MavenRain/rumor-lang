@@ -1,0 +1,20 @@
+import "../../../std/graph.rumor" (Topology, plain, ring_4)
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/span_type.rumor" (Span, Word, learn_2)
+import "../../../std/peers.rumor" (Mesh, Peer, alone, rank_2)
+import "../../../std/lossy.rumor" (ready_at, hears)
+import "../../../std/entry.rumor" (Ready, Send, Receive)
+-- `send` gives the first row of the span. A peer with `sub` true gets false and keeps
+-- its mesh. A peer with false gets true and the mesh without items.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Send 4 1 2 := fun (p : Peer 4 1 2) =>
+  pair (nth (second (first p)) 0) (pair (first p) (pair (select (first (second p)) {true, false}) (pair (select (first (second p)) {alone 4, first (second (second p))}) (second (second (second p))))))
+def receive : Receive 4 1 2 := hears 4 1 2 learn_2 rank_2
+-- The numbers in blank-arm.calls are the right side of the law.
+def Kept : Type := Product (Product (Mark 1 2) (Span 2)) Seed
+def Sent : Type := Product (Word 2) (Peer 4 1 2)
+def peer_of : Bool -> Mesh 4 -> Kept -> Peer 4 1 2 := fun (s : Bool) => fun (M : Mesh 4) => fun (o : Kept) => pair (first o) (pair s (pair M (second o)))
+def row_of : Kept -> Word 2 := fun (o : Kept) => nth (second (first o)) 0
+law chosen : Path (Mesh 4 -> Kept -> Product Sent Sent) (fun (M : Mesh 4) => fun (o : Kept) => pair (send (peer_of true M o)) (send (peer_of false M o))) (fun (M : Mesh 4) => fun (o : Kept) => pair (pair (row_of o) (peer_of false M o)) (pair (row_of o) (peer_of true blank o))) := refl

@@ -1,0 +1,38 @@
+# A `send` that exchanges the two rows of the span. By hand from docs/IR.md, sections
+# 6 and 7, for the one entry `send`: the state, span 0 2 4 6 (2 bytes each), sub 8,
+# mesh 9 10 11 12, over 13, seed_a 14, seed_b 16 (2 bytes each). Then `work`: the word 18,
+# the number of the row 22, the span 24, sub 32, mesh 33, over 37, seed_a 38, seed_b 40.
+# Then `out`: sent 42 44 (2 bytes each). The end is 46.
+# The wanted numbers are the right side of the law in exchanged.rumor. The new span is
+# 3 4 1 2. With a new row directly in the state it would be 3 4 3 4.
+pages 1
+test exchanged
+fill 18 28 85
+poke 0 2 1
+poke 2 2 2
+poke 4 2 3
+poke 6 2 4
+poke 8 1 1
+poke 9 1 2
+poke 10 1 0
+poke 11 1 1
+poke 12 1 2
+poke 13 1 0
+poke 14 2 4092
+poke 16 2 4090
+call send
+peek 42 2
+peek 44 2
+peek 0 2
+peek 2 2
+peek 4 2
+peek 6 2
+peek 8 1
+peek 9 1
+peek 10 1
+peek 11 1
+peek 12 1
+peek 13 1
+peek 14 2
+peek 16 2
+want 0 1 2 3 4 1 2 1 2 0 1 2 0 4092 4090

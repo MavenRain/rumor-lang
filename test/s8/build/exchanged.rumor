@@ -1,0 +1,20 @@
+import "../../../std/graph.rumor" (Topology, plain, ring_4)
+import "../../../std/packet_mode.rumor" (Mark)
+import "../../../std/span_type.rumor" (Span, Word)
+import "../../../std/peers.rumor" (Local, Peer)
+import "../../../std/lossy.rumor" (ready_at)
+import "../../../std/entry.rumor" (Ready, Send)
+-- `send` gives the first row as the word, and exchanges the two rows of its span.
+-- A lowering that writes the new rows directly into the state reads a new row as an old one.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Send 4 1 2 := fun (p : Peer 4 1 2) =>
+  pair (nth (second (first p)) 0) (pair (pair (first (first p)) (table (fun (i : Fin 2) => nth (second (first p)) (select i {1, 0})))) (second p))
+-- The numbers in exchanged.calls are the right side of the law. The other parts stay.
+def Rest : Type := Product (Mark 1 2) (Local 4)
+def with_rows : Span 2 -> Rest -> Peer 4 1 2 := fun (S : Span 2) => fun (o : Rest) => pair (pair (first o) S) (second o)
+def old_row : Word 2 := table (fun (j : Fin 2) => select j {1, 2})
+def old_rows : Span 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {1, 2}, select j {3, 4}}))
+def new_rows : Span 2 := table (fun (i : Fin 2) => table (fun (j : Fin 2) => select i {select j {3, 4}, select j {1, 2}}))
+def Sent : Type := Rest -> Product (Word 2) (Peer 4 1 2)
+law exchanged : Path Sent (fun (o : Rest) => send (with_rows old_rows o)) (fun (o : Rest) => pair old_row (with_rows new_rows o)) := refl

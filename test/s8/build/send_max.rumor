@@ -1,0 +1,9 @@
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/peers.rumor" (Peer)
+import "entry.rumor" (send)
+import "once.rumor" (row, rows, Known_rest, Sent)
+-- One `send` with the seed and all cells of the span at their maxima.
+def full : Span 2 := rows (row 256 256) (row 256 256)
+def filled_at : Seed -> Known_rest -> Peer 4 1 2 := fun (z : Seed) => fun (o : Known_rest) => pair (pair (first o) full) (pair (first (second o)) (pair (second (second o)) z))
+law sent_max : Path Sent (fun (o : Known_rest) => send (filled_at (pair 4092 4090) o)) (fun (o : Known_rest) => pair (row 133 133) (filled_at (pair 1552 1351) o)) := refl

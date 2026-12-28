@@ -1,0 +1,5 @@
+import "../../../std/lossy.rumor" (ready_at)
+import "../../../std/entry.rumor" (Ready)
+-- `Own` wraps the family Ready. The build wants the name `Ready` of std/entry.rumor.
+def Own (e : Size) (g : Size) (k : Size) : Type := Ready e g k
+def ready : Own 4 1 2 := ready_at 4 1 2

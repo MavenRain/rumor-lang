@@ -1,0 +1,12 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+-- An argument chooses the type of `y`. The value of `y` is calculated one time.
+def net : Topology 4 4 := ring_4 plain
+def Chosen : Fin 2 -> Type := fun (i : Fin 2) => select i {Fin 3, Bool}
+def joined : (i : Fin 2) -> (Edge 4 -> Chosen i) -> (Chosen i -> Chosen i -> Fin 3) -> Edge 4 -> Fin 3 :=
+  fun (i : Fin 2) => fun (g : Edge 4 -> Chosen i) => fun (h : Chosen i -> Chosen i -> Fin 3) => fun (c : Edge 4) =>
+    let y : Chosen i := g c in h y y
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let d : Fin 3 := joined 0 (fun (z : Edge 4) => select z {2, 0, 1, 1}) (fun (z : Fin 3) => fun (w : Fin 3) => select z {w, 0, 1}) x in
+  true

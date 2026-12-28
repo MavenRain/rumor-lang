@@ -1,0 +1,8 @@
+# The copy writes the last byte of the peer and the first byte of the bank.
+pages 1
+end 16609
+bank 16609 8
+test over_the_end
+copy 16608 16602 2
+peek 16602 1
+want 0

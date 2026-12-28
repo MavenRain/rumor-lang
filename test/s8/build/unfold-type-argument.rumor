@@ -1,0 +1,11 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/each.rumor" (each_2)
+import "../../../std/entry.rumor" (Ready)
+-- The type F is an argument, and the text names it before the definition that gets it.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let c : F := each_2 F (fun (i : Fin 2) => fun (u : F) => times Field u u) (nth (nth s 0) 0) in
+  true

@@ -1,0 +1,32 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- The Makefile writes the first function n times, and the lines that use it for
+-- one half of them: in `up` from the first to the last one, in `down` from the
+-- last to the first. Two halves, because a term has at most 128 levels.
+def net : Topology 4 4 := ring_4 plain
+def f1 : F -> Unit := fun (a : F) => let b : F := times Field a 1 in unit
+def up_low : F -> Unit := fun (a : F) =>
+  let x : Unit := f1 a in
+  unit
+def up_high : F -> Unit := fun (a : F) =>
+  let x : Unit := f1 a in
+  unit
+def down_high : F -> Unit := fun (a : F) =>
+  let x : Unit := f1 a in
+  unit
+def down_low : F -> Unit := fun (a : F) =>
+  let x : Unit := f1 a in
+  unit
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let a : Unit := up_low (nth (nth s 0) 0) in
+  let b : Unit := up_high (nth (nth s 0) 1) in
+  let c : Unit := down_high (nth (nth s 1) 0) in
+  let d : Unit := down_low (nth (nth s 1) 1) in
+  let e : Unit := up_low (nth (nth s 0) 0) in
+  let f : Unit := up_high (nth (nth s 0) 1) in
+  let g : Unit := down_high (nth (nth s 1) 0) in
+  let h : Unit := down_low (nth (nth s 1) 1) in
+  true

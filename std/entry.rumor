@@ -1,0 +1,14 @@
+import "settle.rumor" (Count)
+import "span_type.rumor" (Word)
+import "graph.rumor" (Edge)
+import "peers.rumor" (Peer)
+-- The types of the three entries of a peer with e edges, in generation g with k messages.
+
+-- Tells if the peer can send on an edge.
+def Ready (e : Size) (g : Size) (k : Size) : Type := Edge e -> Peer e g k -> Bool
+
+-- Makes a word and the next state.
+def Send (e : Size) (g : Size) (k : Size) : Type := Peer e g k -> Product (Word k) (Peer e g k)
+
+-- Takes a word, and gives the new rank and the next state.
+def Receive (e : Size) (g : Size) (k : Size) : Type := Word k -> Peer e g k -> Product (Count k) (Peer e g k)

@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- Each `one` names the size w, so it is no constant. The artifact calculates it.
+def net : Topology 4 4 := ring_4 plain
+def zero_like (w : Size) : Vec w -> Vec w := fun (a : Vec w) => one (power w Field)
+def blank_like (w : Size) : Table w w -> Table w w := fun (a : Table w w) => one (power w (power w Field))
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let d : Vec 2 := zero_like 2 (nth s 0) in
+  let f : Table 2 2 := blank_like 2 s in
+  true

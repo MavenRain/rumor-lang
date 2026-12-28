@@ -1,0 +1,17 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- An argument without code: `carried` is a proof that is not a `fun` and has no value.
+-- It is named before `after_proof`, so it is taken first.
+def net : Topology 4 4 := ring_4 plain
+def equal : (u : F) -> Path F u u := fun (u : F) => refl
+law mirror : Path ((u : F) -> Path F u u) equal equal := refl
+def carried : (u : F) -> Path F u u := at mirror 0
+def after_proof : ((u : F) -> Path F u u) -> F -> F :=
+  fun (e : (u : F) -> Path F u u) => fun (u : F) => times Field u u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let h : (u : F) -> Path F u u := carried in
+  let a : F := after_proof h (nth (nth s 0) 0) in
+  true

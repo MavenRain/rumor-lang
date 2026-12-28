@@ -1,0 +1,5 @@
+import "../../../std/settle.rumor" (Count)
+import "../../../std/peers.rumor" (rank_4)
+import "peers-rank-4-values.rumor" (square)
+-- Control: three cells of the diagonal are not 0, so the rank is 3 and not 4. Refused.
+law rank : Path (Count 4) (rank_4 (square 256 1 0 256)) 4 := refl

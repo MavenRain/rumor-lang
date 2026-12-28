@@ -1,0 +1,2 @@
+-- Only the type of j names the size, so the function is open and its body is not.
+def quiet (w : Size) : Fin w -> Fin 5 := fun (j : Fin w) => 0

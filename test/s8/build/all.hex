@@ -1,0 +1,56 @@
+# The bytes of all.ir by hand, from "The bytes of a WASM artifact".
+# k1 0, k2 4, a 8, b 12, c 20, w1 32, w2 34, i 36, j 38, o 44, end 52.
+# Function 0 is f, function 1 is all. Locals of all: 0 and 1 for the input test
+# of i and then of j (the order of section 6, not of the list), then x1, x2, x3.
+00 61 73 6d 01 00 00 00
+01 08 02 60 00 00 60 00 01 7f
+03 03 02 00 01
+05 04 01 01 01 01
+07 10 02 06 6d 65 6d 6f 72 79 02 00 03 61 6c 6c 00 01
+0a fc 01 02
+# f: w2[0] := w1[0] + 1
+0f 00
+41 00 41 00 2d 00 20 41 01 6a 3b 01 22
+0b
+# all
+e9 01
+01 05 7f
+# the input test of i: 2 cells of 1 byte, at most 3
+41 00 21 00 03 40
+20 00 2d 00 24 41 03 4b 04 40 41 01 0f 0b
+20 00 41 01 6a 22 00 41 02 49 0d 00 0b
+# the input test of j: 2 cells of 2 bytes, at most 300
+41 00 21 01 03 40
+20 01 41 01 74 2f 01 26 41 ac 02 4b 04 40 41 01 0f 0b
+20 01 41 01 6a 22 01 41 02 49 0d 00 0b
+# for x1 < 3
+41 00 21 02 03 40
+# for x2 < 2
+41 00 21 03 03 40
+# a[x1] := k1[x1]
+20 02 20 02 2d 00 00 3a 00 08
+# c[x1] := c[x1] % 1000 * 10 + k2[x2]
+20 02 41 02 74
+20 02 41 02 74 28 02 14 41 e8 07 70 41 0a 6c
+20 03 41 01 74 2f 01 04 6a
+36 02 14
+20 03 41 01 6a 22 03 41 02 49 0d 00 0b
+# let x3 = b[x1]
+20 02 41 01 74 2f 01 0c 21 04
+# b[x1] := x3 % 1000 + a[x1]
+20 02 41 01 74 20 04 41 e8 07 70 20 02 2d 00 08 6a 3b 01 0c
+20 02 41 01 6a 22 02 41 03 49 0d 00 0b
+# w1[0] := a[2], call f
+41 00 41 00 2d 00 0a 3a 00 20
+10 00
+# o[0] := w2[0] + j[i[0] % 2]
+41 00 41 00 2f 01 22
+41 00 2d 00 24 41 02 70 41 01 74 2f 01 26 6a
+36 02 2c
+# o[1] := i[1], return 0
+41 00 41 00 2d 00 25 36 02 30
+41 00 0b
+# the data of k1 and of k2
+0b 12 02
+00 41 00 0b 03 07 09 c8
+00 41 04 0b 04 2c 01 01 00

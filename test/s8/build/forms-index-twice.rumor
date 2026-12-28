@@ -1,0 +1,14 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Vec)
+import "../../../std/entry.rumor" (Ready)
+-- One cell before and after a calculated index of the same term: it has one `let`, and the factors of
+-- its name are added. In `a` this belongs to the `let` of the cell of `t`, in `b` to the store.
+def net : Topology 4 4 := ring_4 plain
+def Cube : Type := carrier (power 4 (power 4 (power 4 Field)))
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let v : Vec 257 := table (fun (i : Fin 257) => nth (nth (second (first p)) 0) 1) in
+  let t : Cube := table (fun (i : Fin 4) => table (fun (j : Fin 4) => table (fun (k : Fin 4) => nth (nth (second (first p)) 0) 0))) in
+  let a : Vec 2 := table (fun (j : Fin 2) => nth v (index (nth (nth (nth t x) (select x {1, 0, 3, 2})) x))) in
+  let b : Vec 2 := table (fun (j : Fin 2) => nth (nth (nth t x) (select x {1, 0, 3, 2})) x) in
+  true

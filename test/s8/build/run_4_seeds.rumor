@@ -1,0 +1,22 @@
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/span_type.rumor" (Span)
+import "../../../std/lossy_run.rumor" (Quad, quad)
+import "../../../test/s7/gossip/run_scene.rumor" (with_rows, ready)
+import "../../../test/s7/gossip/run_log_steps.rumor" (net)
+import "once.rumor" (row, rows)
+import "run_4.rumor" (peer_at, whole)
+-- The 4 steps of run_4.rumor, but each peer starts with a different seed. All 4 peers are different at the end,
+-- so an exchange of two banks changes a cell. All numbers are calculated by hand from the definitions in std.
+def no_rows : Span 2 := rows (row 0 0) (row 0 0)
+def one_237 : Span 2 := rows (row 1 237) (row 0 0)
+def one_136 : Span 2 := rows (row 1 136) (row 0 0)
+def seeds_1 : Crowd 4 4 1 := fun (i : Vertex 4) => select i {with_rows (pair 1 2), ready (pair 2 3), ready (pair 3 4), ready (pair 4 5)}
+def seeds_2 : Crowd 4 4 1 := next_in 1 net (along 4 0) seeds_1
+def seeds_3 : Crowd 4 4 1 := next_in 1 net (back 4 3) seeds_2
+def seeds_4 : Crowd 4 4 1 := next_in 1 net (along 4 1) seeds_3
+def seeds_5 : Crowd 4 4 1 := next_in 1 net (along 4 2) seeds_4
+def start_seeds : Quad 4 1 2 := pair (pair (peer_at whole (pair 1 2)) (peer_at no_rows (pair 2 3))) (pair (peer_at no_rows (pair 3 4)) (peer_at no_rows (pair 4 5)))
+def end_seeds : Quad 4 1 2 := pair (pair (peer_at whole (pair 851 2398)) (peer_at one_237 (pair 1619 918))) (pair (peer_at one_237 (pair 277 3878)) (peer_at whole (pair 4 5)))
+law seeds_before : Path (Quad 4 1 2) (quad 4 1 2 seeds_1) start_seeds := refl
+law seeds_after : Path (Quad 4 1 2) (quad 4 1 2 seeds_5) end_seeds := refl

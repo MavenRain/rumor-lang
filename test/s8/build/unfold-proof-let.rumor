@@ -1,0 +1,18 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Table)
+import "../../../std/entry.rumor" (Ready)
+-- `carried` gives a proof, so it has no code, and the `let` before its last `fun` has none. The use of it
+-- is the value of a `let` and an argument.
+def net : Topology 4 4 := ring_4 plain
+def carried : F -> (u : F) -> Path F u u :=
+  fun (c : F) => let b : F := times Field c 1 in fun (u : F) => refl
+def after_proof : ((u : F) -> Path F u u) -> F -> F :=
+  fun (e : (u : F) -> Path F u u) => fun (u : F) => times Field u u
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  let c : F := times Field (nth (nth s 0) 0) (nth (nth s 0) 1) in
+  let h : (u : F) -> Path F u u := carried c in
+  let a : F := after_proof h c in
+  let d : F := after_proof (carried a) a in
+  true

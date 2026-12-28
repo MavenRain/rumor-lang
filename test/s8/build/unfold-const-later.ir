@@ -1,0 +1,24 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+work w1 2 256
+work w2 4 256
+work w3 1 1
+in edge 1 3
+out answer 1 1
+entry ready tests ( edge ) {
+  for x1 < 2 {
+    w1[x1] := 7
+  }
+  for x2 < 2 {
+    w2[x2] := w1[x2]
+  }
+  for x3 < 2 {
+    w2[2 + x3] := span[2 + x3]
+  }
+  w3[0] := 1
+  answer[0] := w3[0]
+}

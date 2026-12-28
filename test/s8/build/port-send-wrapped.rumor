@@ -1,0 +1,8 @@
+import "../../../std/draw.rumor" (draws_2)
+import "../../../std/run.rumor" (combined)
+import "../../../std/lossy.rumor" (ready_at, says)
+import "../../../std/entry.rumor" (Ready, Send)
+-- `Own` wraps the family Send.
+def Own (e : Size) (g : Size) (k : Size) : Type := Send e g k
+def ready : Ready 4 1 2 := ready_at 4 1 2
+def send : Own 4 1 2 := says 4 1 2 draws_2 combined

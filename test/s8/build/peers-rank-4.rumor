@@ -1,0 +1,11 @@
+import "../../../std/coding.rumor" (Field)
+import "../../../std/span_type.rumor" (Learn, Span, Word)
+import "../../../std/peers.rumor" (rank_4)
+import "../../../std/lossy.rumor" (hears)
+import "../../../std/entry.rumor" (Receive)
+
+def shifted : Learn 4 :=
+  fun (S : Span 4) => fun (r : Word 4) =>
+    table (fun (i : Fin 4) => table (fun (j : Fin 4) => times Field (nth (nth S i) j) (nth r j)))
+
+def receive : Receive 4 1 4 := hears 4 1 4 shifted rank_4

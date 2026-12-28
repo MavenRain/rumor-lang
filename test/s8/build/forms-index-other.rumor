@@ -1,0 +1,15 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- Two different indexes in one statement, so two `let`s. In `a` they differ in the constant part, in `b`
+-- in the number of names, in `c` only in the factor of the name.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let v : Vec 257 := table (fun (i : Fin 257) => nth (nth (second (first p)) 0) 1) in
+  let w : Vec 4 := table (fun (i : Fin 4) => nth (nth (second (first p)) 0) 0) in
+  let u : Table 4 4 := table (fun (i : Fin 4) => table (fun (j : Fin 4) => nth (nth (second (first p)) 0) 0)) in
+  let a : Vec 2 := table (fun (j : Fin 2) => times Field (nth v (index (nth w 0))) (nth v (index (nth w 1)))) in
+  let b : Vec 2 := table (fun (j : Fin 2) => times Field (nth v (index (nth w 0))) (nth v (index (nth w x)))) in
+  let c : Vec 2 := table (fun (j : Fin 2) => times Field (nth v (index (nth (nth u x) 0))) (nth v (index (nth (nth u 0) x)))) in
+  true

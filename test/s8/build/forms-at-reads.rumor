@@ -1,0 +1,49 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field)
+import "../../../std/entry.rumor" (Ready)
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : carrier (power 4 (power 4 (power 4 (power 4 Field)))) := one (power 4 (power 4 (power 4 (power 4 Field)))) in
+  let a1 : Fin 4 := select x {0, 1, 2, 3} in let a2 : Fin 4 := select x {0, 1, 2, 3} in
+  let a3 : Fin 4 := select x {0, 1, 2, 3} in let a4 : Fin 4 := select x {0, 1, 2, 3} in
+  let b1 : Fin 4 := select x {0, 1, 2, 3} in let b2 : Fin 4 := select x {0, 1, 2, 3} in
+  let b3 : Fin 4 := select x {0, 1, 2, 3} in let b4 : Fin 4 := select x {0, 1, 2, 3} in
+  let c1 : Fin 4 := select x {0, 1, 2, 3} in let c2 : Fin 4 := select x {0, 1, 2, 3} in
+  let c3 : Fin 4 := select x {0, 1, 2, 3} in let c4 : Fin 4 := select x {0, 1, 2, 3} in
+  let d1 : Fin 4 := select x {0, 1, 2, 3} in let d2 : Fin 4 := select x {0, 1, 2, 3} in
+  let d3 : Fin 4 := select x {0, 1, 2, 3} in let d4 : Fin 4 := select x {0, 1, 2, 3} in
+  let e1 : Fin 4 := select x {0, 1, 2, 3} in let e2 : Fin 4 := select x {0, 1, 2, 3} in
+  let e3 : Fin 4 := select x {0, 1, 2, 3} in let e4 : Fin 4 := select x {0, 1, 2, 3} in
+  let f1 : Fin 4 := select x {0, 1, 2, 3} in let f2 : Fin 4 := select x {0, 1, 2, 3} in
+  let f3 : Fin 4 := select x {0, 1, 2, 3} in let f4 : Fin 4 := select x {0, 1, 2, 3} in
+  let g1 : Fin 4 := select x {0, 1, 2, 3} in let g2 : Fin 4 := select x {0, 1, 2, 3} in
+  let g3 : Fin 4 := select x {0, 1, 2, 3} in let g4 : Fin 4 := select x {0, 1, 2, 3} in
+  let h1 : Fin 4 := select x {0, 1, 2, 3} in let h2 : Fin 4 := select x {0, 1, 2, 3} in
+  let h3 : Fin 4 := select x {0, 1, 2, 3} in let h4 : Fin 4 := select x {0, 1, 2, 3} in
+  let i1 : Fin 4 := select x {0, 1, 2, 3} in let i2 : Fin 4 := select x {0, 1, 2, 3} in
+  let i3 : Fin 4 := select x {0, 1, 2, 3} in let i4 : Fin 4 := select x {0, 1, 2, 3} in
+  let j1 : Fin 4 := select x {0, 1, 2, 3} in let j2 : Fin 4 := select x {0, 1, 2, 3} in
+  let j3 : Fin 4 := select x {0, 1, 2, 3} in let j4 : Fin 4 := select x {0, 1, 2, 3} in
+  let k1 : Fin 4 := select x {0, 1, 2, 3} in let k2 : Fin 4 := select x {0, 1, 2, 3} in
+  let k3 : Fin 4 := select x {0, 1, 2, 3} in let k4 : Fin 4 := select x {0, 1, 2, 3} in
+  let l1 : Fin 4 := select x {0, 1, 2, 3} in let l2 : Fin 4 := select x {0, 1, 2, 3} in
+  let l3 : Fin 4 := select x {0, 1, 2, 3} in let l4 : Fin 4 := select x {0, 1, 2, 3} in
+  let m1 : Fin 4 := select x {0, 1, 2, 3} in let m2 : Fin 4 := select x {0, 1, 2, 3} in
+  let m3 : Fin 4 := select x {0, 1, 2, 3} in let m4 : Fin 4 := select x {0, 1, 2, 3} in
+  let n1 : Fin 4 := select x {0, 1, 2, 3} in let n2 : Fin 4 := select x {0, 1, 2, 3} in
+  let n3 : Fin 4 := select x {0, 1, 2, 3} in let n4 : Fin 4 := select x {0, 1, 2, 3} in
+  let o1 : Fin 4 := select x {0, 1, 2, 3} in let o2 : Fin 4 := select x {0, 1, 2, 3} in
+  let o3 : Fin 4 := select x {0, 1, 2, 3} in let o4 : Fin 4 := select x {0, 1, 2, 3} in
+  let q1 : Fin 4 := select x {0, 1, 2, 3} in let q2 : Fin 4 := select x {0, 1, 2, 3} in
+  let q3 : Fin 4 := select x {0, 1, 2, 3} in let q4 : Fin 4 := select x {0, 1, 2, 3} in
+  let s : carrier Field :=
+    times Field (nth (nth (nth (nth t a1) a2) a3) a4) (times Field (nth (nth (nth (nth t b1) b2) b3) b4)
+    (times Field (nth (nth (nth (nth t c1) c2) c3) c4) (times Field (nth (nth (nth (nth t d1) d2) d3) d4)
+    (times Field (nth (nth (nth (nth t e1) e2) e3) e4) (times Field (nth (nth (nth (nth t f1) f2) f3) f4)
+    (times Field (nth (nth (nth (nth t g1) g2) g3) g4) (times Field (nth (nth (nth (nth t h1) h2) h3) h4)
+    (times Field (nth (nth (nth (nth t i1) i2) i3) i4) (times Field (nth (nth (nth (nth t j1) j2) j3) j4)
+    (times Field (nth (nth (nth (nth t k1) k2) k3) k4) (times Field (nth (nth (nth (nth t l1) l2) l3) l4)
+    (times Field (nth (nth (nth (nth t m1) m2) m3) m4) (times Field (nth (nth (nth (nth t n1) n2) n3) n4)
+    (times Field (nth (nth (nth (nth t o1) o2) o3) o4) (nth (nth (nth (nth t q1) q2) q3) q4))))))))))))))) in
+  true

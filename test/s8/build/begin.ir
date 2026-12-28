@@ -1,0 +1,26 @@
+state span 4 256
+state sub 1 1
+state mesh 4 2
+state over 1 1
+state seed_a 1 4092
+state seed_b 1 4090
+in begin_span 4 256
+in begin_sub 1 1
+in begin_mesh 4 2
+in begin_over 1 1
+in begin_a 1 4092
+in begin_b 1 4090
+entry begin tests ( begin_span begin_sub begin_mesh begin_over begin_a begin_b ) {
+  for x1 < 2 {
+    for x2 < 2 {
+      span[x1 * 2 + x2] := begin_span[x1 * 2 + x2]
+    }
+  }
+  sub[0] := begin_sub[0]
+  for x3 < 4 {
+    mesh[x3] := begin_mesh[x3]
+  }
+  over[0] := begin_over[0]
+  seed_a[0] := begin_a[0]
+  seed_b[0] := begin_b[0]
+}

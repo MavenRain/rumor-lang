@@ -1,0 +1,10 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, F, Vec, Table)
+import "../../../std/entry.rumor" (Ready)
+-- An argument that the body does not read is calculated all the same.
+def net : Topology 4 4 := ring_4 plain
+def skip (w : Size) : F -> Bool := fun (u : F) => true
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let s : Table 2 2 := second (first p) in
+  skip 1 (times Field (nth (nth s 0) 0) (nth (nth s 0) 1))

@@ -1,0 +1,4 @@
+import "peers-ring-4-cells.rumor" (word, Known_rest, seeded, Sent)
+import "peers-ring-4.rumor" (send)
+-- Control: the second cell of the row is 33 and not 32. Refused.
+law sent_once : Path Sent (fun (o : Known_rest) => send (seeded (pair 1 1) o)) (fun (o : Known_rest) => pair (word 239 33 82 132) (seeded (pair 851 3720) o)) := refl

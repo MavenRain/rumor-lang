@@ -1,0 +1,28 @@
+# n 18, w2 19, edge 20, answer 21. n is the let of the body, w2 is the value of the
+# entry. The answers are the right side of the law in literal.rumor.
+# Before each call the answer has the other number.
+pages 1
+test edge_0
+poke 20 1 0
+poke 21 1 1
+call ready
+peek 21 1
+want 0 0
+test edge_1
+poke 20 1 1
+poke 21 1 0
+call ready
+peek 21 1
+want 0 1
+test edge_2
+poke 20 1 2
+poke 21 1 0
+call ready
+peek 21 1
+want 0 1
+test edge_3
+poke 20 1 3
+poke 21 1 1
+call ready
+peek 21 1
+want 0 0

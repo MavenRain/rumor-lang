@@ -1,0 +1,13 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/coding.rumor" (Field, Table, Vec)
+import "../../../std/entry.rumor" (Ready)
+-- The operand of `nth` is calculated one time, before the loops and before the next operand. In `a` and
+-- `c` the index is calculated too, and it stays at its statement.
+def net : Topology 4 4 := ring_4 plain
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) =>
+  let t : Table 4 2 := table (fun (i : Fin 4) => table (fun (j : Fin 2) => nth (nth (second (first p)) 0) 1)) in
+  let a : Vec 2 := times (power 2 Field) (nth (times (power 4 (power 2 Field)) t t) (select x {1, 0, 3, 2})) (nth t 0) in
+  let b : Vec 2 := times (power 2 Field) (nth t 0) (nth (times (power 4 (power 2 Field)) t t) 1) in
+  let c : Vec 4 := concat (nth (times (power 4 (power 2 Field)) t t) (select x {1, 0, 3, 2})) (times (power 2 Field) (nth t 0) (nth t 1)) in
+  true
