@@ -1,0 +1,13 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "world.rumor"
+-- Loss 20 percent and delay, the steps 1 to 4: the log, the whole state, and the place of the scheduler.
+law half_20_1_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush) (loop_from 0 (outset (pair 2 10))))) (pair (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) (outset (pair 2 10))) (fresh 2)) := refl
+law half_20_1_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush) (loop_from 2 (second (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) (outset (pair 2 10))))))) (pair (half_by learn_2 draws_2 cap_1 slow_20 (rush 2) (rush 3) (second (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) (outset (pair 2 10))))) (fresh 4)) := refl

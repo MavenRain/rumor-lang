@@ -1,0 +1,99 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Word, Learn)
+import "../../../std/settle.rumor" (Count)
+import "../../../std/draw.rumor" (Seed, Draws)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../../../std/sched.rumor"
+-- next_call closed with the pure peer cells, for 4 peers, 2 messages and a clock of 16 places. No finished run stands here.
+-- The clock: 12 steps, 3 ticks, the end.
+def clock_16 : Clock 16 -> Clock 16 := fun (t : Clock 16) => select t {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15}
+def plan_16 : Schedule 4 12 -> Plan 4 16 := fun (p : Schedule 4 12) => fun (t : Clock 16) => select t {pair (inl unit) (p 0), pair (inl unit) (p 1), pair (inl unit) (p 2), pair (inl unit) (p 3), pair (inl unit) (p 4), pair (inl unit) (p 5), pair (inl unit) (p 6), pair (inl unit) (p 7), pair (inl unit) (p 8), pair (inl unit) (p 9), pair (inl unit) (p 10), pair (inl unit) (p 11), pair (inr (inl unit)) (p 0), pair (inr (inl unit)) (p 0), pair (inr (inl unit)) (p 0), pair (inr (inr unit)) (p 0)}
+def three_parts : Schedule 4 4 -> Schedule 4 4 -> Schedule 4 4 -> Schedule 4 12 := fun (a : Schedule 4 4) => fun (b : Schedule 4 4) => fun (c : Schedule 4 4) => fun (j : Fin 12) => select j {a 0, a 1, a 2, a 3, b 0, b 1, b 2, b 3, c 0, c 1, c 2, c 3}
+
+-- The peers, the last reply, and the scheduler. A `Wide_place` is all of the scheduler that the reference does not have.
+def Loop : Type := Product (Quad 4 1 2) (Product (Reply 2) (Sched 4 2 16))
+def Exchange : Type := Product (Out 4 4 2) (Reply 2)
+def Wide_place : Type := Product (Clock 16) (Product Spot Bool)
+def Lap : Type := Product Leg Wide_place
+def Last : Type := Product (Dry 4 1 2) Wide_place
+def Asks : Type := List 7 Ask
+def fresh : Clock 16 -> Wide_place := fun (t : Clock 16) => pair t (pair (inl 0) false)
+def loop_from : Clock 16 -> Rest 4 1 2 -> Loop := fun (t : Clock 16) => fun (s : Rest 4 1 2) => pair (first s) (pair (pair false (pair (second (first vacant_2)) (second vacant_2))) (pair t (pair (inl 0) (pair (first (second s)) (pair (second (second s)) false)))))
+def loop_rest : Loop -> Rest 4 1 2 := fun (m : Loop) => pair (first m) (pair (first (second (second (second (second m))))) (first (second (second (second (second (second m)))))))
+def loop_place : Loop -> Wide_place := fun (m : Loop) => pair (first (second (second m))) (pair (first (second (second (second m)))) (second (second (second (second (second (second m)))))))
+
+-- The words of the scheduler to the peers.
+def idle : Ask := inr (inl unit)
+def asks_ready : Ask := inr (inr (inl unit))
+def asks_send : Ask := inr (inr (inr (inl unit)))
+def asks_receive : Ask := inr (inr (inr (inr unit)))
+def ask_in : Exchange -> Ask := fun (x : Exchange) => first (first (first x))
+def told : Exchange -> Option Kind := fun (x : Exchange) => second (first x)
+
+-- One call and its answer.
+def put_peer : Quad 4 1 2 -> Vertex 4 -> Peer 4 1 2 -> Quad 4 1 2 := fun (C : Quad 4 1 2) => fun (i : Vertex 4) => fun (p : Peer 4 1 2) => quad 4 1 2 (with_peer 4 4 1 2 i p (quad_in 4 1 2 C))
+def after_send : Quad 4 1 2 -> Reply 2 -> Vertex 4 -> Product (Word 2) (Peer 4 1 2) -> Product (Quad 4 1 2) (Reply 2) := fun (C : Quad 4 1 2) => fun (r : Reply 2) => fun (i : Vertex 4) => fun (d : Product (Word 2) (Peer 4 1 2)) => pair (put_peer C i (second d)) (pair (first r) (pair (first d) (second (second r))))
+def after_hear : Quad 4 1 2 -> Reply 2 -> Vertex 4 -> Product (Count 2) (Peer 4 1 2) -> Product (Quad 4 1 2) (Reply 2) := fun (C : Quad 4 1 2) => fun (r : Reply 2) => fun (i : Vertex 4) => fun (d : Product (Count 2) (Peer 4 1 2)) => pair (put_peer C i (second d)) (pair (first r) (pair (first (second r)) (first d)))
+def wide_call : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Loop -> Product Loop Exchange := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (m : Loop) =>
+  let C : Quad 4 1 2 := first m in
+  let r : Reply 2 := first (second m) in
+  let o : Product (Out 4 4 2) (Sched 4 2 16) := next_call 4 4 2 16 (first vacant_2) clock_16 (plan_16 ways) net sky r (second (second m)) in
+  let i : Vertex 4 := first (second (first (first o))) in
+  let f : Frame 4 2 := second (second (first (first o))) in
+  let p : Peer 4 1 2 := quad_in 4 1 2 C i in
+  let a : Product (Quad 4 1 2) (Reply 2) := select (first (first (first o))) {pair C r, pair C r, pair C (pair (ready_at 4 1 2 (first (first f)) p) (second r)), after_send C r i (says 4 1 2 draw combined p), after_hear C r i (hears 4 1 2 learn rank_2 (second f) p)} in
+  pair (pair (first a) (pair (second a) (second o))) (pair (first o) (second a))
+
+-- What the calls say, in the words of the log.
+def was_heard : Exchange -> Bool := fun (x : Exchange) => select (ask_in x) {false, false, false, false, true}
+def landing_of : Exchange -> Landing 4 2 := fun (x : Exchange) => select (was_heard x) {none, some (pair (second (second (first (first x)))) (second (second (second x))))}
+def arrival_of : Exchange -> Arrival 4 2 := fun (x : Exchange) => pair (second (second (first (first x)))) (select (was_heard x) {second vacant_2, second (second (second x))})
+def kind_told : Option Kind -> Kind := fun (c : Option Kind) => select c {inl unit, inl unit, inr (inl unit), inr (inr (inl unit)), inr (inr (inr (inl 0))), inr (inr (inr (inl 1))), inr (inr (inr (inl 2))), inr (inr (inr (inr unit)))}
+
+-- One step: the calls go on until the scheduler tells the kind. A closed way tells it in call 6, an open way in call 7.
+def goes_on : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Product Loop Exchange -> Product Loop Exchange := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (f : Product Loop Exchange) =>
+  select (told (second f)) {wide_call learn draw net sky ways (first f), f, f, f, f, f, f, f}
+def wide_step : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Loop -> Product Loop (Moment 4 2) := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (m : Loop) =>
+  let a : Product Loop Exchange := wide_call learn draw net sky ways m in let b : Product Loop Exchange := wide_call learn draw net sky ways (first a) in let c : Product Loop Exchange := wide_call learn draw net sky ways (first b) in
+  let d : Product Loop Exchange := wide_call learn draw net sky ways (first (wide_call learn draw net sky ways (first c))) in
+  let f : Product Loop Exchange := wide_call learn draw net sky ways (first d) in
+  let g : Product Loop Exchange := goes_on learn draw net sky ways f in
+  let l : Landings 4 2 := pair (landing_of (second a)) (pair (landing_of (second b)) (landing_of (second c))) in
+  pair (first g) (moment_of 4 2 l (kind_told (told (second g))) (arrival_of (second g)))
+-- What the scheduler asks in one step.
+def asks_of : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Loop -> Asks := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (m : Loop) =>
+  let a : Product Loop Exchange := wide_call learn draw net sky ways m in let b : Product Loop Exchange := wide_call learn draw net sky ways (first a) in let c : Product Loop Exchange := wide_call learn draw net sky ways (first b) in
+  let d : Product Loop Exchange := wide_call learn draw net sky ways (first c) in let e : Product Loop Exchange := wide_call learn draw net sky ways (first d) in let f : Product Loop Exchange := wide_call learn draw net sky ways (first e) in
+  let more : List 1 Ask := select (told (second f)) {cons (ask_in (second (goes_on learn draw net sky ways f))) nil, nil, nil, nil, nil, nil, nil, nil} in
+  cons (ask_in (second a)) (cons (ask_in (second b)) (cons (ask_in (second c)) (cons (ask_in (second d)) (cons (ask_in (second e)) (cons (ask_in (second f)) more)))))
+
+-- The number at the head of each of the 3 slots. A free slot has `none`.
+def Ages : Type := Product (Option (Fin 1)) (Product (Option (Fin 2)) (Option (Fin 3)))
+def ages : Rest 4 1 2 -> Ages := fun (s : Rest 4 1 2) => pair (first (first (first (second s)))) (pair (first (first (second (first (second s))))) (first (second (second (first (second s))))))
+
+-- Two steps, then four steps: the log, the state of the run, and the place of the scheduler.
+def Pace : Type := Product Loop (Product (Moment 4 2) (Moment 4 2))
+def Half_place : Type := Product Half Wide_place
+def pace_of : Moment 4 2 -> Product Loop (Moment 4 2) -> Pace := fun (u : Moment 4 2) => fun (b : Product Loop (Moment 4 2)) => pair (first b) (pair u (second b))
+def half_in : Pace -> Half_place := fun (b : Pace) => pair (pair (second b) (loop_rest (first b))) (loop_place (first b))
+def wide_two : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Loop -> Pace := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (m : Loop) =>
+  let a : Product Loop (Moment 4 2) := wide_step learn draw net sky ways m in pace_of (second a) (wide_step learn draw net sky ways (first a))
+def lap_of : Product (Moment 4 2) (Moment 4 2) -> Pace -> Lap := fun (u : Product (Moment 4 2) (Moment 4 2)) => fun (b : Pace) => pair (pair (four_moments (first u) (second u) (first (second b)) (second (second b))) (loop_rest (first b))) (loop_place (first b))
+def leg_by : (Loop -> Pace) -> Loop -> Lap := fun (two : Loop -> Pace) => fun (m : Loop) => let a : Pace := two m in lap_of (second a) (two (first a))
+-- One tick has three calls. The end of a run has three ticks.
+def tick_of : Exchange -> Exchange -> Product Loop Exchange -> Product Loop (Landings 4 2) := fun (a : Exchange) => fun (b : Exchange) => fun (c : Product Loop Exchange) => pair (first c) (pair (landing_of a) (pair (landing_of b) (landing_of (second c))))
+def wide_tick : Learn 2 -> Draws 2 -> Topology 4 4 -> Weather -> Schedule 4 12 -> Loop -> Product Loop (Landings 4 2) := fun (learn : Learn 2) => fun (draw : Draws 2) => fun (net : Topology 4 4) => fun (sky : Weather) => fun (ways : Schedule 4 12) => fun (m : Loop) =>
+  let a : Product Loop Exchange := wide_call learn draw net sky ways m in let b : Product Loop Exchange := wide_call learn draw net sky ways (first a) in tick_of (second a) (second b) (wide_call learn draw net sky ways (first b))
+def last_of : Landings 4 2 -> Landings 4 2 -> Product Loop (Landings 4 2) -> Last := fun (a : Landings 4 2) => fun (b : Landings 4 2) => fun (c : Product Loop (Landings 4 2)) => pair (pair (cons a (cons b (cons (second c) nil))) (loop_rest (first c))) (loop_place (first c))
+def dry_by : (Loop -> Product Loop (Landings 4 2)) -> Loop -> Last := fun (tick : Loop -> Product Loop (Landings 4 2)) => fun (m : Loop) => let a : Product Loop (Landings 4 2) := tick m in let b : Product Loop (Landings 4 2) := tick (first a) in last_of (second a) (second b) (tick (first b))
+def last_by : (Loop -> Product Loop Exchange) -> Loop -> Product Ask Loop := fun (call : Loop -> Product Loop Exchange) => fun (m : Loop) => let a : Product Loop Exchange := call m in pair (ask_in (second a)) (first a)

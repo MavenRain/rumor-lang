@@ -1,0 +1,15 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "world.rumor"
+-- Each frame has a delay of 3 steps and goes the same way. The reference is `leg`: the log and the whole state.
+law all_full : Path Moments (first (leg learn_2 draws_2 cap_0 slow_3 straight (outset (pair 1 12)))) (four_moments (pair quiet (fulls shot)) (pair quiet (fulls shot_2)) (pair quiet (fulls shot_3)) (pair quiet (fulls shot_4))) := refl
+law wide_cap_0 : Path Lap (leg_by (wide_two learn_2 draws_2 (ring_4 cap_0) slow_3 (three_parts straight straight straight)) (loop_from 0 (outset (pair 1 12)))) (pair (leg learn_2 draws_2 cap_0 slow_3 straight (outset (pair 1 12))) (fresh 4)) := refl
+law wide_cap_1 : Path Lap (leg_by (wide_two learn_2 draws_2 (ring_4 cap_1) slow_3 (three_parts straight straight straight)) (loop_from 0 (outset (pair 1 12)))) (pair (leg learn_2 draws_2 cap_1 slow_3 straight (outset (pair 1 12))) (fresh 4)) := refl
+law wide_cap_2 : Path Lap (leg_by (wide_two learn_2 draws_2 (ring_4 cap_2) slow_3 (three_parts straight straight straight)) (loop_from 0 (outset (pair 1 12)))) (pair (leg learn_2 draws_2 cap_2 slow_3 straight (outset (pair 1 12))) (fresh 4)) := refl

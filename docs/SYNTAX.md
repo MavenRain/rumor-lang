@@ -1306,6 +1306,15 @@ S7 adds the gossip model for the mode `decode`, in these modules of `std`:
 
 The [gaps of S7](PLAN.md#gaps-of-s7) say what these modules do not have.
 
+One of the modules of S8 is `sched.rumor`, the scheduler of
+[target T1](DESIGN.md#81-t1-one-host-process). `opened` gives its first
+state. `next_call` takes the reply to the last call and the state. It gives
+the next call, the kind of an act or `none`, and the next state. A call is
+`ready`, `send` or `receive` at one peer, or nothing, or the end. The state
+holds the clock, the frames that wait and the seed of the schedule, and no
+peer. `langc build` does not build this module. The IR text says
+[what its test shows](IR.md#what-the-target-s8-sched-shows).
+
 A name of a module in `std` is in scope only after an import of that module.
 Without the import it gives `NAME_UNKNOWN`. Examples are `Dyadic` of
 `std/packet.rumor` and `Topology` of `std/graph.rumor`.

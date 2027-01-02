@@ -556,6 +556,13 @@ These rules of the host do not change the artifact, because `ready`, `send` and
 subscription, so a test at arrival would give the same list until a program
 changes them during a run.
 
+The scheduler in [`std/sched.rumor`](../std/sched.rumor) is a Rumor term for
+these rules. `next_call` takes the reply to the last call and the state of the
+scheduler, and gives the next call and the next state. This state holds the
+clock, the frames that wait and the seed of the schedule, and no peer. A driver
+does each call at the peer and gives the reply back. `langc build` has no ports
+for the types of the scheduler, so it makes no module of it.
+
 ## 9. Worked example: one step of a seed
 
 Rumor, in the library file for draws, with `A` = `mod 4093`, `B` = `mod 4091`,
@@ -600,7 +607,7 @@ short form do not read each other, so both forms give the same values.
 
 Two engines run each artifact, and they must agree: wasmtime 48.0.1 and
 wasm-interp of wabt, which reports 1.0.39. wasm-interp loads one module only. For
-a module with imports it says
+a module with imports it stops, for example with
 `error initializing module: invalid import "p0.begin"`. So the test has two
 hosts:
 
@@ -609,8 +616,8 @@ hosts:
   `state` bytes of each peer in a bank. Before an entry it copies the bank to the
   addresses of the peer, and after it, back. It has no imports, so both engines
   run it.
-- The linked host: a scheduler that imports the entries and the memory of one
-  instance of the artifact file for each peer. wasmtime runs it.
+- The linked host: a driver that imports the scheduler, and the entries and the
+  memory of one instance of the artifact file for each peer. wasmtime runs it.
 
 The agreement test (L14) passes only if all of these hold:
 
@@ -637,6 +644,57 @@ Point 1 ties the run in wasm-interp to the real file. It needs no imports in bot
 modules, because a function number is part of a `call`. A list of events reads
 only some cells of a `const` object and only some values of a mesh. Points 5 and
 6 test the others.
+
+### What the target s8-sched shows
+
+`make s8-sched` compares the scheduler of `std/sched.rumor` with the reference
+run of the library, for a ring of 4 peers with 2 messages. First it checks 88
+laws in 39 files, without an engine. Then it runs the scheduler and the peer
+artifact in 7 scenes with 177 calls in all:
+
+- In the merged module, both engines must give the same states, calls and
+  replies. The target writes them as 21 files of closed terms with 192 laws.
+  For each call, one law checks that `next_call` and the peers of the library
+  give the observed state, request and reply. One law for each scene
+  is about its first state. In four scenes, one more law compares a later state
+  with the reference run, and one gives the place of the scheduler there.
+- The driver starts again for each observation and checks the number of calls.
+  It checks that `done` is false at the start and agrees with the end request
+  after each call. In `late`, call 38 first gives the end. Calls 39 and 40
+  run the scheduler again to check that it stays at the end.
+- 14 of the 21 files start at a later call of a scene. Each one must start at the
+  last state of the file before it.
+- Both engines must also give the same sum of the whole memory for each state.
+  The two compares must fail with one engine in both places, and with the two
+  engines changed over.
+- With the linked host and the real artifact file, wasmtime must give the same
+  text as the merged module for calls 1 to 28 of `slow` and 29 to 34 of `late`.
+  For `late` it first runs calls 1 to 28 to reach the state at the start of
+  the comparison. Each linked module must fail if any of the 4 peers is absent.
+- The checker must refuse 5 wrong programs, 14 tests of 13 changed schedulers
+  and 19 traces. The cases `shut` and `seed` test the same change with two laws.
+  These traces come from one changed value, a wrong driver or a wrong scheduler.
+  For each one the target compares the code and the name of the law.
+
+These points are open:
+
+- The target does not show L14. A law is about one call and not about a full
+  run. No law says that the modules give the event list of the checker, so the
+  points 2 and 3 above are not met.
+- The linked test omits `pass`, the scenes with a closed edge and calls 35 to
+  40 of `late`. It does not compare the first 28 calls of `late` individually
+  or compare `work` bytes.
+- The scene `late` starts at step 9 of 12. It is not a run from step 1.
+- The scenes for the engines close an edge at the peers 0 and 2 only.
+- In the tests where the drawn delays could put a later frame first, the queue
+  must keep the frames in order. Two start seeds have laws for steps 1 to 4,
+  and four have laws for steps 1 and 2 only. The laws for the other two steps
+  did not fit the limits of the checker.
+- No scene has a star, a grid, a ring of 8 peers or 4 messages.
+- Each result of the modules depends on two test tools that are not trusted
+  code. `test/s8/sched/drive.c` has the driver and the start states.
+  `test/s8/sched/ports.c` takes the place of `src/build/ports.c`, because
+  `langc build` has no ports for the types of the scheduler.
 
 ## 11. Limits
 

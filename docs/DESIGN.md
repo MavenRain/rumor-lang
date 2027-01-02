@@ -9,7 +9,8 @@ families and the packet module. S6 is partial: the numbers modulo p,
 `residue`, `index`, encode, recode, decode and `Span` for the mode `decode`
 exist. `Span` for the mode `exact` and the check against the integer coding
 paper of section 16 do not exist. S8 is partial: the lowering, the WASM writer
-and `langc build` exist, and the scheduler of T1 does not. The rest is
+and `langc build` exist. The scheduler of T1 is in `std/sched.rumor`, and
+`langc build` does not build it. The rest is
 intended. Statements about outside systems come from memory unless section 16 names a source. The slice that uses each one
 starts with a check of the source.
 

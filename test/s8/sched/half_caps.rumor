@@ -1,0 +1,17 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "world.rumor"
+-- Each frame has a delay of 3 steps and goes the same way. The reference is `half_by`: the log and the whole state.
+law half_cap_0_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_0) slow_3 (three_parts straight straight straight) (loop_from 0 (outset (pair 1 12))))) (pair (half_by learn_2 draws_2 cap_0 slow_3 (straight 0) (straight 1) (outset (pair 1 12))) (fresh 2)) := refl
+law half_cap_0_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_0) slow_3 (three_parts straight straight straight) (loop_from 2 (second (half_by learn_2 draws_2 cap_0 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))))) (pair (half_by learn_2 draws_2 cap_0 slow_3 (straight 2) (straight 3) (second (half_by learn_2 draws_2 cap_0 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))) (fresh 4)) := refl
+law half_cap_1_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_3 (three_parts straight straight straight) (loop_from 0 (outset (pair 1 12))))) (pair (half_by learn_2 draws_2 cap_1 slow_3 (straight 0) (straight 1) (outset (pair 1 12))) (fresh 2)) := refl
+law half_cap_1_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_3 (three_parts straight straight straight) (loop_from 2 (second (half_by learn_2 draws_2 cap_1 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))))) (pair (half_by learn_2 draws_2 cap_1 slow_3 (straight 2) (straight 3) (second (half_by learn_2 draws_2 cap_1 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))) (fresh 4)) := refl
+law half_cap_2_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_2) slow_3 (three_parts straight straight straight) (loop_from 0 (outset (pair 1 12))))) (pair (half_by learn_2 draws_2 cap_2 slow_3 (straight 0) (straight 1) (outset (pair 1 12))) (fresh 2)) := refl
+law half_cap_2_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_2) slow_3 (three_parts straight straight straight) (loop_from 2 (second (half_by learn_2 draws_2 cap_2 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))))) (pair (half_by learn_2 draws_2 cap_2 slow_3 (straight 2) (straight 3) (second (half_by learn_2 draws_2 cap_2 slow_3 (straight 0) (straight 1) (outset (pair 1 12))))) (fresh 4)) := refl

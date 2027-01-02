@@ -1,0 +1,4 @@
+import "../../../std/sched.rumor"
+import "turn.rumor"
+-- The checker accepts this file, but `advance` is not a Turn: it does not tell if the run is at its end.
+def advance : Reply 2 -> Held 4 4 2 16 -> Held 4 4 2 16 := fun (r : Reply 2) => fun (s : Held 4 4 2 16) => s

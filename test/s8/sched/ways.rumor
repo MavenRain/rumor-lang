@@ -1,0 +1,27 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "world.rumor"
+-- The bridge, one law for each of the 8 ways: the state after the calls of one step is the state of the reference step.
+def Stepper : Type := Schedule 4 12 -> Loop -> Product Loop (Moment 4 2)
+def each_time : Way 4 -> Schedule 4 4 := fun (w : Way 4) => fun (j : Fin 4) => w
+def by_calls : Stepper -> Way 4 -> Rest 4 1 2 := fun (step : Stepper) => fun (w : Way 4) => loop_rest (first (step (three_parts (each_time w) (each_time w) (each_time w)) (loop_from 0 (outset (pair 1 1)))))
+def keep_rest : Crowd 4 4 1 -> Flight 4 2 -> Seed -> Landings 4 2 -> Kind -> Arrival 4 2 -> Rest 4 1 2 := fun (E : Crowd 4 4 1) => fun (G : Flight 4 2) => fun (y : Seed) => fun (l : Landings 4 2) => fun (c : Kind) => fun (a : Arrival 4 2) => rest_of 4 1 2 E G y
+law way_0 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (along 4 0)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (along 4 0) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_1 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (along 4 1)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (along 4 1) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_2 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (along 4 2)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (along 4 2) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_3 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (along 4 3)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (along 4 3) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_4 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (back 4 0)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (back 4 0) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_5 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (back 4 1)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (back 4 1) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_6 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (back 4 2)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (back 4 2) scene_1 still_2 (pair 1 1) keep_rest) := refl
+law way_7 : Path (Rest 4 1 2) (by_calls (wide_step learn_2 draws_2 (ring_4 plain) calm) (back 4 3)) (turn_2 (Rest 4 1 2) learn_2 draws_2 calm (back 4 3) scene_1 still_2 (pair 1 1) keep_rest) := refl

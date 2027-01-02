@@ -1,0 +1,12 @@
+slow-0-10|forget|PATH_BOUNDARY|call_6
+slow-0-10|swap|PATH_BOUNDARY|call_6
+slow-20-28|keep|PATH_BOUNDARY|call_22
+shut0-0-10|assume|PATH_BOUNDARY|call_4
+shut0-10-20|noedge|PATH_BOUNDARY|call_16
+shut3-10-20|assume|PATH_BOUNDARY|call_18
+shut3-10-20|noedge|PATH_BOUNDARY|call_18
+shut2_0-20-28|noedge|PATH_BOUNDARY|call_26
+shut2_1-20-27|assume|PATH_BOUNDARY|call_26
+shut2_1-20-27|noedge|PATH_BOUNDARY|call_26
+late-28-34|keep|PATH_BOUNDARY|call_29
+late-28-34|swap|PATH_BOUNDARY|call_29

@@ -12,7 +12,9 @@ module `std/packet.rumor`. `add` puts size families into the store, and
 are open. S7 has the gossip model for the mode `decode`: topics, graphs,
 peers, mesh control, a seeded `draw`, outcomes, four graph checks and a
 reference run. The section [Gaps of S7](#gaps-of-s7) lists what is open.
-The later rows are future work.
+S8 has a shared IR, a WASM writer and [scheduler tests](IR.md#what-the-target-s8-sched-shows)
+for T1. Agreement on the event list of a full run is still open. The rows
+after S8 are future work.
 
 ## Rules for each slice and handoff
 
@@ -63,7 +65,7 @@ status, position, code and hint agree.
 | S5 | Packet model: `Dyadic`, `Node`, `Coeff`, `Row`, `Packet`, `native`, `combine`, `join`, `flip`, `src`, `tgt`, `Ends`, the width bound W and string literals. | Laws L1 to L5 count in `laws_discharged`. L11 is a property of the trusted typing rules: closed laws at the bound count, and fixtures at the bound + 1 must be refused. Domain checks D1 to D3. |
 | S6 | Coding: `Gen`, encode, recode, `Span`, `residue`, decode, and the topic modes `exact` and `decode`. Begin with the integer coding paper of design section 16. `Span` for `exact` is the span modulo each of 14 primes ([design section 3.5](DESIGN.md#35-network-values-as-quotients)). | Laws L6 to L9. For `Span` in the mode `exact`: L7 and L8 on given rows, and witness laws for open rows (this part is not met yet). The stronger law for each row is planned for S22. Domain checks D4, D5 and the S6 part of D6. S21 completes D6. The rows of each constant packet agree with an independent classical RLNC over F_p. |
 | S7 | Gossip model: `Topic`, `Topology`, `Peer` cells, mesh control, seeded `draw`, outcomes, topology checks and the reference semantics. | Laws L10 and L12 on ring, grid, star and full graphs, for the mode `decode` with 2 and 4 messages ([gaps](#gaps-of-s7)). The query forms `topology`, `width`, `memory` and `frames`. Fixtures for `TOPO_SPLIT`, `TOPO_DEGREE`, `TOPO_LINK` and `FRAME_SMALL`. A match without an arm is refused. |
-| S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1. Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
+| S8 | Shared IR, WASM writer and target T1 (one host process) with loss and delay by seed. Measurement report `docs/MEASURE.md`. | Law L14 on T1 (this part is [not met yet](IR.md#what-the-target-s8-sched-shows)). Equal seeds give equal runs. Count bytes, rounds and decode success for plain gossip, classical RLNC, `decode` and `exact` on four topologies with loss 0, 5 and 20 percent. |
 | S9 | Own wire format and target T2 (WASI runtime, one process for each peer, loopback TCP). | Law L13 and altered frames. The S7 programs reach the T1 results for a run without loss. A stopped peer gives `PeerGone`. |
 | S10 | Target T3 (browser tabs, WebRTC data channels, own glue). Begin with the WebRTC limits. | Two and four tabs on this machine decode one generation. A closed tab gives `PeerGone`. |
 | S11 | Target T4 (Solo5 images, own bounded network stack, simulated tender). Begin with one pinned Solo5 release. | The S9 cases on the simulated tender. State table of the TCP part. The owner runs the `spt` or `hvt` gate on Linux. A mixed network of T2 and T4 peers decodes. |

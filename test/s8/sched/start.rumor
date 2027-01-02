@@ -1,0 +1,17 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../../../std/sched.rumor"
+import "world.rumor"
+-- The start of the loop is the start of the scheduler. The cell asks 7 times for an open way and 6 times for a closed way.
+law opened_here : Path Loop (loop_from 0 (outset (pair 2 10))) (pair (quad 4 1 2 scene_1) (pair (pair false (pair (second (first vacant_2)) (second vacant_2))) (opened 4 2 16 (first vacant_2) 0 (pair 2 10)))) := refl
+law open_asks : Path Asks (asks_of learn_2 draws_2 (ring_4 cap_1) calm (three_parts plan plan plan) (loop_from 0 (outset (pair 1 1))))
+  (cons idle (cons idle (cons idle (cons asks_ready (cons asks_ready (cons asks_send (cons asks_receive nil))))))) := refl
+law closed_asks : Path Asks (asks_of learn_2 draws_2 (ring_4 cap_1) calm (three_parts plan plan plan) (loop_from 0 (rest_of 4 1 2 scene_shut still_2 (pair 1 1))))
+  (cons idle (cons idle (cons idle (cons asks_ready (cons asks_ready (cons idle nil)))))) := refl

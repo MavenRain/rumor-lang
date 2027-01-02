@@ -1,0 +1,14 @@
+ends|let i : Vertex n := sender n e net w in|let i : Vertex n := receiver n e net w in|cell.rumor|PATH_BOUNDARY|closed_way
+hear|(pair (receiver n e net (first f)) f)|(pair (sender n e net (first f)) f)|cell.rumor|PATH_BOUNDARY|lost_frame
+shut|(pair F (pair (second x) false))|(pair F (pair z false))|cell.rumor|PATH_BOUNDARY|closed_way
+stale|(free e k 3 vacant)|(free e k 3 f)|cell.rumor|PATH_BOUNDARY|empty_slot
+near|(first x) (later u v) in|(first x) v in|cell.rumor|PATH_BOUNDARY|behind_1
+tick|(first s_3) {false, true, false, false}|(first s_3) {false, select h {true, false, false}, false, false}|cell.rumor|PATH_BOUNDARY|tick_lands
+early|(first s_3) {false, true, false, false}|(first s_3) {false, true, select h {false, true, false}, false}|cell.rumor|PATH_BOUNDARY|tick_keeps
+oneway|let u : Late := ahead_1 e k w s_1 in|let b : Way e := pair (first w) (select (second w) {true, false}) in let u : Late := later (ahead_1 e k w s_1) (later (ahead_1 e k b s_1) (ahead_2 e k b s_2)) in|half_sides.rumor|PATH_BOUNDARY|half_sides_a
+cap|(held u v)) (first x)|(select (held u v) {1, 2, 2})) (first x)|half_5_1.rumor|PATH_BOUNDARY|half_5_1_a
+unsent|(pair (inr (inr (inr (inl unit)))) (pair i no_row))|(pair (select (first x) {inr (inl unit), inr (inr (inr (inl unit))), inr (inr (inr (inl unit))), inr (inr (inr (inl unit))), inr (inr (inr (inl unit)))}) (pair i no_row))|half_20_1.rumor|PATH_BOUNDARY|half_20_1_a
+seed|(pair F (pair (second x) false))|(pair F (pair z false))|half_closed.rumor|PATH_BOUNDARY|half_shut_a
+ahead|(first x) (later u v) in|(first x) (later 0 0) in|pass.rumor|PATH_BOUNDARY|pass_2
+late_1|let u : Late := ahead_1 e k w s_1 in|let u : Late := 0 in|caps.rumor|PATH_BOUNDARY|wide_cap_1
+late_2|let v : Late := ahead_2 e k w s_2 in|let v : Late := 0 in|5_1.rumor|PATH_BOUNDARY|wide_5_1

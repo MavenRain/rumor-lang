@@ -1,0 +1,13 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../run/chain_5_log.rumor"
+import "world.rumor"
+-- The steps 5 to 8, from the state after step 4.
+law wide_5_2 : Path Lap (leg_by (wide_two learn_2 draws_2 (ring_4 cap_1) slow_5 (three_parts rush rush rush)) (loop_from 4 state_5_1)) (pair (pair log_5_2 state_5_2) (fresh 8)) := refl

@@ -156,7 +156,7 @@ $(ITEM_LANGC): $(SOURCES) $(BUILD_SOURCES) $(HEADERS) $(BUILD_HEADERS) Makefile
 	mkdir -p $(BUILD)
 	$(TCC) $(CFLAGS) -DITEM_FUEL=$(ITEM) -o $@ $(SOURCES) $(BUILD_SOURCES) -lsqlite3
 
-check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding s7-gossip s8-run s8-ir-text s8-ir-rule s8-ir-width s8-wasm s8-bare s8-ready s8-cells s8-tree s8-unfold s8-forms s8-stored s8-ports s8-peer s8-command s8-peers s8-merged
+check: s0 s1 s2 s3 s4 s5 s6-mod s6-store s6-coding s7-gossip s8-run s8-ir-text s8-ir-rule s8-ir-width s8-wasm s8-bare s8-ready s8-cells s8-tree s8-unfold s8-forms s8-stored s8-ports s8-peer s8-command s8-peers s8-merged s8-sched
 
 s0: $(LANGC)
 	$(LANGC) --version > $(BUILD)/version.out
@@ -2301,6 +2301,134 @@ $(S8_RUN)/laws.ok: $(S8_RUN_IN)/laws.expected $(S8_RUN_IN) $(S8_RUN_LAWS) Makefi
 $(S8_RUN)/refused.ok: $(S8_RUN_IN)/refused.expected $(S8_RUN_IN) $(S8_RUN_REFUSED) Makefile
 	$(call s8_counts,$(notdir $(S8_RUN_CASES)),refused,refused programs)
 
+# The scheduler of std/sched.rumor: laws, refused programs and wrong cells, in
+# the form of s8-run. The scenes use the files of s8-run.
+S8_SCHED := $(BUILD)/s8/sched
+S8_SCHED_IN := test/s8/sched
+S8_SCHED_FILES := $(wildcard $(S8_SCHED_IN)/*.rumor)
+S8_SCHED_LAWS := $(patsubst $(S8_SCHED_IN)/%.rumor,$(S8_SCHED)/%.laws,$(S8_SCHED_FILES))
+S8_SCHED_CASES := $(wildcard $(S8_SCHED_IN)/refused-*.cases)
+S8_SCHED_REFUSED := $(patsubst $(S8_SCHED_IN)/%.cases,$(S8_SCHED)/%.refused,$(S8_SCHED_CASES))
+S8_SCHED_CELLS := $(wildcard $(S8_SCHED_IN)/wrong-*.cases)
+S8_SCHED_WRONG := $(patsubst $(S8_SCHED_IN)/%.cases,$(S8_SCHED)/%.wrong,$(S8_SCHED_CELLS))
+S8_SCHED_USES := $(S8_SCHED_IN) $(S8_SCHED_FILES) $(S8_RUN_USES)
+
+.PHONY: s8-sched
+s8-sched: $(S8_SCHED)/laws.ok $(S8_SCHED)/refused.ok $(S8_SCHED)/wrong.ok
+	@echo "s8 sched: ok"
+
+$(S8_SCHED):
+	mkdir -p $@
+
+$(S8_SCHED_LAWS): $(S8_SCHED)/%.laws: $(S8_SCHED_IN)/%.rumor $(S8_SCHED_USES) $(LANGC) Makefile | $(S8_SCHED)
+	@$(LANGC) check --json $< > $@.json 2> $@.err || { echo "wrong: $<"; cut -c 1-200 $@.err; exit 1; }
+	@test ! -s $@.err
+	@grep -q '"ok":true,' $@.json
+	@sed -n 's/.*"laws_discharged":\([0-9][0-9]*\),.*/\1/p' $@.json > $@.count
+	@test -s $@.count
+	@mv $@.count $@
+
+# The code of the first error and the name of its law.
+S8_SCHED_SEEN := sed -n 's/.*"diagnostics":\[{"code":"\([A-Z_]*\)","def":"\([A-Za-z0-9_]*\)".*/\1 \2/p'
+
+# Each program is written in build/s8/sched, and its imports start there. A row
+# has a name, the law that must refuse, the error and the program.
+$(S8_SCHED_REFUSED): $(S8_SCHED)/%.refused: $(S8_SCHED_IN)/%.cases $(S8_SCHED_USES) $(LANGC) Makefile | $(S8_SCHED)
+	@for f in 1 4-; do cut -d '|' -f $$f $< | LC_ALL=C sort | uniq -d; done > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a name or a program two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		name=$${row%%|*}; row=$${row#*|}; law=$${row%%|*}; row=$${row#*|}; \
+		want=$${row%%|*}; program=$${row#*|}; \
+		all=$$((all + 1)); \
+		case "$$name" in *[![:space:]]*) ;; *) echo "wrong: $< line $$all needs a name"; exit 1;; esac; \
+		if test -z "$$law" || test -z "$$want" || test -z "$$program" || test "$$row" = "$$program"; then \
+			echo "wrong: $< line $$all needs a law, an error and a program"; exit 1; \
+		fi; \
+		printf '%b\n' "$$program" > $(S8_SCHED)/$*.rumor; \
+		printf '%s\n' "$$want" > $@.want; \
+		$(LANGC) check --json $(S8_SCHED)/$*.rumor > $@.json 2> $@.err; \
+		if test $$? -ne 1 || ! cmp -s $@.err $@.want \
+		|| test "$$($(S8_SCHED_SEEN) $@.json | cut -d ' ' -f 2)" != "$$law"; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$name"; cut -c 1-200 $@.err; $(S8_SCHED_SEEN) $@.json; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s8 $*: $$all cases, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+# The arguments are a nonempty text that occurs once, its replacement
+# (possibly empty) and the file.
+S8_SCHED_PUT := $(S8_SCHED)/fixture change
+
+$(S8_SCHED)/fixture: $(S8_SCHED_IN)/fixture.c Makefile | $(S8_SCHED)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+# Old directories can survive a rename. Only the current cases count.
+$(S8_SCHED)/names.ok: $(S8_SCHED_IN)/wrong-cell.cases $(S8_SCHED_IN)/trace-cell.cases $(S8_SCHED)/fixture
+	$(S8_SCHED)/fixture cells $< $(S8_SCHED_IN)/trace-cell.cases
+	touch $@
+
+# A wrong cell is std/sched.rumor with one text changed. A row has a name, the
+# old text, the new text, a file of laws, and the code and the law that must
+# refuse it. The file must have laws and pass with the good cell. Each row has
+# its own copy of the files, so the imports find the wrong cell.
+$(S8_SCHED_WRONG): $(S8_SCHED)/%.wrong: $(S8_SCHED_IN)/%.cases $(S8_SCHED)/fixture $(S8_SCHED)/laws.ok $(S8_SCHED_USES) $(LANGC) Makefile
+	@for f in 1 2-4; do cut -d '|' -f $$f $< | LC_ALL=C sort | uniq -d; done > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a name or a cell two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		all=$$((all + 1)); \
+		set -f; IFS='|'; set -- $$row; unset IFS; set +f; \
+		test $$# -eq 6 || { echo "wrong: $< line $$all needs 6 parts"; exit 1; }; \
+		name=$$1; file=$$4; at=$(S8_SCHED)/$*/$$name; \
+		case "$$name" in ''|*[!a-z0-9_]*) echo "wrong: $< line $$all needs a name"; exit 1;; esac; \
+		laws=$$(cat $(S8_SCHED)/$${file%.*}.laws) && test "$$laws" -gt 0 \
+		|| { echo "wrong: $* $$name needs a file with laws"; exit 1; }; \
+		rm -rf $$at; \
+		mkdir -p $$at/std $$at/$(S8_SCHED_IN) $$at/$(S8_RUN_IN) $$at/$(S7_GOSSIP_IN) \
+		&& cp std/*.rumor $$at/std \
+		&& cp $(S8_SCHED_FILES) $$at/$(S8_SCHED_IN) \
+		&& cp $(S8_RUN_FILES) $$at/$(S8_RUN_IN) \
+		&& cp $(S7_GOSSIP_IN)/run_scene.rumor $$at/$(S7_GOSSIP_IN) || exit 1; \
+		$(S8_SCHED_PUT) "$$2" "$$3" std/sched.rumor > $$at/std/sched.rumor \
+		|| { echo "wrong: $* $$name does not have its old text one time"; exit 1; }; \
+		$(LANGC) check --json $$at/$(S8_SCHED_IN)/$$file > $@.json 2> $@.err; \
+		if test $$? -ne 1 || test "$$($(S8_SCHED_SEEN) $@.json)" != "$$5 $$6"; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$name"; cut -c 1-200 $@.err; $(S8_SCHED_SEEN) $@.json; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s8 $*: $$all cells, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+# As s8_counts, for the folder of s8-sched.
+define s8_sched_counts
+@printf '%s\n' $(1) | LC_ALL=C sort > $@.files
+@cut -d ' ' -f 1 $< | LC_ALL=C sort > $@.names
+@diff $@.files $@.names || { echo "wrong: $< needs one line for each file"; exit 1; }
+@all=0; sum=0; bad=0; while read -r file want || test -n "$$file"; do \
+	all=$$((all + 1)); \
+	got=$$(cat $(S8_SCHED)/$${file%.*}.$(2)); \
+	sum=$$((sum + got)); \
+	if test "$$got" != "$$want"; then \
+		bad=$$((bad + 1)); echo "wrong: $$file has $$got $(3) and not $$want"; \
+	fi; \
+done < $<; \
+echo "s8 sched: $$all files, $$sum $(3), $$bad wrong"; \
+test $$all -gt 0 && test $$bad -eq 0
+@touch $@
+endef
+
+$(S8_SCHED)/laws.ok: $(S8_SCHED_IN)/laws.expected $(S8_SCHED_IN) $(S8_SCHED_LAWS) Makefile
+	$(call s8_sched_counts,$(notdir $(S8_SCHED_FILES)),laws,laws)
+
+$(S8_SCHED)/refused.ok: $(S8_SCHED_IN)/refused.expected $(S8_SCHED_IN) $(S8_SCHED_REFUSED) Makefile
+	$(call s8_sched_counts,$(notdir $(S8_SCHED_CASES)),refused,refused programs)
+
+$(S8_SCHED)/wrong.ok: $(S8_SCHED_IN)/wrong.expected $(S8_SCHED_IN) $(S8_SCHED_WRONG) Makefile
+	$(call s8_sched_counts,$(notdir $(S8_SCHED_CELLS)),wrong,wrong cells)
+
 # The checker in build/s8/bare has no file of src/build. The file none.c takes
 # the place of the command. An old file that calls or includes a new one does
 # not link or compile there. The rule of apart.ok looks for the words of TinyCC
@@ -3046,6 +3174,272 @@ S8_MERGED_CONTROLS := $(S8_MERGED_CHANGED) $(S8_BUILD)/merged-custom.control $(S
 .PHONY: s8-merged
 s8-merged: $(S8_MERGED_LAWS) $(S8_MERGED_NOT) $(S8_MERGED_LISTS:%=$(S8_BUILD)/merged-%.refused) $(S8_MERGED_RUNS:%=$(S8_BUILD)/merged-%.ran) $(S8_MERGED_CONTROLS) $(S8_BUILD)/merged-end-at.ran
 	@echo "s8 merged: ok, $(words $(S8_MERGED_RUNS)) runs, $(words $(S8_MERGED_LISTS)) changed lists, $(words $(S8_MERGED_CONTROLS)) controls"
+
+# The scheduler of std/sched.rumor as WASM modules. sched_show is `show` with
+# test/s8/sched/ports.c in the place of src/build/ports.c. It is a test tool and
+# not trusted code, and each result of these modules depends on it. The hash of
+# the type Turn comes from the checker.
+$(S8_SCHED)/turn_hash.h: $(S8_SCHED_IN)/turn.rumor $(S7_STD) $(LANGC) Makefile | $(S8_SCHED)
+	$(LANGC) hash $< > $@.all
+	sed -n 's/^\([0-9a-f]*\) [0-9a-f]* Turn$$/#define TURN_HASH "\1"/p' $@.all > $@.new
+	test "$$(grep -c '^#define TURN_HASH "[0-9a-f]\{64\}"$$' $@.new)" = 1
+	mv $@.new $@
+
+$(S8_SCHED)/sched_show: $(S8_SCHED_IN)/ports.c $(S8_SCHED)/turn_hash.h $(S8_BUILD_IN)/show.c $(S8_LOWER_C) $(HEADERS) $(S8_LOWER_H) Makefile | $(S8_SCHED)
+	$(TCC) $(CFLAGS) -Isrc -I$(S8_SCHED) -o $@ $(S8_BUILD_IN)/show.c $(S8_SCHED_IN)/ports.c $(filter-out src/build/ports.c,$(S8_LOWER_C)) -lsqlite3
+
+# The checker accepts the file, but its entry is not a Turn. No module is made.
+$(S8_SCHED)/entry_other.refused: $(S8_SCHED_IN)/entry_other.rumor $(S8_SCHED_IN)/entry_other.expected $(S8_SCHED)/sched_show $(S8_SCHED_USES) $(LANGC)
+	$(LANGC) check --json $< > $@.json
+	rm -f $@.wasm
+	$(S8_SCHED)/sched_show wasm $< 65536 $@.wasm 2> $@.new; test $$? -eq 1
+	cmp $@.new $(S8_SCHED_IN)/entry_other.expected
+	test ! -e $@.wasm
+	mv $@.new $@
+
+# next_*: one call of the scheduler. open_*: its first state.
+S8_SCHED_MODULES := $(patsubst %,$(S8_SCHED)/%.wasm,next_slow open_slow next_pass open_pass next_late open_late)
+$(S8_SCHED_MODULES): $(S8_SCHED)/%.wasm: $(S8_SCHED_IN)/%.rumor $(S8_SCHED)/sched_show $(S8_SCHED)/entry_other.refused $(S8_SCHED_USES)
+	$(S8_SCHED)/sched_show wasm $< 65536 $@.new
+	test -s $@.new
+	mv $@.new $@
+
+s8-sched: $(S8_SCHED)/entry_other.refused $(S8_SCHED_MODULES)
+
+# The peer artifact of a ring of 4 peers, the scheduler and its first state, joined
+# in one module with a fixed driver. drive is a test tool and not trusted code, and
+# each trace depends on it.
+S8_SCHED_IRS := $(S8_SCHED_MODULES:.wasm=.ir)
+S8_SCHED_PARTS := $(S8_SCHED)/drive $(S8_SCHED)/peer.json $(S8_SCHED)/peer.wasm $(S8_SCHED_MODULES) $(S8_SCHED_IRS)
+
+$(S8_SCHED)/drive: $(S8_SCHED_IN)/drive.c $(S8_SCHED_IN)/scenes.h Makefile | $(S8_SCHED)
+	$(TCC) $(CFLAGS) -o $@ $<
+
+$(S8_SCHED)/driver.ok: $(S8_SCHED_IN)/check_drive.c $(S8_SCHED)/run-late.wasm $(S8_SCHED)/fixture Makefile
+	$(TCC) $(CFLAGS) -o $(S8_SCHED)/check_drive $<
+	$(S8_SCHED)/check_drive $(S8_SCHED) "$(WASMTIME)" "$(WASM_INTERP)" $(S8_SCHED)/fixture
+	touch $@
+
+s8-sched: $(S8_SCHED)/driver.ok
+
+$(S8_SCHED)/peer.wasm: $(S8_BUILD)/topology.ok | $(S8_SCHED)
+	cp $(S8_BUILD)/ring_4/peer.wasm $@
+
+$(S8_SCHED)/peer.json: $(S8_BUILD)/topology.ok | $(S8_SCHED)
+	cp $(S8_BUILD)/ring_4/topology.json $@
+
+$(S8_SCHED_IRS): $(S8_SCHED)/%.ir: $(S8_SCHED)/%.wasm
+	$(S8_SCHED)/sched_show text $(S8_SCHED_IN)/$*.rumor 65536 > $@.new
+	test -s $@.new
+	mv $@.new $@
+
+# SCENE-FROM-TO: the states from the call FROM to the call TO of a scene in scenes.h,
+# with one law for each call. No call is left out between the parts of a scene.
+S8_SCHED_TRACES := slow-0-10 slow-10-20 slow-20-28 pass-0-7 pass-7-14 shut0-0-10 shut0-10-20 shut3-0-10 shut3-10-20 shut2_0-0-10 shut2_0-10-20 shut2_0-20-28 shut2_1-0-10 shut2_1-10-20 shut2_1-20-27 late-0-7 late-7-14 late-14-21 late-21-28 late-28-34 late-34-40
+S8_SCHED_SCENES := $(sort $(foreach trace,$(S8_SCHED_TRACES),$(firstword $(subst -, ,$(trace)))))
+S8_SCHED_RUNS := $(S8_SCHED_SCENES:%=$(S8_SCHED)/run-%.wasm)
+
+$(S8_SCHED_RUNS): $(S8_SCHED)/run-%.wasm: $(S8_SCHED_PARTS) Makefile
+	$(S8_SCHED)/drive build $(S8_SCHED) $* right $(S8_SCHED)/run-$*.new.wasm 2> $@.err || { cat $@.err; exit 1; }
+	$(S8_SCHED)/drive same $(S8_SCHED) $* $(S8_SCHED)/run-$*.new > $@.same
+	mv $(S8_SCHED)/run-$*.new.wasm $@
+
+# Both engines must give the same text before it goes to the checker, and the same
+# sums of the memory, one sum for each state. The arguments are the scene, the
+# module, the first call, the last call, the made file and the commands of wasmtime
+# and wasm-interp.
+define s8_sched_terms
+$(S8_SCHED)/drive terms $(S8_SCHED) $(1) wasmtime "$(6)" look $(2) $(3) $(4) > $(5).one \
+&& $(S8_SCHED)/drive terms $(S8_SCHED) $(1) interp "$(7)" look $(2) $(3) $(4) > $(5).two \
+&& cmp $(5).one $(5).two && test -s $(5).one
+endef
+
+define s8_sched_sums
+$(S8_SCHED)/drive sum wasmtime "$(6)" $(2) $(3) $(4) > $(5).sum_one \
+&& $(S8_SCHED)/drive sum interp "$(7)" $(2) $(3) $(4) > $(5).sum_two \
+&& cmp $(5).sum_one $(5).sum_two \
+&& { test "$$(wc -l < $(5).sum_one | tr -d ' ')" -eq $$(( $(4) - $(3) + 1 )) \
+|| { echo "wrong: $(5) needs one sum for each state"; false; }; }
+endef
+
+# As the two above, with the right commands. The text goes to the made file.
+define s8_sched_trace
+$(call s8_sched_terms,$(1),$(2),$(3),$(4),$(5),$(WASMTIME),$(WASM_INTERP)) \
+&& $(call s8_sched_sums,$(1),$(2),$(3),$(4),$(5),$(WASMTIME),$(WASM_INTERP)) \
+&& cp $(5).one $(5)
+endef
+
+# One of the two compares with wrong commands. drive must stop.
+define s8_sched_wrong_engine
+if { $(call $(1),slow,$(S8_SCHED)/run-slow.wasm,0,1,$@.rumor,$(2),$(3)); } > $@.out 2> $@.err; then \
+	echo "wrong: $(1) passes with the commands $(2) and $(3)"; exit 1; \
+fi; \
+grep -q '^drive: ' $@.err
+endef
+
+$(S8_SCHED_TRACES:%=$(S8_SCHED)/%.laws): $(S8_SCHED)/%.laws: $(S8_SCHED_RUNS) $(S8_SCHED_USES) $(LANGC) Makefile
+	@$(call s8_sched_trace,$(word 1,$(subst -, ,$*)),$(S8_SCHED)/run-$(word 1,$(subst -, ,$*)).wasm,$(word 2,$(subst -, ,$*)),$(word 3,$(subst -, ,$*)),$(S8_SCHED)/$*.rumor)
+	@$(LANGC) check --json $(S8_SCHED)/$*.rumor > $@.json 2> $@.err || { echo "wrong: $*"; cut -c 1-200 $@.err; exit 1; }
+	@test ! -s $@.err
+	@grep -q '"ok":true,' $@.json
+	@sed -n 's/.*"laws_discharged":\([0-9][0-9]*\),.*/\1/p' $@.json > $@.count
+	@test -s $@.count
+	@mv $@.count $@
+
+$(S8_SCHED)/traces.ok: $(S8_SCHED_IN)/traces.expected $(S8_SCHED_TRACES:%=$(S8_SCHED)/%.laws) Makefile
+	$(call s8_sched_counts,$(S8_SCHED_TRACES:%=%.rumor),laws,laws of traces)
+
+# No engine can take the place of the other one. The right commands pass first. Then
+# one command for both engines, or the two commands changed over, must fail.
+$(S8_SCHED)/engines.refused: $(S8_SCHED)/traces.ok $(S8_SCHED_PARTS) Makefile
+	@$(call s8_sched_terms,slow,$(S8_SCHED)/run-slow.wasm,0,1,$@.rumor,$(WASMTIME),$(WASM_INTERP))
+	@$(call s8_sched_sums,slow,$(S8_SCHED)/run-slow.wasm,0,1,$@.rumor,$(WASMTIME),$(WASM_INTERP))
+	@$(call s8_sched_wrong_engine,s8_sched_terms,$(WASMTIME),$(WASMTIME))
+	@$(call s8_sched_wrong_engine,s8_sched_terms,$(WASM_INTERP),$(WASM_INTERP))
+	@$(call s8_sched_wrong_engine,s8_sched_terms,$(WASM_INTERP),$(WASMTIME))
+	@$(call s8_sched_wrong_engine,s8_sched_sums,$(WASMTIME),$(WASMTIME))
+	@$(call s8_sched_wrong_engine,s8_sched_sums,$(WASM_INTERP),$(WASM_INTERP))
+	@$(call s8_sched_wrong_engine,s8_sched_sums,$(WASM_INTERP),$(WASMTIME))
+	@touch $@
+
+# The parts of a scene are one run. A part that starts at a later call starts at the
+# last state of the part before it. The state after N calls is in 8 definitions: pN_0
+# to pN_3, rN, oN, sN and wN. Their text must be equal in both files.
+$(S8_SCHED)/joined.ok: $(S8_SCHED)/traces.ok Makefile
+	@all=0; for trace in $(S8_SCHED_TRACES); do \
+		scene=$${trace%%-*}; from=$${trace#*-}; from=$${from%-*}; \
+		if test "$$from" -eq 0; then continue; fi; \
+		set --; for other in $(S8_SCHED_TRACES); do \
+			case "$$other" in "$$scene"-*-"$$from") set -- "$$@" "$$other";; esac; \
+		done; \
+		test $$# -eq 1 || { echo "wrong: $$trace needs one part that ends at the call $$from"; exit 1; }; \
+		grep "^def [oprsw]$$from[_ ]" $(S8_SCHED)/$$1.rumor > $@.last; \
+		grep "^def [oprsw]$$from[_ ]" $(S8_SCHED)/$$trace.rumor > $@.first; \
+		test "$$(wc -l < $@.last | tr -d ' ')" -eq 8 && cmp $@.last $@.first \
+		|| { echo "wrong: $$trace does not start at the last state of $$1"; exit 1; }; \
+		all=$$((all + 1)); \
+	done; \
+	echo "s8 sched: $$all parts start at the last state of the part before"; \
+	test $$all -gt 0
+	@touch $@
+
+s8-sched: $(S8_SCHED)/engines.refused $(S8_SCHED)/joined.ok
+
+# A linked module must import each peer: without the instance of one peer, wasmtime
+# must name the missing import of this peer. A merged module has no import, so it
+# does not pass. The arguments are the module and the file for the output.
+define s8_sched_peers
+for peer in 0 1 2 3; do ( \
+	set --; for other in 0 1 2 3; do \
+		test $$other -eq $$peer || set -- "$$@" --preload p$$other=$(S8_SCHED)/peer.wasm; \
+	done; \
+	"$(WASMTIME)" run "$$@" $(1) < /dev/null > $(2) 2>&1; \
+	grep -q "unknown import: .p$$peer::" $(2) \
+	|| { echo "wrong: $(1) does not import the peer $$peer"; exit 1; } \
+) || exit 1; done
+endef
+
+# The linked host. wasmtime joins the driver with one instance of the real peer
+# artifact for each peer, and the state of a peer stays in its instance. The states
+# must be the text of the merged run, and that text has its laws. wasm-interp loads
+# one module only, so it has no part in this.
+S8_SCHED_LINKED := slow-0-10 slow-10-20 slow-20-28 late-28-34
+S8_SCHED_LINKS := $(S8_SCHED_LINKED:%=$(S8_SCHED)/%.linked)
+
+$(S8_SCHED_LINKS): $(S8_SCHED)/%.linked: $(S8_SCHED)/traces.ok $(S8_SCHED_PARTS) Makefile
+	cmp $(S8_BUILD)/ring_4/peer.wasm $(S8_SCHED)/peer.wasm
+	$(S8_SCHED)/drive link $(S8_SCHED) $(word 1,$(subst -, ,$*)) right $@.wasm 2> $@.err || { cat $@.err; exit 1; }
+	@$(call s8_sched_peers,$@.wasm,$@.alone)
+	$(S8_SCHED)/drive terms $(S8_SCHED) $(word 1,$(subst -, ,$*)) linked "$(WASMTIME)" look $@.wasm $(word 2,$(subst -, ,$*)) $(word 3,$(subst -, ,$*)) > $@.new
+	test -s $@.new
+	cmp $(S8_SCHED)/$*.rumor $@.new
+	mv $@.new $@
+
+# One changed value of a linked run, and the text is not the text of the merged run.
+$(S8_SCHED)/linked.refused: $(S8_SCHED_IN)/trace-changed.cases $(S8_SCHED)/fixture $(S8_SCHED_LINKS)
+	$(S8_SCHED)/fixture linked $< $(S8_SCHED_LINKED)
+	@IFS='|' read -r trace old new rest < $<; \
+	$(S8_SCHED_PUT) "$$old" "$$new" $(S8_SCHED)/$$trace.linked > $@.new || exit 1; \
+	cmp $(S8_SCHED)/$$trace.rumor $@.new > $@.out; \
+	test $$? -eq 1 || { echo "wrong: a changed value of $$trace.linked is accepted"; exit 1; }
+	@mv $@.new $@
+
+# The linked parts are a stored list. A part cannot go without a change of this list.
+$(S8_SCHED)/linked.ok: $(S8_SCHED_IN)/linked.expected $(S8_SCHED_LINKS) Makefile
+	@printf '%s\n' $(S8_SCHED_LINKED) | LC_ALL=C sort > $@.names
+	@diff $@.names $< || { echo "wrong: $< needs one line for each linked part"; exit 1; }
+	@echo "s8 sched: $$(wc -l < $< | tr -d ' ') linked parts"
+	@touch $@
+
+s8-sched: $(S8_SCHED_LINKS) $(S8_SCHED)/linked.refused $(S8_SCHED)/linked.ok
+
+# Traces that a law must refuse. The good trace of the same calls passes first.
+# trace-changed: TRACE|OLD|NEW|CODE|LAW, one text of a good trace is changed.
+# trace-driver: TRACE|DRIVER|CODE|LAW, a wrong driver of drive.c makes the trace.
+# trace-linked: TRACE|DRIVER|CODE|LAW, the same for a linked run.
+# trace-cell: TRACE|CELL|CODE|LAW, the good trace against a cell of wrong-cell.cases.
+S8_SCHED_TRACE_CASES := $(wildcard $(S8_SCHED_IN)/trace-*.cases)
+S8_SCHED_SEEN_CASES := $(patsubst $(S8_SCHED_IN)/%.cases,$(S8_SCHED)/%.seen,$(S8_SCHED_TRACE_CASES))
+
+$(S8_SCHED)/trace-linked.seen: $(S8_SCHED_LINKS)
+$(S8_SCHED)/trace-changed.seen: $(S8_SCHED)/fixture
+$(S8_SCHED)/trace-cell.seen: $(S8_SCHED)/names.ok
+
+$(S8_SCHED_SEEN_CASES): $(S8_SCHED)/trace-%.seen: $(S8_SCHED_IN)/trace-%.cases $(S8_SCHED)/traces.ok $(S8_SCHED)/wrong.ok $(S8_SCHED_PARTS) Makefile
+	@LC_ALL=C sort $< | uniq -d > $@.twice
+	@test ! -s $@.twice || { echo "wrong: $< has a row two times"; cut -c 1-200 $@.twice; exit 1; }
+	@all=0; bad=0; while IFS= read -r row || test -n "$$row"; do \
+		all=$$((all + 1)); \
+		set -f; IFS='|'; set -- $$row; unset IFS; set +f; \
+		trace=$$1; file=$(S8_SCHED)/trace-$*.rumor; what="$$trace $$2"; \
+		case " $(S8_SCHED_TRACES) " in *" $$trace "*) ;; *) echo "wrong: $< line $$all needs a good trace"; exit 1;; esac; \
+		case "$*" in \
+		changed) \
+			$(S8_SCHED_PUT) "$$2" "$$3" $(S8_SCHED)/$$trace.rumor > $$file \
+			|| { echo "wrong: $< line $$all does not have its old text one time"; exit 1; }; \
+			shift;; \
+		driver) \
+			scene=$${trace%%-*}; part=$${trace#*-}; \
+			$(S8_SCHED)/drive build $(S8_SCHED) $$scene "$$2" $(S8_SCHED)/trace-driver.wasm 2> $@.err \
+			|| { cat $@.err; exit 1; }; \
+			$(call s8_sched_trace,$$scene,$(S8_SCHED)/trace-driver.wasm,$${part%-*},$${part#*-},$$file) || exit 1;; \
+		linked) \
+			case " $(S8_SCHED_LINKED) " in *" $$trace "*) ;; *) echo "wrong: $< line $$all needs a good linked trace"; exit 1;; esac; \
+			scene=$${trace%%-*}; part=$${trace#*-}; \
+			$(S8_SCHED)/drive link $(S8_SCHED) $$scene "$$2" $(S8_SCHED)/trace-linked.wasm 2> $@.err \
+			|| { cat $@.err; exit 1; }; \
+			$(call s8_sched_peers,$(S8_SCHED)/trace-linked.wasm,$@.alone); \
+			$(S8_SCHED)/drive terms $(S8_SCHED) $$scene linked "$(WASMTIME)" look $(S8_SCHED)/trace-linked.wasm $${part%-*} $${part#*-} > $$file \
+			|| exit 1;; \
+		cell) \
+			test -f $(S8_SCHED)/wrong-cell/$$2/std/sched.rumor || { echo "wrong: $< line $$all needs a cell"; exit 1; }; \
+			mkdir -p $(S8_SCHED)/wrong-cell/$$2/$(S8_SCHED) || exit 1; \
+			file=$(S8_SCHED)/wrong-cell/$$2/$(S8_SCHED)/$$trace.rumor; \
+			cp $(S8_SCHED)/$$trace.rumor $$file || exit 1;; \
+		*) echo "wrong: $< has no rule"; exit 1;; \
+		esac; \
+		test $$# -eq 4 || { echo "wrong: $< line $$all has a wrong number of parts"; exit 1; }; \
+		$(LANGC) check --json $$file > $@.json 2> $@.err; \
+		if test $$? -ne 1 || test "$$($(S8_SCHED_SEEN) $@.json)" != "$$3 $$4"; then \
+			bad=$$((bad + 1)); echo "wrong: $* $$what"; cut -c 1-200 $@.err; $(S8_SCHED_SEEN) $@.json; \
+		fi; \
+	done < $<; \
+	if test $$all -eq 0 || test $$bad -ne 0; then \
+		echo "s8 trace-$*: $$all cases, $$bad wrong"; exit 1; \
+	fi; \
+	echo $$all > $@
+
+$(S8_SCHED)/trace-refused.ok: $(S8_SCHED_IN)/trace-refused.expected $(S8_SCHED_IN) $(S8_SCHED_SEEN_CASES) Makefile
+	$(call s8_sched_counts,$(notdir $(S8_SCHED_TRACE_CASES)),seen,refused traces)
+
+# A key cell of the mesh that stands for no value stops the tool.
+$(S8_SCHED)/code.refused: $(S8_SCHED_PARTS) Makefile
+	$(S8_SCHED)/drive build $(S8_SCHED) slow code $@.wasm 2> $@.err || { cat $@.err; exit 1; }
+	$(S8_SCHED)/drive terms $(S8_SCHED) slow wasmtime "$(WASMTIME)" look $@.wasm 0 6 > $@.out 2> $@.err; test $$? -eq 1
+	grep -q '^drive: a code that is too large$$' $@.err
+	touch $@
+
+s8-sched: $(S8_SCHED)/traces.ok $(S8_SCHED)/trace-refused.ok $(S8_SCHED)/code.refused
 
 # Items from the store. The same build file has its imports from files, from the
 # store and from both, and the IR is one text that was made by hand.

@@ -1,0 +1,15 @@
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../run/chain_5_log.rumor"
+import "../run/chain_20_log.rumor"
+import "world.rumor" (Ages, ages)
+-- No frame waits after step 12 in the two chains, so their three ticks test no landing.
+law empty_5 : Path Ages (ages state_5_3) (pair none (pair none none)) := refl
+law empty_20 : Path Ages (ages state_20_3) (pair none (pair none none)) := refl

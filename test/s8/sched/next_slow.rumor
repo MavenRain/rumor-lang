@@ -1,0 +1,14 @@
+import "../../../std/coding.rumor"
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/moment.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../../../std/sched.rumor"
+import "turn.rumor"
+import "world.rumor" (clock_16, plan_16, three_parts)
+-- next_call for the engines with loss 5 percent and a delay of 0 to 3 steps: ring 4, 2 messages, a clock of 16 places.
+-- The same arguments as in wide_call of world.rumor for the scene of 5_1.rumor.
+def advance : Turn 4 4 2 16 := fun (r : Reply 2) => fun (s : Held 4 4 2 16) =>
+  with_end (next_call 4 4 2 16 (first vacant_2) clock_16 (plan_16 (three_parts rush rush rush)) (ring_4 cap_1) slow_5 r (second s))

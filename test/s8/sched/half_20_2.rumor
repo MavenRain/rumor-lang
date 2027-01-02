@@ -1,0 +1,14 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../run/chain_20_log.rumor"
+import "world.rumor"
+-- The steps 5 to 8, from the state after step 4.
+law half_20_2_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush) (loop_from 4 state_20_1))) (pair (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) state_20_1) (fresh 6)) := refl
+law half_20_2_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush) (loop_from 6 (second (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) state_20_1))))) (pair (half_by learn_2 draws_2 cap_1 slow_20 (rush 2) (rush 3) (second (half_by learn_2 draws_2 cap_1 slow_20 (rush 0) (rush 1) state_20_1))) (fresh 8)) := refl

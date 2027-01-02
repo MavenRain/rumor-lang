@@ -1,0 +1,7 @@
+import "../../../std/coding.rumor"
+import "../run/scene.rumor" (vacant_2)
+import "../../../std/sched.rumor"
+import "turn.rumor"
+-- The start state of the lowered scheduler with a clock of 16 places and the seed 2 10. The input and the old state are not read.
+def advance : Turn 4 4 2 16 := fun (r : Reply 2) => fun (s : Held 4 4 2 16) =>
+  pair false (pair (pair (pair (inl unit) (pair 0 (first vacant_2))) none) (opened 4 2 16 (first vacant_2) 0 (pair 2 10)))

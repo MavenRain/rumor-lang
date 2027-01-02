@@ -1,0 +1,13 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "world.rumor"
+-- Both directions of edge 0 wait at the same time, with a cap of 1: each direction has its own queue.
+law half_sides_a : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_3 (three_parts zigzag zigzag zigzag) (loop_from 0 (outset (pair 1 12))))) (pair (half_by learn_2 draws_2 cap_1 slow_3 (zigzag 0) (zigzag 1) (outset (pair 1 12))) (fresh 2)) := refl
+law half_sides_b : Path Half_place (half_in (wide_two learn_2 draws_2 (ring_4 cap_1) slow_3 (three_parts zigzag zigzag zigzag) (loop_from 2 (second (half_by learn_2 draws_2 cap_1 slow_3 (zigzag 0) (zigzag 1) (outset (pair 1 12))))))) (pair (half_by learn_2 draws_2 cap_1 slow_3 (zigzag 2) (zigzag 3) (second (half_by learn_2 draws_2 cap_1 slow_3 (zigzag 0) (zigzag 1) (outset (pair 1 12))))) (fresh 4)) := refl

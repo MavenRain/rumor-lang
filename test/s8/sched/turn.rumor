@@ -1,0 +1,8 @@
+import "../../../std/coding.rumor"
+import "../../../std/sched.rumor"
+-- What the lowered scheduler keeps: its last answer and its state. The driver reads the answer there.
+def Held (n : Size) (e : Size) (k : Size) (m : Size) : Type := Product (Out n e k) (Sched e k m)
+-- The type of the entry `advance`. The Bool tells that the run is at its end.
+def Turn (n : Size) (e : Size) (k : Size) (m : Size) : Type := Reply k -> Held n e k m -> Product Bool (Held n e k m)
+-- The end flag, for 4 peers, 4 edges, 2 messages and a clock of 16 places.
+def with_end : Held 4 4 2 16 -> Product Bool (Held 4 4 2 16) := fun (o : Held 4 4 2 16) => pair (select (first (first (first o))) {true, false, false, false, false}) o

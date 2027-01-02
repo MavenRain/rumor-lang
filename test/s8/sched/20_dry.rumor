@@ -1,0 +1,19 @@
+import "../../../std/span_type.rumor" (learn_2)
+import "../../../std/draw.rumor" (Seed, draws_2)
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/lossy_run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+import "../run/scene.rumor"
+import "../run/scene_queue.rumor"
+import "../run/chain_20_log.rumor"
+import "../../../std/sched.rumor"
+import "world.rumor"
+-- The three ticks after step 12, when no frame waits, then the end: the next call asks nothing more and changes no part.
+law wide_20_dry : Path Last (dry_by (wide_tick learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush)) (loop_from 12 state_20_3)) (pair dry_20 (fresh 15)) := refl
+law wide_end : Path (Product Ask Loop) (last_by (wide_call learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush)) (loop_from 15 state_20_3)) (pair (inl unit) (loop_from 15 state_20_3)) := refl
+-- Two frames wait when the ticks start: the state after step 4, put before the ticks. The reference is `drain`.
+law two_wait : Path (Flight 4 2) (first (second state_20_1)) (lane (pair none (first vacant_2)) (pair (some 0) (pair (back 4 3) (row 120 84))) (pair (some 2) (pair (along 4 1) (row 173 207)))) := refl
+law wide_20_cut : Path Last (dry_by (wide_tick learn_2 draws_2 (ring_4 cap_1) slow_20 (three_parts rush rush rush)) (loop_from 12 state_20_1)) (pair (drain 4 1 2 vacant_2 learn_2 rank_2 (ring_4 cap_1) state_20_1) (fresh 15)) := refl

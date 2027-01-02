@@ -1,0 +1,66 @@
+import "coding.rumor"
+import "span_type.rumor" (Word)
+import "settle.rumor" (both, Count)
+import "draw.rumor" (Seed)
+import "graph.rumor"
+import "peers.rumor"
+import "run.rumor"
+import "fate.rumor"
+import "moment.rumor"
+import "queue.rumor"
+import "lossy.rumor" (kind_of)
+-- A scheduler that knows no peer, for n peers, e edges, k messages and a clock of m places.
+
+-- What to do next: the end, nothing, `ready`, `send` or `receive`. The frame gives the way and the row.
+def Ask : Type := Sum Unit (Sum Unit (Sum Unit (Sum Unit Unit)))
+def Call (n : Size) (e : Size) (k : Size) : Type := Product Ask (Product (Vertex n) (Frame e k))
+-- The answer of the last call. The place in the step says which part has a meaning.
+def Reply (k : Size) : Type := Product Bool (Product (Word k) (Count k))
+-- The place in a step: the three landings, the two questions, the send, and after the send.
+def Spot : Type := Sum (Fin 3) (Sum Unit (Sum Unit (Sum Unit Unit)))
+-- A step with a send, a tick with landings only, or the end.
+def Phase : Type := Sum Unit (Sum Unit Unit)
+def Clock (m : Size) : Type := Fin m
+def Plan (e : Size) (m : Size) : Type := Clock m -> Product Phase (Way e)
+def Sched (e : Size) (k : Size) (m : Size) : Type := Product (Clock m) (Product Spot (Product (Flight e k) (Product Seed Bool)))
+def Out (n : Size) (e : Size) (k : Size) : Type := Product (Call n e k) (Option Kind)
+
+def lands (n : Size) (e : Size) (k : Size) : Topology n e -> Bool -> Frame e k -> Call n e k := fun (net : Topology n e) => fun (due : Bool) => fun (f : Frame e k) =>
+  pair (select due {inr (inl unit), inr (inr (inr (inr unit)))}) (pair (receiver n e net (first f)) f)
+
+-- The start of the scheduler: no frame waits, the seed of the schedule is z.
+def opened (e : Size) (k : Size) (m : Size) : Frame e k -> Clock m -> Seed -> Sched e k m := fun (vacant : Frame e k) => fun (t : Clock m) => fun (z : Seed) => pair t (pair (inl 0) (pair (still e k vacant) (pair z false)))
+
+-- `vacant` fills each empty slot, as in `step`. Only the call after a send carries the row of the reply.
+def next_call (n : Size) (e : Size) (k : Size) (m : Size) : Frame e k -> (Clock m -> Clock m) -> Plan e m -> Topology n e -> Weather -> Reply k -> Sched e k m -> Product (Out n e k) (Sched e k m) := fun (vacant : Frame e k) => fun (tick : Clock m -> Clock m) => fun (plan_at : Plan e m) => fun (net : Topology n e) => fun (sky : Weather) => fun (r : Reply k) => fun (s : Sched e k m) =>
+  let t : Clock m := first s in
+  let kept : Product (Flight e k) (Product Seed Bool) := second (second s) in
+  let F : Flight e k := first kept in
+  let z : Seed := first (second kept) in
+  let ok : Bool := second (second kept) in
+  let h : Phase := first (plan_at t) in
+  let w : Way e := second (plan_at t) in
+  let s_1 : Slot e k 1 := first F in
+  let s_2 : Slot e k 2 := first (second F) in
+  let s_3 : Slot e k 3 := second (second F) in
+  let no_row : Frame e k := pair w (second vacant) in
+  let f : Frame e k := pair w (first (second r)) in
+  let on : Bool := both ok (first r) in
+  let x : Product Fate Seed := sky z in
+  let u : Late := ahead_1 e k w s_1 in
+  let v : Late := ahead_2 e k w s_2 in
+  let c : Kind := kind_of true (filled (second (second (second (net (first w))))) (held u v)) (first x) (later u v) in
+  let q : Slot e k 3 := select c {s_3, s_3, s_3, pair (some 0) f, pair (some 1) f, pair (some 2) f, s_3} in
+  let moved : Flight e k := pair (moved_2 e k vacant s_2) (pair (moved_3 e k vacant s_3) (free e k 3 vacant)) in
+  let land_1 : Call n e k := lands n e k net (select (first s_1) {false, true}) (second s_1) in
+  let i : Vertex n := sender n e net w in
+  select (first (second s)) {
+    pair (pair (select h {land_1, land_1, pair (inl unit) (pair i no_row)}) none) (pair t (pair (select h {inl 1, inl 1, inl 0}) kept)),
+    pair (pair (lands n e k net (select (first s_2) {false, true, false}) (second s_2)) none) (pair t (pair (inl 2) kept)),
+    pair (pair (lands n e k net (select (first s_3) {false, true, false, false}) (second s_3)) none) (pair (select h {t, tick t, t}) (pair (select h {inr (inl unit), inl 0, inl 0}) (pair moved (second kept)))),
+    pair (pair (pair (inr (inr (inl unit))) (pair i no_row)) none) (pair t (pair (inr (inr (inl unit))) kept)),
+    pair (pair (pair (inr (inr (inl unit))) (pair (receiver n e net w) no_row)) none) (pair t (pair (inr (inr (inr (inl unit)))) (pair F (pair z (first r))))),
+    select on {
+      pair (pair (pair (inr (inl unit)) (pair i no_row)) (some (inl unit))) (pair (tick t) (pair (inl 0) (pair F (pair (second x) false)))),
+      pair (pair (pair (inr (inr (inr (inl unit)))) (pair i no_row)) none) (pair t (pair (inr (inr (inr (inr unit)))) kept))},
+    pair (pair (lands n e k net (select c {false, true, false, false, false, false, false}) f) (some c)) (pair (tick t) (pair (inl 0) (pair (pair s_1 (pair s_2 q)) (pair (second x) false))))}

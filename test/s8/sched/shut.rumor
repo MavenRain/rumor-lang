@@ -1,0 +1,10 @@
+import "../../../std/graph.rumor"
+import "../../../std/peers.rumor"
+import "../../../std/run.rumor"
+import "../../s7/gossip/run_scene.rumor"
+-- As scene_shut of test/s8/run/scene.rumor, but the sender has cut edge 3 and not edge 0.
+def scene_shut_3 : Crowd 4 4 1 := fun (i : Vertex 4) => select i {act 4 1 2 (prune 4 3) (scene_1 0), scene_1 1, scene_1 2, scene_1 3}
+-- Peer 2 has cut edge 0. That is an edge of the peers 0 and 1, so only a question for a wrong edge sees it.
+def scene_shut_2_0 : Crowd 4 4 1 := fun (i : Vertex 4) => select i {scene_1 0, scene_1 1, act 4 1 2 (prune 4 0) (scene_1 2), scene_1 3}
+-- Peer 2 has cut edge 1. It is the receiver of step 4 of `rush` on that edge.
+def scene_shut_2_1 : Crowd 4 4 1 := fun (i : Vertex 4) => select i {scene_1 0, scene_1 1, act 4 1 2 (prune 4 1) (scene_1 2), scene_1 3}

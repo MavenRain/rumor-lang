@@ -110,7 +110,7 @@ build/langc --db build/net.db query topology net.net
 
 The gate prints one `gate: ok` line for each stage from s0 through s5,
 and then `s6 mod: ok`, `s6 store: ok`, `s6 coding: ok` and
-`s7 gossip: ok`. Each of the 17 targets of S8 in the gate prints a line
+`s7 gossip: ok`. Each of the 18 targets of S8 in the gate prints a line
 such as `s8 wasm: ok`. The version line is `rumor-lang 0.1.0 (S7 gossip)`. The
 checker accepts the laws in `lattice.rumor` and the 9 laws about sets and
 maps in `set-table.rumor`. The command `hash` prints one line for each item.
@@ -147,8 +147,11 @@ rules. The open owner decisions are in design section 14.
 The [IR text](docs/IR.md) defines the lowering. The command
 `langc build --memory BYTES FILE FOLDER` writes one `peer.wasm` and one
 `topology.json`. The scheduler of
-[target T1](docs/DESIGN.md#81-t1-one-host-process) does not exist yet, and
-no peer runs in a browser or on a network yet.
+[target T1](docs/DESIGN.md#81-t1-one-host-process) is `std/sched.rumor`.
+`make s8-sched TCC=tcc` checks its laws and runs it with a ring of 4 peers.
+`langc build` does not build it, so this run needs two test tools. The IR
+text says [what the run shows](docs/IR.md#what-the-target-s8-sched-shows)
+and what it does not show. No peer runs in a browser or on a network yet.
 
 ## Licence and funding
 

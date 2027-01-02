@@ -1,0 +1,46 @@
+import "../../../std/coding.rumor"
+import "../../../std/span_type.rumor" (Word)
+import "../../../std/draw.rumor" (Seed)
+import "../../../std/graph.rumor"
+import "../../../std/run.rumor"
+import "../../../std/fate.rumor"
+import "../../../std/moment.rumor"
+import "../../../std/queue.rumor"
+import "../../../std/sched.rumor"
+-- A clock for 4 steps: 4 steps, 3 ticks, the end.
+def clock_8 : Clock 8 -> Clock 8 := fun (t : Clock 8) => select t {1, 2, 3, 4, 5, 6, 7, 7}
+def plan_4 (e : Size) : Schedule e 4 -> Plan e 8 := fun (p : Schedule e 4) => fun (t : Clock 8) => select t {pair (inl unit) (p 0), pair (inl unit) (p 1), pair (inl unit) (p 2), pair (inl unit) (p 3), pair (inr (inl unit)) (p 0), pair (inr (inl unit)) (p 0), pair (inr (inl unit)) (p 0), pair (inr (inr unit)) (p 0)}
+-- One law for each branch. The vacant frame, the way of the step and the row of the reply are all different.
+def far : Way 4 := pair 3 true
+def all_zero : Word 2 := table (fun (j : Fin 2) => 0)
+def all_four : Word 2 := table (fun (j : Fin 2) => 4)
+def all_nine : Word 2 := table (fun (j : Fin 2) => 9)
+def row_of : Way 4 -> Word 2 -> Frame 4 2 := fun (w : Way 4) => fun (r : Word 2) => pair w r
+def nothing_yet : Frame 4 2 := row_of (pair 0 false) all_zero
+def quiet : Flight 4 2 := still 4 2 nothing_yet
+def tight : Wire := pair memory (pair 1500 0)
+def after_it : Seed := pair 5 7
+def nine : Reply 2 := pair true (pair all_nine 0)
+def asked : Wire -> Fate -> Spot -> Flight 4 2 -> Bool -> Product (Out 4 4 2) (Sched 4 2 8) := fun (c : Wire) => fun (x : Fate) => fun (l : Spot) => fun (F : Flight 4 2) => fun (ok : Bool) =>
+  next_call 4 4 2 8 nothing_yet clock_8 (plan_4 4 (fun (i : Fin 4) => far)) (ring_4 c) (fun (z : Seed) => pair x after_it) nine (pair 1 (pair l (pair F (pair (pair 1 1) ok))))
+def sent_it : Spot := inr (inr (inr (inr unit)))
+def ends : Ask -> Vertex 4 -> Frame 4 2 -> Kind -> Flight 4 2 -> Product (Out 4 4 2) (Sched 4 2 8) := fun (a : Ask) => fun (i : Vertex 4) => fun (f : Frame 4 2) => fun (c : Kind) => fun (F : Flight 4 2) => pair (pair (pair a (pair i f)) (some c)) (pair 2 (pair (inl 0) (pair F (pair after_it false))))
+def skip : Ask := inr (inl unit)
+def waits : Flight 4 2 -> Fin 3 -> Flight 4 2 := fun (F : Flight 4 2) => fun (a : Fin 3) => pair (first F) (pair (first (second F)) (pair (some a) (row_of far all_nine)))
+def ahead_on : Way 4 -> Flight 4 2 := fun (w : Way 4) => pair (first quiet) (pair (pair (some 1) (row_of w all_four)) (second (second quiet)))
+def near_on : Way 4 -> Flight 4 2 := fun (w : Way 4) => pair (pair (some 0) (row_of w all_four)) (second quiet)
+-- The third landing of the first tick, and its result for the frame of slot 3.
+def ticked : Flight 4 2 -> Product (Out 4 4 2) (Sched 4 2 8) := fun (F : Flight 4 2) =>
+  next_call 4 4 2 8 nothing_yet clock_8 (plan_4 4 (fun (i : Fin 4) => far)) (ring_4 plain) (fun (z : Seed) => pair (inr 0) after_it) nine (pair 4 (pair (inl 2) (pair F (pair (pair 1 1) false))))
+def lands_3 : Ask -> Flight 4 2 -> Product (Out 4 4 2) (Sched 4 2 8) := fun (a : Ask) => fun (F : Flight 4 2) => pair (pair (pair a (pair 3 (row_of far all_nine))) none) (pair 5 (pair (inl 0) (pair F (pair (pair 1 1) false))))
+law empty_slot : Path (Flight 4 2) (first (second (second (second (asked plain (inr 0) (inl 2) quiet true))))) quiet := refl
+law closed_way : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inr 0) (inr (inr (inr (inl unit)))) quiet false) (ends skip 0 (row_of far all_zero) (inl unit) quiet) := refl
+law lost_frame : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inl unit) sent_it quiet true) (ends skip 3 (row_of far all_nine) (inr (inr (inl unit))) quiet) := refl
+law late_frame : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inr 2) sent_it quiet true) (ends skip 3 (row_of far all_nine) (inr (inr (inr (inl 1)))) (waits quiet 1)) := refl
+law full_queue : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked tight (inr 2) sent_it quiet true) (ends skip 3 (row_of far all_nine) (inr (inr (inr (inr unit)))) quiet) := refl
+law behind : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inr 0) sent_it (ahead_on far) true) (ends skip 3 (row_of far all_nine) (inr (inr (inr (inl 1)))) (waits (ahead_on far) 1)) := refl
+law behind_1 : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inr 0) sent_it (near_on far) true) (ends skip 3 (row_of far all_nine) (inr (inr (inr (inl 0)))) (waits (near_on far) 0)) := refl
+law other_side : Path (Product (Out 4 4 2) (Sched 4 2 8)) (asked plain (inr 0) sent_it (ahead_on (pair 3 false)) true) (ends (inr (inr (inr (inr unit)))) 3 (row_of far all_nine) (inr (inl unit)) (ahead_on (pair 3 false))) := refl
+-- A tick with the frame of the last step: with delay 1 it arrives, with delay 2 it waits one tick more.
+law tick_lands : Path (Product (Out 4 4 2) (Sched 4 2 8)) (ticked (waits quiet 0)) (lands_3 (inr (inr (inr (inr unit)))) quiet) := refl
+law tick_keeps : Path (Product (Out 4 4 2) (Sched 4 2 8)) (ticked (waits quiet 1)) (lands_3 skip (pair (first quiet) (pair (pair (some 0) (row_of far all_nine)) (second (second quiet))))) := refl
