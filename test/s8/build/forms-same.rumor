@@ -1,0 +1,16 @@
+import "../../../std/graph.rumor" (Edge, Topology, plain, ring_4)
+import "../../../std/peers.rumor" (Peer)
+import "../../../std/entry.rumor" (Ready)
+import "../../../std/each.rumor" (same_number)
+
+def net : Topology 4 4 := ring_4 plain
+
+-- Both arguments depend on the input. Edges 0 and 3 trade places.
+def ready : Ready 4 1 2 := fun (x : Edge 4) => fun (p : Peer 4 1 2) => same_number 4 x (select x {3, 1, 2, 0})
+
+-- The four answers in forms-same.calls, for any peer.
+def Answers : Type := Peer 4 1 2 -> List 4 Bool
+
+def answers : Answers := fun (p : Peer 4 1 2) => cons (ready 0 p) (cons (ready 1 p) (cons (ready 2 p) (cons (ready 3 p) nil)))
+
+law edge_match : Path Answers answers (fun (p : Peer 4 1 2) => cons false (cons true (cons true (cons false nil)))) := refl

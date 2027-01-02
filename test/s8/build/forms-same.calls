@@ -1,0 +1,26 @@
+# Edge is at byte 22 and answer at byte 23. Start with the opposite of each answer in edge_match.
+pages 1
+test edge_0
+poke 22 1 0
+poke 23 1 1
+call ready
+peek 23 1
+want 0 0
+test edge_1
+poke 22 1 1
+poke 23 1 0
+call ready
+peek 23 1
+want 0 1
+test edge_2
+poke 22 1 2
+poke 23 1 0
+call ready
+peek 23 1
+want 0 1
+test edge_3
+poke 22 1 3
+poke 23 1 1
+call ready
+peek 23 1
+want 0 0

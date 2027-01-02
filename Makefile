@@ -3207,8 +3207,9 @@ $(S8_AT_CAP): $(S8_BUILD)/%.passed: $(S8_BUILD_IN)/%.rumor $(S8_BUILD_IN)/%.expe
 	mv $@.new $@
 
 # The numbers 0, 1 and 256 in each pair, for the sum, the scale and the negative.
-# The same numbers for is_zero. The laws in the .rumor files give the wanted numbers.
-S8_VALUES := $(S8_BUILD)/forms-values $(S8_BUILD)/forms-zero
+# The same numbers for is_zero. Equal and unequal edges for same_number.
+# The laws in the .rumor files give the wanted numbers.
+S8_VALUES := $(S8_BUILD)/forms-values $(S8_BUILD)/forms-zero $(S8_BUILD)/forms-same
 $(S8_VALUES:%=%.wasm): $(S8_BUILD)/%.wasm: $(S8_BUILD_IN)/%.rumor $(S8_BUILD)/show $(LANGC) $(S7_STD) std/entry.rumor
 	$(LANGC) check --json $< > $@.json
 	$(S8_BUILD)/show wasm $< 65536 $@.new

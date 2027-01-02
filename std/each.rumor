@@ -3,21 +3,39 @@ def Each (k : Size) : Type 1 := (A : Type) -> (Fin k -> A -> A) -> A -> A
 
 -- How many times a fold visits a number: 0, 1, or 2 and more.
 def Times : Type := Fin 3
+
 def more : Times -> Times := fun (c : Times) => select c {1, 2, 2}
-def same_number (n : Size) : Fin n -> Fin n -> Bool := fun (i : Fin n) => fun (j : Fin n) => let s : Set 1 (Fin n) := only j in select (member i s) {false, false, true}
+
+-- The set of one number. It is a definition of its own, so the lowering places this set in one item.
+def just_one (n : Size) : Fin n -> Set 1 (Fin n) := fun (j : Fin n) => only j
+
+def same_number (n : Size) : Fin n -> Fin n -> Bool := fun (i : Fin n) => fun (j : Fin n) => select (member i (just_one n j)) {false, false, true}
+
 def visits (k : Size) : Each k -> Fin k -> Times := fun (e : Each k) => fun (i : Fin k) => e Times (fun (j : Fin k) => fun (c : Times) => select (same_number k i j) {c, more c}) 0
 
 -- The proof that each number comes one time. It is a proof for the state type `Times`.
 def Fair (k : Size) : Each k -> Type := fun (e : Each k) => (i : Fin k) -> Path Times (visits k e i) 1
+
 def each_2 : Each 2 := fun (A : Type) => fun (f : Fin 2 -> A -> A) => fun (a : A) => f 0 (f 1 a)
+
 def each_3 : Each 3 := fun (A : Type) => fun (f : Fin 3 -> A -> A) => fun (a : A) => f 0 (f 1 (f 2 a))
+
 def each_4 : Each 4 := fun (A : Type) => fun (f : Fin 4 -> A -> A) => fun (a : A) => f 0 (f 1 (f 2 (f 3 a)))
+
 def each_6 : Each 6 := fun (A : Type) => fun (f : Fin 6 -> A -> A) => fun (a : A) => f 0 (f 1 (f 2 (f 3 (f 4 (f 5 a)))))
+
 def each_7 : Each 7 := fun (A : Type) => fun (f : Fin 7 -> A -> A) => fun (a : A) => f 0 (f 1 (f 2 (f 3 (f 4 (f 5 (f 6 a))))))
+
 def each_8 : Each 8 := fun (A : Type) => fun (f : Fin 8 -> A -> A) => fun (a : A) => f 0 (f 1 (f 2 (f 3 (f 4 (f 5 (f 6 (f 7 a)))))))
+
 def fair_2 : Fair 2 each_2 := fun (i : Fin 2) => select i {refl, refl}
+
 def fair_3 : Fair 3 each_3 := fun (i : Fin 3) => select i {refl, refl, refl}
+
 def fair_4 : Fair 4 each_4 := fun (i : Fin 4) => select i {refl, refl, refl, refl}
+
 def fair_6 : Fair 6 each_6 := fun (i : Fin 6) => select i {refl, refl, refl, refl, refl, refl}
+
 def fair_7 : Fair 7 each_7 := fun (i : Fin 7) => select i {refl, refl, refl, refl, refl, refl, refl}
+
 def fair_8 : Fair 8 each_8 := fun (i : Fin 8) => select i {refl, refl, refl, refl, refl, refl, refl, refl}

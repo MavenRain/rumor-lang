@@ -1,0 +1,12 @@
+import "../../../std/each.rumor"
+
+-- The old text of `same_number`, with the set of `j` as a local name. Each law compares it with the text in std for one size.
+def same_number_before (n : Size) : Fin n -> Fin n -> Bool := fun (i : Fin n) => fun (j : Fin n) => let s : Set 1 (Fin n) := only j in select (member i s) {false, false, true}
+
+law same_number_2 : Path (Fin 2 -> Fin 2 -> Bool) (same_number 2) (same_number_before 2) := refl
+
+law same_number_4 : Path (Fin 4 -> Fin 4 -> Bool) (same_number 4) (same_number_before 4) := refl
+
+law same_number_16 : Path (Fin 16 -> Fin 16 -> Bool) (same_number 16) (same_number_before 16) := refl
+
+law same_number_257 : Path (Fin 257 -> Fin 257 -> Bool) (same_number 257) (same_number_before 257) := refl
